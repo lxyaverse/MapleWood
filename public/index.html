@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snow day Midtown</title>
+<meta name="claude:search" content="A 3D multiplayer snow game set in a real map of Midtown Manhattan. Players drive a snow plow to open buried streets, deliver hot food by cab or snowmobile, and have snowball fights on foot. Low-poly winter city at golden hour and night, with falling snow, traffic and Times Square lights. A snow plow simulator, driving game and open world city sandbox.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b1a19">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b1a19'/%3E%3Cpath d='M16 5v22M6.5 10.5l19 11M25.500 10.500l-19 11' stroke='%23d97757' stroke-width='3.200' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body class="menu">
+<canvas id="view" tabindex="-1" aria-label="The city. Use the keyboard to drive or walk."></canvas>
+<div id="chill" aria-hidden="true"></div>
+
+<main id="start">
+  <div><claude-people></claude-people><claude-share></claude-share></div>
+  <h1>Snow day Midtown</h1>
+  <form id="card">
+    <p id="lede">A real square kilometre of Manhattan is buried. Plow it open with your friends, run hot food through it, or start a snowball fight.</p>
+    <div class="row">
+      <label for="name">Your name<input id="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Snow driver"></label>
+      <label for="code">City code<input id="code" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="midtown"></label>
+    </div>
+    <fieldset id="colors"><legend>Coat colour</legend></fieldset>
+    <div id="go">
+      <button type="submit" name="as" value="plow" disabled>Drive the plow</button>
+      <button type="submit" name="as" value="cab" disabled>Take a cab</button>
+      <button type="submit" name="as" value="foot" disabled>Start on foot</button>
+    </div>
+    <p id="load" role="status">Loading the city</p>
+  </form>
+  <p id="credit">Friends who enter the same city code share your streets. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+</main>
+
+<section id="hud" aria-label="Game status">
+  <div id="city"><p><span id="pct">0%</span> of streets open</p><div class="bar"><i id="bar"></i></div><p id="weather">Light snow</p></div>
+  <div id="crew"><ul id="players"></ul><p id="status"></p></div>
+  <div id="feed" aria-live="polite"></div>
+  <div id="maparea"><canvas id="mini"></canvas><p id="street"></p><p id="cross"></p></div>
+  <div id="job"><div class="jt"><strong id="jtitle"></strong><b id="jpay"></b></div><div class="jt"><span id="jtext"></span><span id="jdist"></span></div><div class="bar"><i id="jbar"></i></div></div>
+  <div id="right"><div id="speedbox"><b id="speed">0</b> mph</div><b id="cash">$0</b><p id="keys"></p></div>
+  <p id="prompt" hidden></p>
+  <div id="aim" aria-hidden="true"></div><div id="point" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 2l8 18-8-5-8 5z" fill="#ffd23c" stroke="#1b1a19" stroke-width="2" stroke-linejoin="round"/></svg></div>
+  <nav id="tools"><button id="b-garage">Garage</button><button id="b-map">Map</button><button id="b-radio">Radio</button><button id="b-help">Help</button><claude-share></claude-share></nav>
+  <form id="chat" hidden><label for="msg" class="sr">Message</label><input id="msg" maxlength="100" autocomplete="off" placeholder="Say something, then press Enter"></form>
+</section>
+<div id="big" aria-live="polite"><strong id="biga"></strong><span id="bigb"></span></div>
+<div id="touch"><div id="stick"><i></i></div><div id="btns"><button id="t-act">Throw</button><button id="t-use">Enter</button><button id="t-horn">Horn</button></div></div>
+
+<dialog id="d-garage" aria-labelledby="h-garage"><h2 id="h-garage">Garage</h2><button class="x">Close</button><p>You have <b id="wallet">$0</b></p><div id="garage"></div><ul id="shop"></ul></dialog>
+<dialog id="d-map" aria-labelledby="h-map"><h2 id="h-map">Midtown</h2><button class="x">Close</button><canvas id="bigmap"></canvas><p class="key"><i style="background:#d97757"></i>Open <i style="background:#f1efe9"></i>Snowed in <i style="background:#ffd23c"></i>Your job</p></dialog>
+<dialog id="d-radio" aria-labelledby="h-radio"><h2 id="h-radio">Radio</h2><button class="x">Close</button>
+  <div id="stations"><button id="r-own">Snow waltz</button><button id="r-yt">Your song</button><button id="r-off">Radio off</button><button id="r-mute">Mute everything</button></div>
+  <div id="yt"></div><p>Your song: <a id="songlink" target="_blank" rel="noopener"><span id="song"></span></a></p></dialog>
+<dialog id="d-help" aria-labelledby="h-help"><h2 id="h-help">How to play</h2><button class="x">Close</button>
+  <dl><dt>W A S D</dt><dd>Drive or walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Click</dt><dd>On foot: hold, then release to throw a snowball</dd><dt>Space</dt><dd>Plow: lift or drop the blade. Other vehicles: handbrake</dd><dt>E</dt><dd>Get in, get out, or ride with a friend</dd><dt>F</dt><dd>On foot: shovel</dd><dt>B</dt><dd>On foot: build a snowman</dd><dt>H</dt><dd>Horn</dd><dt>N</dt><dd>Ask for a different job</dd><dt>G, M, R</dt><dd>Garage, map, radio</dd><dt>T</dt><dd>Chat</dd></dl>
+  <p>Cabs crawl in deep snow and fly on open streets, so a plow driver and a cab driver earn more together. Snow never stops falling: an open street stays open for about ten minutes, less in a blizzard. Four snowball hits turn someone into a snowman.</p>
+  <label for="quality">Graphics<select id="quality"><option value="2">High</option><option value="1">Medium</option><option value="0">Low</option></select></label></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

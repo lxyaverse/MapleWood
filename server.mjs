@@ -1,0 +1,78 @@
+// Snow Day Midtown server: static files + a small WebSocket room relay. Run: npm start  (PORT=8790 by default)
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import os from 'node:os'
+import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { WebSocketServer } from 'ws'
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
+const PORT = Number(process.env.PORT || 8790), MAX_PLAYERS = 24, MAX_MSG = 4096, TICK = 50
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.txt': 'text/plain', '.svg': 'image/svg+xml' }
+
+const server = http.createServer((req, res) => {
+  let p
+  try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { res.writeHead(400).end(); return }
+  if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.peers.size, 0) })); return }
+  const file = path.join(ROOT, p === '/' ? 'index.html' : p)
+  if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return }
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404).end('Not found'); return }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
+    if (req.method === 'HEAD') res.end(); else fs.createReadStream(file).pipe(res)
+  })
+})
+
+// A room holds one presence object per player. Clients send patches; the server merges them and
+// rebroadcasts each tick. The last known street state is kept so a returning player finds the city as it was.
+const rooms = new Map()
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+const KEY = /^[a-z][a-z0-9]{0,7}$/i
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG })
+
+wss.on('connection', (ws, req) => {
+  const code = (new URL(req.url, 'http://x').searchParams.get('room') || 'midtown').toLowerCase()
+  if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(code)) return ws.close(4000, 'bad room')
+  let room = rooms.get(code)
+  if (!room) rooms.set(code, room = { peers: new Map(), dirty: new Map(), left: [], memo: null })
+  clearTimeout(room.reap)
+  if (room.peers.size >= MAX_PLAYERS) return ws.close(4001, 'room full')
+  const id = crypto.randomBytes(6).toString('hex'), me = { ws, state: {}, tokens: 60, last: Date.now(), alive: true }
+  const memo = room.peers.size === 0 && room.memo && Date.now() - room.memo.at < 10 * 60e3 ? room.memo : null
+  ws.send(JSON.stringify({ t: 'hi', id, peers: Object.fromEntries([...room.peers].map(([k, p]) => [k, p.state])), memo: memo && { sg: memo.sg, t0: memo.t0 } }))
+  room.peers.set(id, me); room.dirty.set(id, {})
+  ws.on('pong', () => { me.alive = true })
+  ws.on('message', (raw) => {
+    const now = Date.now(); me.tokens = Math.min(60, me.tokens + (now - me.last) * .04); me.last = now
+    if (me.tokens < 1) return; me.tokens--
+    let m; try { m = JSON.parse(raw) } catch { return }
+    if (!isObj(m)) return
+    const next = { ...me.state }
+    for (const [k, v] of Object.entries(m)) { if (!KEY.test(k)) return; if (v === null) delete next[k]; else next[k] = v }
+    if (JSON.stringify(next).length > MAX_MSG) return
+    me.state = next
+    room.dirty.set(id, { ...(room.dirty.get(id) || {}), ...m })
+    if (typeof next.sg === 'string') room.memo = { sg: next.sg, t0: next.t0, at: now }
+  })
+  ws.on('error', () => {})
+  ws.on('close', () => {
+    room.peers.delete(id); room.dirty.delete(id); room.left.push(id)
+    if (!room.peers.size) room.reap = setTimeout(() => { if (!room.peers.size) rooms.delete(code) }, 10 * 60e3).unref()
+  })
+})
+setInterval(() => {
+  for (const room of rooms.values()) {
+    if (!room.dirty.size && !room.left.length) continue
+    const up = Object.fromEntries(room.dirty), left = room.left; room.dirty.clear(); room.left = []
+    const msg = JSON.stringify({ t: 'up', up, left })
+    for (const p of room.peers.values()) if (p.ws.readyState === 1 && p.ws.bufferedAmount < 1e6) p.ws.send(msg)
+  }
+}, TICK)
+setInterval(() => { for (const r of rooms.values()) for (const p of r.peers.values()) { if (!p.alive) p.ws.terminate(); else { p.alive = false; p.ws.ping() } } }, 15e3).unref()
+
+server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try: PORT=8791 npm start` : e); process.exit(1) })
+server.listen(PORT, () => {
+  console.log(`Snow Day Midtown is running\n  This computer:  http://localhost:${PORT}`)
+  for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  Same Wi-Fi:     http://${i.address}:${PORT}`)
+})

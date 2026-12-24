@@ -1,0 +1,102 @@
+// Shared shader pieces: city light that pools on streets and walls, and snow that settles on anything facing up.
+import * as THREE from 'three'
+import { HALF, MAP, N, UNIT } from './config.js'
+
+export const U = { tSnow: { value: null }, tMask: { value: null }, tLight: { value: null }, tNoise: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uFlurry: { value: 0 } }
+
+export const LIB = /* glsl */`
+  uniform sampler2D tSnow, tMask, tLight, tNoise; uniform float uNight, uTime, uFlurry; uniform vec3 uSky;
+  float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  vec2 cuv(vec3 w){ return (w.xz + ${HALF.toFixed(1)}) / ${(HALF * 2).toFixed(1)}; }
+  vec3 cityLight(vec3 w){ vec3 c = texture2D(tLight, cuv(w)).rgb; return c * c * 2.6 * (.12 + .88 * uNight) * exp(-max(w.y - 2.5, 0.) * .085); }
+`
+export function noiseTexture() {
+  const n = 256, d = new Uint8Array(n * n * 4), lat = (s, f) => { const g = new Float32Array(f * f).map((_, i) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v) }); return (x, y) => { x *= f / n; y *= f / n; const i = x | 0, j = y | 0, a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), q = (p, r) => g[(r % f) * f + p % f]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v } }
+  const oct = [0, 1, 2, 3].map(c => [8, 16, 32, 64, 128].map((f, k) => lat(c * 10 + k, f)))
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 4; c++) { let v = 0, a = .5; for (const o of oct[c]) { v += o(x, y) * a; a *= .5 } d[(y * n + x) * 4 + c] = v * 263 }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t
+}
+const world = `#include <begin_vertex>
+  vec4 w4 = vec4(transformed, 1.); vec3 wn3 = objectNormal;
+  #ifdef USE_INSTANCING
+    w4 = instanceMatrix * w4; wn3 = mat3(instanceMatrix) * wn3;
+  #endif
+  w4 = modelMatrix * w4; vW = w4.xyz; vWN = normalize(mat3(modelMatrix) * wn3);`
+
+// Any ordinary object: catches snow on top and picks up lamp light. opts.cap 0..1 is how much snow it wears.
+export function dress(mat, { cap = .9, low = 0, glow = 0, vertex = '', head = '' } = {}) {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vWN; uniform float uTime;' + head).replace('#include <begin_vertex>', world.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertex))
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW, vWN;' + LIB)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float nz = texture2D(tNoise, vW.xz * .13 + vW.y * .07).r; float capA = smoothstep(${(.42 - low).toFixed(2)}, ${(.78 - low).toFixed(2)}, vWN.y + (nz - .5) * .5) * ${cap.toFixed(2)};
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .92, .96), capA);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .9, capA);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * cityLight(vW)${glow ? ' + diffuseColor.rgb * ' + glow.toFixed(2) : ''};`)
+  }
+  mat.customProgramCacheKey = () => 'dress' + cap + ':' + low + ':' + glow + vertex
+  return mat
+}
+
+export function snowTexture(grid) { const t = new THREE.DataTexture(grid.H, N, N, THREE.RedFormat, THREE.UnsignedByteType); t.internalFormat = 'R8'; t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t }
+export function maskTexture(city) { const t = new THREE.DataTexture(city.mask, MAP, MAP); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t }
+
+function groundMaterial(near, uniforms) {
+  const m = new THREE.MeshStandardMaterial({ color: '#fff', roughness: .9 })
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U, uniforms)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec2 uAt; uniform float uSpan; uniform sampler2D tSnow, tMask;`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position; vec4 w4 = modelMatrix * vec4(position, 1.); vec2 g = (w4.xz + 512.) / 1024.;
+        ${near ? `float h = texture2D(tSnow, g).r * ${(255 * UNIT).toFixed(4)}; float kerb = .14 * (1. - smoothstep(.35, .65, texture2D(tMask, g).r));
+        float e = max(abs(position.x), abs(position.z)) / uSpan; transformed.y = mix(h + kerb, .22, smoothstep(.86, .99, e));` : 'transformed.y = .22;'}
+        w4.y += transformed.y; vW = w4.xyz;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform vec2 uAt; uniform float uSpan; vec3 gN; float cov; float wet; float sparkle;` + LIB)
+      .replace('#include <color_fragment>', `
+        ${near ? '' : 'if (max(abs(vW.x - uAt.x), abs(vW.z - uAt.y)) < uSpan - .3) discard;'}
+        vec2 g = cuv(vW); vec4 mk = texture2D(tMask, g); vec4 n1 = texture2D(tNoise, vW.xz * .021), n2 = texture2D(tNoise, vW.xz * .17), n3 = texture2D(tNoise, vW.xz * .9);
+        float px = length(fwidth(vW.xz)), fine = 1. - smoothstep(.06, .5, px), e = max(.25, px * .5) / 1024.;
+        float h = texture2D(tSnow, g).r * 255.;
+        float hx = texture2D(tSnow, g + vec2(e, 0.)).r - texture2D(tSnow, g - vec2(e, 0.)).r, hz = texture2D(tSnow, g + vec2(0., e)).r - texture2D(tSnow, g - vec2(0., e)).r;
+        float road = smoothstep(.35, .65, mk.r), ice = smoothstep(.75, .95, mk.b), park = smoothstep(.3, .5, mk.b) * (1. - ice);
+        cov = smoothstep(2., 15., h + (n2.r - .5) * 13. * fine + (n3.g - .5) * 7. * fine);
+        vec3 asphalt = vec3(.052, .054, .06) * (.75 + n2.g * .6); asphalt = mix(asphalt, vec3(.62, .6, .55), smoothstep(.35, .7, mk.g) * (.55 + n3.r * .4));
+        vec2 j = abs(fract(vW.xz / 1.55) - .5); float joint = smoothstep(.485, .5, max(j.x, j.y)) * fine;
+        vec3 walk = vec3(.27, .26, .25) * (.8 + n2.b * .4) * (1. - joint * .45);
+        vec3 col = mix(walk, vec3(.10, .115, .07), park); col = mix(col, vec3(.55, .68, .76), ice); col = mix(col, asphalt, road);
+        // Snow on roads is grey-brown where it is thin or freshly thrown, and clean where it settled.
+        float churn = road * (1. - smoothstep(20., 44., h)) + smoothstep(62., 130., h) * .55 * smoothstep(.25, .6, n1.r + (1. - mk.a) * .3);
+        vec3 snow = vec3(.86, .885, .93) * (.93 + n1.g * .1); snow = mix(snow, vec3(.5, .46, .41), clamp(churn, 0., 1.) * (.25 + n2.a * .5));
+        col = mix(col, snow, cov); wet = road * (1. - cov) * smoothstep(.42, .62, n1.b + n2.r * .15);
+        float ao = mix(.62, 1., smoothstep(0., .5, mk.a)); diffuseColor.rgb = col * ao;
+        vec2 bump = (vec2(texture2D(tNoise, (vW.xz + vec2(.08, 0.)) * .5).r - texture2D(tNoise, (vW.xz - vec2(.08, 0.)) * .5).r, texture2D(tNoise, (vW.xz + vec2(0., .08)) * .5).r - texture2D(tNoise, (vW.xz - vec2(0., .08)) * .5).r)) * cov * 1.3 * fine;
+        float k = ${(255 * UNIT).toFixed(3)} / (2. * e * 1024.); gN = normalize(vec3(-hx * k - bump.x, 1., -hz * k - bump.y));
+        vec2 cell = floor(vW.xz * 26.); vec3 V = normalize(cameraPosition - vW); sparkle = step(.9965, h1(cell)) * pow(max(0., sin(h1(cell + 7.) * 40. + dot(V, vec3(31., 17., 23.)))), 18.) * cov * fine;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.78, .16, max(wet, ice)), .92, cov);')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float fr = pow(1. - max(dot(V, gN), 0.), 4.); vec3 cl = cityLight(vW);
+        totalEmissiveRadiance += diffuseColor.rgb * cl + (uSky * .5 + cl * .5) * fr * max(wet, ice * .7) * (1. - cov) + sparkle * (vec3(.5) + cl);`)
+  }
+  m.customProgramCacheKey = () => 'ground' + near; return m
+}
+
+export class Ground {
+  constructor(scene, quality) {
+    const step = quality > 1 ? .25 : quality ? .35 : .5, span = this.span = quality > 1 ? 42 : 36, seg = Math.round(span * 2 / step)
+    this.step = span * 2 / seg; this.uni = { uAt: { value: new THREE.Vector2() }, uSpan: { value: span } }
+    const flat = (size, s) => { const g = new THREE.PlaneGeometry(size, size, s, s); g.rotateX(-Math.PI / 2); return g }
+    this.near = new THREE.Mesh(flat(span * 2, seg), groundMaterial(true, this.uni)); this.far = new THREE.Mesh(flat(HALF * 2, 8), groundMaterial(false, this.uni))
+    for (const m of [this.near, this.far]) { m.receiveShadow = true; m.frustumCulled = false; scene.add(m) }
+    // Beyond the mapped blocks the ground just goes white into the weather.
+    const rim = new THREE.Mesh(new THREE.RingGeometry(1, 4, 4, 1, Math.PI / 4), new THREE.MeshStandardMaterial({ color: '#d5dae3', roughness: 1 })); rim.geometry.scale(HALF * Math.SQRT2, HALF * Math.SQRT2, 1); rim.geometry.rotateX(-Math.PI / 2); rim.position.y = .2; scene.add(rim)
+  }
+  follow(x, z) { const s = this.step * 4; x = Math.round(x / s) * s; z = Math.round(z / s) * s; this.near.position.set(x, 0, z); this.uni.uAt.value.set(x, z) }
+}
+
+// Everything that glows at street level is painted once into a top-down light map.
+export class LightMap {
+  constructor() { this.c = document.createElement('canvas'); this.c.width = this.c.height = 1024; this.g = this.c.getContext('2d'); this.g.fillStyle = '#000'; this.g.fillRect(0, 0, 1024, 1024); this.g.globalCompositeOperation = 'lighter' }
+  add(x, z, r, color, a = 1) { const g = this.g, px = x + HALF, pz = z + HALF, q = g.createRadialGradient(px, pz, 0, px, pz, r); g.globalAlpha = a; q.addColorStop(0, color); q.addColorStop(.35, color + '88'); q.addColorStop(1, color + '00'); g.fillStyle = q; g.fillRect(px - r, pz - r, r * 2, r * 2) }
+  texture() { const t = new THREE.CanvasTexture(this.c); t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t }
+}
