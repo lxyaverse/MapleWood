@@ -3,8 +3,9 @@ import * as THREE from 'three'
 import { COLORS, hash } from './config.js'
 import { Kit } from './shapes.js'
 import { U } from './materials.js'
+import { CAT, SEATS } from './walk.js'
 
-export const W = 4.3, FRONT = -3, EYE = [0, 1.84, 2.95], SEATS = [0, 1.32, -1.32, 2.6, -2.6, 3.75, -3.75]
+export const W = 4.3, FRONT = -3, EYE = [0, 1.84, 2.95]
 export const GIFTS = [[25, 'cocoa', 'A mug of cocoa'], [60, 'plant', 'A plant for the sill'], [150, 'cat', 'A cat that watches the snow'], [300, 'tree', 'A small lit tree'], [600, 'globe', 'A snow globe of Midtown']]
 const LAMPS = [[-2.62, 2.56, -1.95], [0, 2.56, -1.95], [2.62, 2.56, -1.95]], FIRE = [-3.75, .55, .1]
 const light = { inv: { value: new THREE.Matrix4() }, sky: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3(0, .5, -1) }, night: U.uNight, flick: { value: 1 }, lamp: { value: LAMPS.map(l => new THREE.Vector3(...l)) }, fire: { value: new THREE.Vector3(...FIRE) } }
@@ -23,15 +24,35 @@ const cozy = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSi
 const glow = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: false }), M = (k, m = cozy) => new THREE.Mesh(k.build ? k.build() : k, m)
 const WOOD = '#7a5a44', DARK = '#3b2f28', PALE = '#b08a63'
 
+const HAIR = ['#2a1b14', '#4a2e1c', '#171316', '#7a4b28', '#5b3a2a'], SKIN = ['#d9a27e', '#a86f4c', '#8a5638', '#e2b592', '#6f4530'], skinOf = (seed) => SKIN[(seed >> 3) % 5]
+function headOf(seed, me) {
+  const hair = HAIR[seed % 5], skin = skinOf(seed), head = new Kit(); head.cyl(.06, .07, .12, skin, 0, 1.38, 0); head.ball(.15, skin, 0, 1.53, -.02, 1.12); head.ball(.172, hair, 0, 1.565, .025, 1.04)
+  for (const x of [-1, 1]) head.ball(.017, '#1d1512', x * .055, 1.535, -.163, 1.25); head.ball(.02, skin, 0, 1.505, -.172)
+  if (seed % 3 === 0) head.ball(.085, hair, 0, 1.76, .06); else if (seed % 3 === 1) head.add(new THREE.CapsuleGeometry(.13, .16, 4, 14), hair, 0, 1.43, .07); head.add(new THREE.TorusGeometry(.182, .017, 8, 24, Math.PI), me ? '#f1efe9' : '#24252b', 0, 1.56, .01); for (const x of [-1, 1]) head.cyl(.062, .062, .05, me ? '#d97757' : '#3a3b43', x * .178, 1.545, 0, 0, 0, Math.PI / 2, 14)
+  return M(head)
+}
 // Someone at the desk, seen mostly from behind: jumper, hair, headphones.
 function sitter(coat, seed, me) {
-  const g = new THREE.Group(), hair = ['#2a1b14', '#4a2e1c', '#171316', '#7a4b28', '#5b3a2a'][seed % 5], skin = ['#d9a27e', '#a86f4c', '#8a5638', '#e2b592', '#6f4530'][(seed >> 3) % 5]
+  const g = new THREE.Group(), skin = skinOf(seed)
   const body = new Kit(); body.add(new THREE.CapsuleGeometry(.215, .34, 6, 18), coat, 0, 1.0, 0); body.add(new THREE.TorusGeometry(.115, .045, 8, 18), coat, 0, 1.33, 0, Math.PI / 2); body.cyl(.215, .2, .16, coat, 0, .75, 0, 0, 0, 0, 18); body.box(.36, .16, .4, '#2b3040', 0, .68, -.14)
   for (const x of [-1, 1]) { body.add(new THREE.CapsuleGeometry(.075, .26, 4, 10), coat, x * .27, 1.03, -.09, .75, 0, x * .18); body.add(new THREE.CapsuleGeometry(.062, .22, 4, 10), coat, x * .235, .945, -.3, 1.45, 0, -x * .22); body.ball(.055, skin, x * .2, .95, -.44) }
-  const head = new Kit(); head.cyl(.06, .07, .12, skin, 0, 1.38, 0); head.ball(.15, skin, 0, 1.53, -.02, 1.12); head.ball(.172, hair, 0, 1.565, .025, 1.04)
-  if (seed % 3 === 0) head.ball(.085, hair, 0, 1.76, .06); else if (seed % 3 === 1) head.add(new THREE.CapsuleGeometry(.13, .16, 4, 14), hair, 0, 1.43, .07); head.add(new THREE.TorusGeometry(.182, .017, 8, 24, Math.PI), me ? '#f1efe9' : '#24252b', 0, 1.56, .01); for (const x of [-1, 1]) head.cyl(.062, .062, .05, me ? '#d97757' : '#3a3b43', x * .178, 1.545, 0, 0, 0, Math.PI / 2, 14)
-  const h = M(head); g.add(M(body), h); g.userData = { h, look: -.2, seed }; return g
+  const h = headOf(seed, me); g.add(M(body), h); g.userData = { h, look: -.2, seed }; return g
 }
+// The same person on their feet. Limbs hang from the hip and shoulder so they can swing.
+function stander(coat, seed, me) {
+  const g = new THREE.Group(), b = new THREE.Group(), skin = skinOf(seed), body = new Kit(), limb = (k, x, y) => { const l = M(k); l.position.set(x, y, 0); return l }
+  body.add(new THREE.CapsuleGeometry(.2, .36, 6, 18), coat, 0, 1.0, 0); body.add(new THREE.TorusGeometry(.115, .045, 8, 18), coat, 0, 1.33, 0, Math.PI / 2); body.cyl(.205, .19, .14, coat, 0, .77, 0, 0, 0, 0, 18); body.cyl(.18, .16, .12, '#2b3040', 0, .66, 0, 0, 0, 0, 16)
+  const h = headOf(seed, me), legs = [-1, 1].map(x => { const k = new Kit(); k.add(new THREE.CapsuleGeometry(.08, .56, 4, 12), '#2b3040', 0, -.35, 0); k.soft(.13, .1, .25, .04, '#4a3328', 0, -.71, -.045); return limb(k, x * .095, .66) }), arms = [-1, 1].map(x => { const k = new Kit(); k.add(new THREE.CapsuleGeometry(.066, .36, 4, 10), coat, x * .02, -.2, 0, 0, 0, x * .1); k.ball(.055, skin, x * .05, -.46, 0); return limb(k, x * .235, 1.24) })
+  b.add(M(body), h, ...legs, ...arms); b.position.y = .1; const shade = new THREE.Mesh(new THREE.CircleGeometry(.3, 24), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .32, depthWrite: false })); shade.rotation.x = -Math.PI / 2; shade.position.y = .032; g.add(b, shade); g.userData = { b, h, legs, arms, stride: 0, act: 0 }; return g
+}
+// The cat that comes with the room, on its cushion.
+function houseCat() {
+  const g = new THREE.Group(), k = new Kit(), c = '#8d8a88', d = '#5f5c5c', w = '#efe9df'; k.add(new THREE.SphereGeometry(.4, 24, 12).scale(1, .22, .86), '#a8452f', 0, .08, 0); k.add(new THREE.TorusGeometry(.35, .035, 8, 28), '#c9795f', 0, .11, 0, Math.PI / 2)
+  k.add(new THREE.SphereGeometry(.16, 18, 14).scale(1.35, .8, 1), c, -.03, .27, 0); k.add(new THREE.SphereGeometry(.1, 14, 10).scale(1, 1, .9), c, .13, .31, .05); for (const z of [.02, .13]) k.add(new THREE.CapsuleGeometry(.032, .1, 4, 8), w, .22, .175, z, 0, 0, Math.PI / 2); for (let i = 0; i < 4; i++) k.add(new THREE.TorusGeometry(.128 + (i % 3 ? .012 : 0), .011, 5, 16, 2.2), d, -.17 + i * .075, .27, 0, 0, Math.PI / 2, .47)
+  const h = new Kit(); h.ball(.098, c, 0, .03, 0, .9); h.add(new THREE.SphereGeometry(.045, 12, 8).scale(1.2, .75, 1), w, 0, .005, .08); h.ball(.013, '#d98f86', 0, .025, .125); for (const x of [-1, 1]) { h.cyl(.004, .04, .085, c, x * .056, .12, -.005, 0, 0, -x * .2, 4); h.cyl(.002, .022, .055, '#d9a49a', x * .056, .115, .016, 0, 0, -x * .2, 4); h.ball(.013, '#1b1a19', x * .038, .05, .083, 1.2) }
+  const t = new Kit(); t.add(new THREE.TorusGeometry(.17, .027, 8, 18, 2.1), c, 0, 0, .17, Math.PI / 2, 0, Math.PI - .5); const head = M(h), tail = M(t); head.position.set(.2, .43, .07); head.rotation.y = .35; tail.position.set(-.2, .19, -.06); g.add(M(k), head, tail); g.position.set(CAT[0], 0, CAT[1]); g.scale.x = -1; g.userData = { head, tail, joy: 0 }; return g
+}
+const heartGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, -.05); s.bezierCurveTo(-.09, .015, -.05, .07, 0, .03); s.bezierCurveTo(.05, .07, .09, .015, 0, -.05); return new THREE.ShapeGeometry(s, 8) })()
 const steamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: U.uTime }, vertexShader: 'varying vec2 u; void main(){ u = uv; vec4 m = modelViewMatrix * vec4(0., 0., 0., 1.); m.xy += position.xy; gl_Position = projectionMatrix * m; }', fragmentShader: 'varying vec2 u; uniform float time; void main(){ float x = u.x - .5 + sin(u.y * 7. - time * 1.5) * .1 * u.y; float a = smoothstep(.17, .0, abs(x)) * smoothstep(0., .2, u.y) * smoothstep(1., .35, u.y) * (.7 + .3 * sin(u.y * 13. - time * 2.4)); gl_FragColor = vec4(vec3(1., .93, .85), a * .2); }' })
 const steam = () => { const s = new THREE.Mesh(new THREE.PlaneGeometry(.13, .32), steamMat); s.renderOrder = 8; return s }
 
@@ -63,7 +84,8 @@ export class Room {
 #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` })); this.frost.position.set(0, 2.24, FRONT - .03); this.frost.renderOrder = 7; g.add(this.frost)
-    this.seats = []; this.gifts = {}; this.gift(0)
+    this.mine = new THREE.Group(); g.add(this.mine); this.pet = houseCat(); g.add(this.pet); this.hearts = Array.from({ length: 7 }, () => { const m = new THREE.Mesh(heartGeo, new THREE.MeshBasicMaterial({ color: '#ff8f78', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; m.renderOrder = 9; g.add(m); return { m, t: 9 } }); this.beat = 0
+    this.seats = []; this.folk = new Map(); this.spots = new Map(); this.gifts = {}; this.gift(0)
   }
   // Things that appear on your part of the desk as your minutes add up.
   gift(minutes) {
@@ -73,19 +95,36 @@ export class Room {
       cat: () => { const o = new THREE.Group(), k = new Kit(), c = '#c98350', d = '#96592f'; k.add(new THREE.SphereGeometry(.12, 18, 14).scale(1, 1.25, .95), c, 0, .13, 0); k.add(new THREE.SphereGeometry(.09, 16, 12).scale(1, 1.1, .9), c, 0, .25, -.02); k.ball(.082, c, 0, .385, -.03, .92); for (const x of [-1, 1]) { k.cyl(0, .034, .075, c, x * .047, .465, -.03, 0, 0, -x * .22, 4); k.ball(.055, c, x * .09, .05, .02, .8) } for (let i = 0; i < 3; i++) k.add(new THREE.TorusGeometry(.108 - i * .012, .008, 5, 14, 1.5), d, 0, .13 + i * .055, .008, Math.PI / 2, 0, .8); k.add(new THREE.TorusGeometry(.13, .024, 8, 18, 2.4), c, .1, .03, .06, Math.PI / 2, 0, -.6); o.add(M(k)); o.position.set(1.0, .865, -2.8); this.cat = o; return o },
       tree: () => { const o = new THREE.Group(), k = new Kit(), d = new Kit(); k.cyl(.03, .035, .1, DARK, 0, .05, 0); for (let i = 0; i < 4; i++) k.cyl(.005, .16 - i * .032, .15, i % 2 ? '#2f5a3c' : '#37694a', 0, .15 + i * .085, 0, 0, i, 0, 9); for (let i = 0; i < 16; i++) { const h = i / 16, a = i * 2.4, r = .15 * (1 - h) + .01; d.ball(.011, '#fff', Math.cos(a) * r, .11 + h * .33, Math.sin(a) * r) } d.ball(.022, '#fff', 0, .49, 0); o.add(M(k), M(d, glow(4, 2.3, .8))); o.position.set(-.42, y, -2.5); return o },
       globe: () => { const o = new THREE.Group(), k = new Kit(); k.cyl(.075, .09, .05, WOOD, 0, .025, 0, 0, 0, 0, 20); for (const [x, h, z] of [[-.025, .07, 0], [0, .1, .01], [.03, .055, -.01], [.012, .05, .03]]) k.box(.018, h, .018, '#3a4257', x, .05 + h / 2, z); k.cyl(.06, .06, .01, '#f4f7fb', 0, .055, 0, 0, 0, 0, 18); const s = new THREE.Mesh(new THREE.SphereGeometry(.082, 20, 14), new THREE.MeshBasicMaterial({ color: '#bcd3ee', transparent: true, opacity: .2, depthWrite: false })); s.position.y = .115; o.add(M(k), s); o.position.set(.36, y, -2.55); return o } }
-    let fresh = null; for (const [n, k] of GIFTS) if (minutes >= n && !this.gifts[k]) { this.g.add(this.gifts[k] = make[k]()); fresh = k } return fresh
+    let fresh = null; for (const [n, k] of GIFTS) if (minutes >= n && !this.gifts[k]) { this.mine.add(this.gifts[k] = make[k]()); fresh = k } this.lay(); return fresh
   }
-  // list: [{ id, color, seed, busy, me }], yours first.
+  // Your things move with you to another stool, mirrored at the far right so they stay on the desk.
+  lay(seat = this.seat || 0) { this.seat = seat; const x = SEATS[seat], f = x > 2 ? -1 : 1; for (const o of Object.values(this.gifts)) { o.userData.x ??= o.position.x; o.position.x = Math.max(-4.02, Math.min(4.02, x + o.userData.x * f)) } }
+  // list: [{ id, color, seed, busy, me, seat, up }]. A seat keeps its laptop while its owner is on their feet.
   people(list) {
+    const here = new Set()
     for (let i = 0; i < SEATS.length; i++) {
-      const p = list[i], s = this.seats[i], key = p && p.color + ':' + p.seed + ':' + !!p.me; if (s && s.key !== key) { this.g.remove(s.g); this.seats[i] = null }
+      const p = list.find(p => p.seat === i), s = this.seats[i], key = p && p.color + ':' + p.seed + ':' + !!p.me; if (s && s.key !== key) { this.g.remove(s.g); this.seats[i] = null }
       if (p && !this.seats[i]) { const o = new THREE.Group(), k = new Kit(), laptop = p.seed % 2 === 0 || p.me, a = sitter(COLORS[p.color] || COLORS[0], p.seed, p.me); a.position.set(0, .02, -1.62); o.add(a); let lid = null
         if (laptop) { k.box(.36, .014, .25, '#8f949c', 0, .938, -2.18); k.box(.36, .24, .012, '#777c85', 0, 1.055, -2.335, -.22); lid = M(new THREE.PlaneGeometry(.33, .21), glow(.62, .7, .82)); lid.position.set(0, 1.057, -2.327); lid.rotation.x = -.22 } else { for (const x of [-.1, .1]) k.box(.2, .014, .28, '#efe6d3', x, .942, -2.18, .04, 0, x * .5); k.box(.42, .01, .3, '#8c3f2c', 0, .934, -2.18); k.cyl(.006, .006, .16, '#d9a51f', .27, .94, -2.15, Math.PI / 2, 0, .4, 6) }
         if (!p.me) { k.cyl(.04, .036, .09, ['#3f8f8b', '#e0b040', '#c44f6d', '#efe9dd'][p.seed % 4], .34, .975, -2.3, 0, 0, 0, 14) } k.box(.16, .035, .21, '#3f6b67', -.42, .948, -2.25, 0, .3); k.box(.15, .03, .2, '#c79a4a', -.42, .98, -2.25, 0, .1); o.add(M(k)); if (lid) o.add(lid); o.position.x = SEATS[i]; this.g.add(o); this.seats[i] = { g: o, key, a } }
-      if (p) this.seats[i].busy = p.busy
+      if (p) { this.seats[i].busy = p.busy; this.seats[i].a.visible = !p.up; if (!p.up) this.spots.set(p.id, new THREE.Vector3(SEATS[i], 1.84, -1.6)) }
     }
+    for (const p of list) { here.add(p.id); const f = this.folk.get(p.id), key = p.color + ':' + p.seed; if (f && (!p.up || f.key !== key)) { this.g.remove(f.g); this.folk.delete(p.id) } if (p.up && !this.folk.has(p.id)) { const g = stander(COLORS[p.color] || COLORS[0], p.seed, p.me); g.visible = false; this.g.add(g); this.folk.set(p.id, { g, key, me: p.me, x: null }) } }
+    for (const [id, f] of this.folk) if (!here.has(id)) { this.g.remove(f.g); this.folk.delete(id) } for (const id of this.spots.keys()) if (!here.has(id)) this.spots.delete(id)
   }
+  // Where someone on their feet is right now. Friends arrive a few times a second and are smoothed in update().
+  move(id, x, z, yaw, act) { const f = this.folk.get(id); if (!f) return; if (f.x === null) { f.x = f.tx = x; f.z = f.tz = z; f.yaw = yaw; f.g.visible = true } Object.assign(f, { tx: x, tz: z, tyaw: yaw, act }) }
   place(x, y, z, yaw) { this.g.position.set(x, y, z); this.g.rotation.y = yaw; this.g.updateMatrixWorld(true); light.inv.value.copy(this.g.matrixWorld).invert() }
+  walkers(dt, t, calm) {
+    let petting = false
+    for (const [id, f] of this.folk) { if (f.x === null) continue; const u = f.g.userData, ox = f.x, oz = f.z, k = f.me ? 1 : Math.min(1, dt * 9), d = Math.hypot(f.tx - f.x, f.tz - f.z); if (d > 2.5) { f.x = f.tx; f.z = f.tz } else { f.x += (f.tx - f.x) * k; f.z += (f.tz - f.z) * k } f.yaw += Math.atan2(Math.sin(f.tyaw - f.yaw), Math.cos(f.tyaw - f.yaw)) * k
+      const v = Math.min(3, Math.hypot(f.x - ox, f.z - oz) / dt); u.v = (u.v || 0) + (v - (u.v || 0)) * Math.min(1, dt * 12); u.stride += u.v * dt * 4.6; const a = Math.min(1, u.v / 1.4), w = Math.sin(u.stride) * a * .62; u.act += ((f.act ? 1 : 0) - u.act) * Math.min(1, dt * 6); if (f.act) petting = true
+      f.g.position.set(f.x, 0, f.z); f.g.rotation.y = f.yaw; u.legs[0].rotation.x = w; u.legs[1].rotation.x = -w; for (const l of u.legs) { l.rotation.x -= u.act * 1.42; l.scale.y = 1 - u.act * .42 } u.arms[0].rotation.x = -w * .8 + u.act * .25; u.arms[1].rotation.x = w * .8 + u.act * (.95 + (calm ? 0 : Math.sin(t * 5) * .16)); u.b.rotation.x = -u.act * .24; u.b.position.y = .1 + Math.abs(Math.cos(u.stride)) * a * .025 - u.act * .55; u.h.rotation.y = a < .1 && !f.act && !calm ? Math.sin(t * .5 + f.x) * .25 : 0
+      this.spots.set(id, (this.spots.get(id) || new THREE.Vector3()).set(f.x, 1.98 - u.act * .55, f.z)) }
+    const c = this.pet.userData; c.joy += ((petting ? 1 : 0) - c.joy) * Math.min(1, dt * 3); c.head.rotation.x = -.28 * c.joy; c.head.rotation.z = calm ? 0 : Math.sin(t * 2.6) * .16 * c.joy; c.head.position.y = .43 + c.joy * .025; c.tail.rotation.y = calm ? 0 : Math.sin(t * (1 + c.joy * 1.2)) * (.08 + c.joy * .14); this.pet.scale.y = 1 + (calm ? 0 : Math.sin(t * 1.6) * .012)
+    if (petting && (this.beat -= dt) < 0) { this.beat = .5; const h = this.hearts.find(h => h.t > 1.6); if (h) { h.t = 0; h.m.position.set(CAT[0] - .15 + (Math.random() - .5) * .35, .62, CAT[1] + .1); h.m.visible = true } }
+    for (const h of this.hearts) if (h.m.visible) { h.t += dt; h.m.position.y += dt * .34; h.m.material.opacity = Math.max(0, Math.min(1, h.t * 6) * (1 - h.t / 1.6)); if (h.t > 1.6) h.m.visible = false }
+  }
   update(dt, t, sky, still) {
     const s = sky.u; light.sky.value.copy(s.low.value).lerp(s.top.value, .35).multiplyScalar(1.05); light.sun.value.copy(s.sunC.value).multiplyScalar(sky.sun.intensity); light.sunD.value.copy(s.dir.value).transformDirection(light.inv.value)
     const f = light.flick.value = still ? 1 : .86 + Math.sin(t * 9.1) * .06 + Math.sin(t * 23.7) * .05 + Math.sin(t * 3.3) * .05; this.ember.color.setRGB(3.2 * f, .95 * f * f, .14); this.frost.material.uniforms.amt.value = .35 + s.storm.value * .5

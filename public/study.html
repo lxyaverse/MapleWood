@@ -33,7 +33,7 @@
 </main>
 
 <nav id="tools" aria-label="Room controls">
-  <button id="play-music" class="main">Play music</button>
+  <button id="play-music" class="main">Play music</button><button id="stand" hidden>Get up</button>
   <button data-panel="tasks">Tasks</button><button data-panel="music">Music</button><button data-panel="sounds">Sounds</button><button data-panel="scene">View</button><button data-panel="progress">Progress</button><button data-panel="room">Room</button><button id="full">Full screen</button>
 </nav>
 
@@ -60,6 +60,7 @@
   <fieldset id="colors"><legend>Jumper colour</legend></fieldset><label class="check" for="share"><input id="share" type="checkbox">Show others the task I'm on</label><label class="check" for="auto"><input id="auto" type="checkbox">Start breaks and sessions on their own</label><label class="check" for="ping"><input id="ping" type="checkbox">Notify me when time is up</label>
   <h3>Chat</h3><p id="hold" class="dim"></p><ul id="log" aria-live="polite"></ul><form id="say"><label class="sr" for="msg">Message</label><input id="msg" maxlength="140" autocomplete="off" placeholder="Say something"><button type="submit">Send</button></form></section>
 
+<button id="act" class="main" hidden></button>
 <div id="yt" hidden><button id="yt-x">Close video</button><div></div></div>
 <div id="toast" role="status"></div>
 <p id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>

@@ -37,10 +37,11 @@ Open `/study`. It is a focus timer in a warm room above the same snowy streets.
 - Four styles of endless generated music, a mixer (fireplace, wind, street, café), or any YouTube link.
 - Five views, five times of day (one follows New York), four kinds of weather.
 - Rooms: send the invite link and friends sit at the desk next to you. "Join timer" puts you in step with them. Chat waits for your break.
+- On a break you can get up, walk around, pet the cat and sit next to a friend. When the next session starts you walk back to your stool.
 
-Keys: Space starts and pauses, M is music, F is full screen, Esc closes a panel.
+Keys: W A S D or arrows walk (or click the floor), E uses what is near, Space starts and pauses, M is music, F is full screen, Esc closes a panel.
 
-Code: `study.js` (page), `focus.js` (timer), `lofi.js` (sound), `scene.js` (views and plow route), `room.js` (interior).
+Code: `study.js` (page), `focus.js` (timer), `lofi.js` (sound), `scene.js` (views and plow route), `room.js` (interior and people), `walk.js` (walking and seats).
 
 ## How it works
 

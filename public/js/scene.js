@@ -13,7 +13,8 @@ import { cull, makeProps } from './props.js'
 import { Sky } from './sky.js'
 import { Traffic, amber, avenueGreen } from './traffic.js'
 import { Puffs, animateVehicle, setBeams, vehicle } from './actors.js'
-import { EYE, FRONT, Room, SEATS } from './room.js'
+import { EYE, FRONT, Room } from './room.js'
+import { CAT, SEATS } from './walk.js'
 
 // Where the room hangs: x, height, z, direction, how far the view tilts down.
 export const VIEWS = {
@@ -53,14 +54,25 @@ export class Scene {
   }
   size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.15, 1.6][this.quality]); this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(d); this.composer.setSize(w, h); this.camera.aspect = w / h; this.px = h * d / (2 * Math.tan(this.camera.fov * Math.PI / 360)); this.props.glowU.px.value = this.px; this.puffs.u.px.value = this.px; if (this.ready) this.aim(); this.drawn = 0 }
   setView(k) { this.view = VIEWS[k] ? k : 'avenue'; const v = VIEWS[this.view], ride = !v.at; this.room.g.visible = !ride; if (!ride) this.room.place(...v.at); this.cam = null; this.aim(); this.drawn = 0; this.onLayout?.() }
+  // Where the room camera wants to be: behind your stool, or following you around. It goes further left, where the timer card is.
+  want() { const w = this.walker, slim = this.camera.aspect < .8, hold = (x, l) => clamp(x, -l, l); return w?.up ? [hold(w.x * (slim ? 1 : w.x < 0 ? .8 : .62), slim ? 3.5 : w.x < 0 ? 2.9 : 2), 2.25, clamp(w.z + 4.6, 3.6, 5.9), -.17] : [hold(SEATS[w?.seat || 0] * .9, slim ? 3.5 : w?.seat && SEATS[w.seat] < 0 ? 3.4 : 1.9), EYE[1], EYE[2], 0] }
+  look() { const v = VIEWS[this.view], [x, y, z, yaw] = v.at, [ex, ey, ez, tilt] = this.eye, s = Math.sin(yaw), k = Math.cos(yaw), c = this.camera; c.position.set(x + k * ex + s * ez, y + ey, z - s * ex + k * ez); c.rotation.set(v.tilt + tilt, yaw, 0, 'YXZ'); this.sky.fu.inside.value = ez - FRONT + .1 - tilt * 2.4 }
   aim() {
     const c = this.camera, v = VIEWS[this.view]; c.fov = v.at ? c.aspect < .8 ? 58 : 48 : 55
-    if (v.at) { const [x, y, z, yaw] = v.at, s = Math.sin(yaw), k = Math.cos(yaw); this.sky.fu.inside.value = EYE[2] - FRONT + .1; c.position.set(x + s * EYE[2], y + EYE[1], z + k * EYE[2]); c.rotation.set(v.tilt, yaw, 0, 'YXZ'); this.focus = { x: x - s * 46, z: z - k * 46 } } else this.sky.fu.inside.value = 0
+    if (v.at) { const [x, , z, yaw] = v.at, s = Math.sin(yaw), k = Math.cos(yaw); this.eye = this.want(); this.look(); this.focus = { x: x - s * 46, z: z - k * 46 } } else this.sky.fu.inside.value = 0
     // On a phone the timer fills the lower half, so the picture slides up to keep the desk in sight.
     if (innerWidth <= 800 && c.aspect < 1) c.setViewOffset(innerWidth, innerHeight, 0, innerHeight * .2, innerWidth, innerHeight); else c.clearViewOffset(); c.updateProjectionMatrix(); c.updateMatrixWorld(true)
   }
   // Where the heads are on screen, for the name tags.
-  seat(i) { const p = new THREE.Vector3(SEATS[i], 1.84, -1.6).applyMatrix4(this.room.g.matrixWorld).project(this.camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight] }
+  head(id) { const s = this.room.spots.get(id); if (!s || !VIEWS[this.view].at) return null; const p = s.clone().applyMatrix4(this.room.g.matrixWorld).project(this.camera); return p.z > 1 ? null : [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight] }
+  // What a tap on the picture lands on: the cat, a person or stool, or a place on the floor.
+  pick(px, py) {
+    if (!this.ready || !VIEWS[this.view].at) return null; const c = this.camera, inv = this.room.g.matrixWorld.clone().invert(), o = c.position.clone().applyMatrix4(inv), d = new THREE.Vector3(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2, .5).unproject(c).applyMatrix4(inv).sub(o).normalize(), at = new THREE.Vector3(); let best = null, bd = 99
+    const ball = (x, y, z, r, hit) => { at.set(x, y, z).sub(o); const t = at.dot(d); if (t > 0 && t < bd && at.addScaledVector(d, -t).length() < r) { best = hit; bd = t } }
+    ball(CAT[0], .3, CAT[1], .42, { cat: true }); SEATS.forEach((x, seat) => { for (const [y, r] of [[.62, .3], [1.05, .3], [1.5, .24]]) ball(x, y, -1.62, r, { seat }) }); for (const [id, f] of this.room.folk) if (!f.me && f.x !== null) for (const y of [.5, 1, 1.5]) ball(f.x, y, f.z, .28, { id, x: f.x, z: f.z })
+    if (!best && d.y < -.02) { const t = -o.y / d.y, x = o.x + d.x * t, z = o.z + d.z * t; if (z > -1.9 && Math.abs(x) < 4.6) best = { x, z } } return best
+  }
+  get moving() { return this.ready && (this.walker?.up || this.room.folk.size > 0 || (VIEWS[this.view].at && this.want().some((v, i) => Math.abs(v - this.eye[i]) > .01))) }
   people(list) { this.list = list; if (this.ready) this.room.people(list) }
   // Everything already cleared appears at once; one new minute is driven for real.
   progress(n) {
@@ -76,11 +88,11 @@ export class Scene {
     this.truck.position.set(p.x, 0, p.z); this.truck.rotation.y = p.yaw; animateVehicle(this.truck, dt, { speed: p.speed, steer: 0, blade: true }, t)
   }
   frame(now) {
-    if (!this.ready || this.pause) return; const o = this.o, gap = o.still ? (now - this.drawn > 20e3 ? 0 : 1e9) : 1000 / 31; if (this.drawn && now - this.drawn < gap) return
+    if (!this.ready || this.pause) return; const o = this.o, gap = o.still && !this.moving ? (now - this.drawn > 20e3 ? 0 : 1e9) : 1000 / 31; if (this.drawn && now - this.drawn < gap) return
     const dt = clamp((now - this.last) / 1000, .001, .1), t = Date.now() / 1000; this.last = now; this.drawn = now; U.uTime.value = t % 3600
     const want = TIMES[o.time]?.[1] ?? nyTime(); if (this.time === null || o.still) this.time = want; else { let d = want - this.time; if (d > .5) d--; if (d < -.5) d++; this.time = (this.time + clamp(d, -dt * .12, dt * .12) + 1) % 1 }
     const wx = WEATHER[o.weather]?.[1] || WEATHER.light[1]; for (const k of ['fall', 'storm']) this.wx[k] += (wx[k] - this.wx[k]) * (o.still ? 1 : Math.min(1, dt * .8)); this.wx.name = ''
-    this.drive(dt, t); const c = this.camera; if (!VIEWS[this.view].at) { const p = this.tp, a = p.yaw + (o.calm ? .2 : .1 + Math.sin(t * .05) * .28), d = 15, W = new THREE.Vector3(p.x + Math.sin(a) * d, 5.2, p.z + Math.cos(a) * d); for (let i = 0; i < 12 && this.city.wall(W.x, W.z) < .8; i++) { W.x += (p.x - W.x) * .12; W.z += (p.z - W.z) * .12 } this.cam ? this.cam.lerp(W, Math.min(1, dt * 1.2)) : this.cam = W; c.position.copy(this.cam); c.lookAt(p.x - Math.sin(p.yaw) * 9, 3.6, p.z - Math.cos(p.yaw) * 9); this.focus = p }
+    this.drive(dt, t); const c = this.camera; if (VIEWS[this.view].at) { this.onStep?.(dt); const w = this.want(), k = 1 - Math.exp(-dt * 4); this.eye = this.eye.map((v, i) => v + (w[i] - v) * k); this.look(); this.room.walkers(dt, t, o.calm) } else { const p = this.tp, a = p.yaw + (o.calm ? .2 : .1 + Math.sin(t * .05) * .28), d = 15, W = new THREE.Vector3(p.x + Math.sin(a) * d, 5.2, p.z + Math.cos(a) * d); for (let i = 0; i < 12 && this.city.wall(W.x, W.z) < .8; i++) { W.x += (p.x - W.x) * .12; W.z += (p.z - W.z) * .12 } this.cam ? this.cam.lerp(W, Math.min(1, dt * 1.2)) : this.cam = W; c.position.copy(this.cam); c.lookAt(p.x - Math.sin(p.yaw) * 9, 3.6, p.z - Math.cos(p.yaw) * 9); this.focus = p }
     const f = this.focus, block = [[this.tp.x, this.tp.z]]; block.x = f.x; block.z = f.z; this.traffic.update(t, dt, .34, block, this.snow); this.traffic.tracks(f.x, f.z, this.snow, dt); this.props.walk(t, this.snow, f.x, f.z); this.props.setSignals(avenueGreen(t), amber(t)); if (this.props.star) this.props.star.rotation.y = t * .5
     this.snow.upload(this.renderer, this.tSnow); this.sky.update(dt, this.time * DAY, c, f, this.px, this.wx); setBeams(this.sky.night, this.wx.fall); this.ground.follow(f.x, f.z); this.puffs.u.col.value.copy(this.sky.fill.color).lerp(this.sky.sun.color, .3); this.puffs.update(dt); this.room.update(dt, t, this.sky, o.still || o.calm)
     if (this.frames % 20 === 0) cull(c.position.x, c.position.z); if (o.still || this.frames++ % [9, 8, 4][this.quality] === 0) this.renderer.shadowMap.needsUpdate = true; this.composer.render(dt)
