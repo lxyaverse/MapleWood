@@ -10,12 +10,7 @@ export const LIB = /* glsl */`
   vec2 cuv(vec3 w){ return (w.xz + ${HALF.toFixed(1)}) / ${(HALF * 2).toFixed(1)}; }
   vec3 cityLight(vec3 w){ vec3 c = texture2D(tLight, cuv(w)).rgb; return c * c * 2.6 * (.12 + .88 * uNight) * exp(-max(w.y - 2.5, 0.) * .085); }
 `
-export function noiseTexture() {
-  const n = 256, d = new Uint8Array(n * n * 4), lat = (s, f) => { const g = new Float32Array(f * f).map((_, i) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v) }); return (x, y) => { x *= f / n; y *= f / n; const i = x | 0, j = y | 0, a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), q = (p, r) => g[(r % f) * f + p % f]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v } }
-  const oct = [0, 1, 2, 3].map(c => [8, 16, 32, 64, 128].map((f, k) => lat(c * 10 + k, f)))
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 4; c++) { let v = 0, a = .5; for (const o of oct[c]) { v += o(x, y) * a; a *= .5 } d[(y * n + x) * 4 + c] = v * 263 }
-  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t
-}
+export function noiseTexture(d) { const t = new THREE.DataTexture(d, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t }
 const world = `#include <begin_vertex>
   vec4 w4 = vec4(transformed, 1.); vec3 wn3 = objectNormal;
   #ifdef USE_INSTANCING
@@ -38,9 +33,25 @@ export function dress(mat, { cap = .9, low = 0, glow = 0, vertex = '', head = ''
   mat.customProgramCacheKey = () => 'dress' + cap + ':' + low + ':' + glow + vertex
   return mat
 }
+// Pictures drawn on a canvas go to the graphics card as they are and are turned into linear light here.
+// Letting the browser convert them while uploading takes five times as long.
+export const LINEAR = 'vec4 linear(vec4 c){ return vec4(mix(pow(c.rgb * .9478672986 + .0521327014, vec3(2.4)), c.rgb * .0773993808, vec3(lessThanEqual(c.rgb, vec3(.04045)))), c.a); }'
+export function pictured(mat) {
+  const was = mat.onBeforeCompile, key = 'pictured' + mat.customProgramCacheKey()
+  mat.onBeforeCompile = (s, r) => { was.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + LINEAR).replace('#include <map_fragment>', 'diffuseColor *= linear(texture2D(map, vMapUv));') }
+  mat.customProgramCacheKey = () => key; return mat
+}
 
 export function snowTexture(grid) { const t = new THREE.DataTexture(grid.H, N, N, THREE.RedFormat, THREE.UnsignedByteType); t.internalFormat = 'R8'; t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t }
-export function maskTexture(city) { const t = new THREE.DataTexture(city.mask, MAP, MAP); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t }
+// Only the graphics card reads the mask, so the 16 MB copy in memory is dropped once it is sent.
+// The 16 MB picture of what is underfoot is let go once the graphics card has it.
+const lend = (t, data) => { t.image = { width: MAP, height: MAP, data }; t.onUpdate = () => { t.image = { width: MAP, height: MAP, data: null }; t.onUpdate = null }; t.needsUpdate = true }
+// A driver restart or a phone short of memory can wipe the graphics card. The engine puts back what it still has; the rest is worked out again.
+export const redraw = []
+export function survive(renderer, again) {
+  renderer.domElement.addEventListener('webglcontextrestored', async () => { for (const paint of redraw) paint(); U.tSnow.value.clearUpdateRanges(); for (const u of Object.values(U)) if (u.value?.isTexture && u.value.image?.data !== null) u.value.needsUpdate = true; renderer.shadowMap.needsUpdate = true; try { lend(U.tMask.value, (await (await again()).baked).mask) } catch { location.reload() } })
+}
+export function maskTexture(city) { const t = new THREE.DataTexture(city.mask, MAP, MAP); lend(t, city.mask); city.mask = null; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; return t }
 
 function groundMaterial(near, uniforms) {
   const m = new THREE.MeshStandardMaterial({ color: '#fff', roughness: .9 })
@@ -78,7 +89,7 @@ function groundMaterial(near, uniforms) {
         float fr = pow(1. - max(dot(V, gN), 0.), 4.); vec3 cl = cityLight(vW);
         totalEmissiveRadiance += diffuseColor.rgb * cl + (uSky * .5 + cl * .5) * fr * max(wet, ice * .7) * (1. - cov) + sparkle * (vec3(.5) + cl);`)
   }
-  m.customProgramCacheKey = () => 'ground' + near; return m
+  m.customProgramCacheKey = () => 'ground' + near; m.userData.first = near ? 2 : 3; return m
 }
 
 export class Ground {
@@ -89,7 +100,7 @@ export class Ground {
     this.near = new THREE.Mesh(flat(span * 2, seg), groundMaterial(true, this.uni)); this.far = new THREE.Mesh(flat(HALF * 2, 8), groundMaterial(false, this.uni))
     for (const m of [this.near, this.far]) { m.receiveShadow = true; m.frustumCulled = false; scene.add(m) }
     // Beyond the mapped blocks the ground just goes white into the weather.
-    const rim = new THREE.Mesh(new THREE.RingGeometry(1, 4, 4, 1, Math.PI / 4), new THREE.MeshStandardMaterial({ color: '#d5dae3', roughness: 1 })); rim.geometry.scale(HALF * Math.SQRT2, HALF * Math.SQRT2, 1); rim.geometry.rotateX(-Math.PI / 2); rim.position.y = .2; scene.add(rim)
+    const rim = new THREE.Mesh(new THREE.RingGeometry(1, 4, 4, 1, Math.PI / 4), new THREE.MeshStandardMaterial({ color: '#d5dae3', roughness: 1 })); rim.geometry.scale(HALF * Math.SQRT2, HALF * Math.SQRT2, 1); rim.geometry.rotateX(-Math.PI / 2); rim.position.y = .2; rim.material.userData.first = 4; scene.add(rim)
   }
   follow(x, z) { const s = this.step * 4; x = Math.round(x / s) * s; z = Math.round(z / s) * s; this.near.position.set(x, 0, z); this.uni.uAt.value.set(x, z) }
 }

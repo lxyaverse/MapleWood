@@ -3,9 +3,10 @@
 export class Net {
   constructor() { this.id = 'me'; this.peers = new Map(); this.mode = 'solo'; this.mine = {}; this.online = false; this.memo = null; this.onjoin = this.onleave = this.onstatus = () => {} }
   async connect(code) {
-    this.code = code
+    this.code = code; this.mode = 'connecting'; this.onstatus()
     if (window.claude?.use) return this.viaRoom(code)
     if (location.protocol.startsWith('http')) return this.viaServer(code)
+    this.mode = 'solo'; this.onstatus()
   }
   put(id, state, patch) { let p = this.peers.get(id); const fresh = !p; if (!p) this.peers.set(id, p = { id, s: {} }); p.s = patch ? { ...p.s, ...state } : state; for (const k in p.s) if (p.s[k] === null) delete p.s[k]; p.at = performance.now(); if (fresh) this.onjoin(p) }
   drop(id) { const p = this.peers.get(id); if (p) { this.peers.delete(id); this.onleave(p) } }
@@ -16,7 +17,7 @@ export class Net {
   }
   async viaRoom(code) {
     let lobby = null; try { lobby = await window.claude.use('room') } catch { }
-    if (!lobby) return this.onstatus()
+    if (!lobby) { this.mode = 'solo'; return this.onstatus() }
     let room = lobby; if (code !== 'midtown') { try { room = await lobby.join(code) } catch { } }
     this.room = room; this.mode = 'room'
     room.onPeers(({ joined, updated, left }) => {
@@ -25,10 +26,11 @@ export class Net {
     }, () => { this.online = false; this.onstatus() })
     room.onConnection(c => { this.online = c; if (c && Object.keys(this.mine).length) room.presence(this.mine).catch(() => {}); this.onstatus() }, () => { this.online = false; this.onstatus() })
   }
-  viaServer(code, tries = 0) {
-    return new Promise(done => {
+  // Settles once we are in, or never will be. A sleeping server can take a while and a few tries to answer.
+  viaServer(code) {
+    return new Promise(done => { const dial = (tries) => {
       let ws; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws?room=' + encodeURIComponent(code)) } catch { return done() }
-      this.ws = ws; const retry = () => { this.online = false; for (const id of [...this.peers.keys()]) this.drop(id); this.onstatus(); if (tries < 40) setTimeout(() => this.viaServer(code, tries + 1), Math.min(8000, 800 * 1.5 ** tries)); done() }
+      this.ws = ws; const retry = () => { this.online = false; for (const id of [...this.peers.keys()]) this.drop(id); this.onstatus(); if (tries < 40) setTimeout(dial, Math.min(8000, 800 * 1.5 ** tries), tries + 1); else { this.mode = 'solo'; this.onstatus(); done() } }
       ws.onmessage = (e) => {
         const m = JSON.parse(e.data)
         if (m.t === 'hi') { tries = 0; this.id = m.id; this.mode = 'server'; this.online = true; this.memo = m.memo; for (const [id, s] of Object.entries(m.peers)) this.put(id, s); if (Object.keys(this.mine).length) ws.send(JSON.stringify(this.mine)); this.onstatus(); done() }
@@ -36,6 +38,6 @@ export class Net {
       }
       ws.onclose = (e) => { if (e.code === 4001) { this.full = true; this.online = false; this.onstatus(); done() } else retry() }
       ws.onerror = () => {}
-    })
+    }; dial(0) })
   }
 }

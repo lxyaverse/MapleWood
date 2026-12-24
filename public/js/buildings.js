@@ -20,16 +20,15 @@ export function makeBuildings(scene, blds) {
     }
     if (!spire) { const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(p[i * 2], p[i * 2 + 1])); for (const f of THREE.ShapeUtils.triangulateShape(pts, [])) for (const i of [f[0], f[2], f[1]]) v(pts[i].x, top, pts[i].y, 0, 1, 0, 0) }
   }
-  const mat = facade(), group = new THREE.Group()
-  for (const c of chunks.values()) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(c.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(c.uv, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(c.inf, 4))
-    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m)
-  }
-  scene.add(group); return group
+  // One draw call for the lot. The nearest block goes first, so what stands behind it is never painted.
+  const list = [...chunks.values()], mesh = new THREE.BatchedMesh(list.length, list.reduce((s, c) => s + c.pos.length / 3, 0), 0, facade()), box = []
+  for (const c of list) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(c.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(c.uv, 2)); g.setAttribute('info', new THREE.Float32BufferAttribute(c.inf, 4)); g.computeBoundingBox(); box[mesh.addInstance(mesh.addGeometry(g))] = g.boundingBox }
+  const eye = new THREE.Vector3(), near = (b) => Math.hypot(Math.max(b.min.x - eye.x, 0, eye.x - b.max.x), Math.max(b.min.z - eye.z, 0, eye.z - b.max.z)); mesh.setCustomSort((l, cam) => { eye.setFromMatrixPosition(cam.matrixWorld); for (const i of l) i.z = near(box[i.index]); l.sort((a, b) => a.z - b.z) })
+  mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; scene.add(mesh); return mesh
 }
 
 function facade() {
-  const m = new THREE.MeshStandardMaterial({ roughness: .85, shadowSide: THREE.DoubleSide })
+  const m = new THREE.MeshStandardMaterial({ roughness: .85, shadowSide: THREE.DoubleSide }); m.userData.first = 1
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 info; varying vec4 vI; varying vec3 vW, vWN; varying vec2 vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvI = info; vF = uv; vW = position; vWN = normal;')

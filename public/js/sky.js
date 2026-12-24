@@ -38,7 +38,7 @@ export class Sky {
           c += step(.9975, fract(sin(dot(floor(v.xz / (v.y + .4) * 190.), vec2(12.9, 78.2))) * 43758.5)) * smoothstep(.8, 1., night) * smoothstep(.5, .35, cl) * y;
           gl_FragColor = vec4(mix(c, low, storm * .8), 1.);
 #include <tonemapping_fragment>
-          #include <colorspace_fragment> }` })); this.dome.renderOrder = -1; this.dome.frustumCulled = false; scene.add(this.dome)
+          #include <colorspace_fragment> }` })); this.dome.material.userData.first = 9; this.dome.frustumCulled = false; scene.add(this.dome)
     this.flakes(quality)
   }
   flakes(q) {
@@ -49,7 +49,8 @@ export class Sky {
       vertexShader: `attribute vec2 s; uniform vec3 off; uniform float amt, px, time, storm, inside; varying float a; const vec3 B = vec3(52., 30., 52.);
         void main(){ vec3 p = position * B + off * (.75 + s.x * .5); p.x += sin(time * (.5 + s.x) + s.y * 60.) * .5; p.z += cos(time * (.4 + s.x) + s.y * 90.) * .5;
           p = mod(p - cameraPosition, B) - B * .5; vec4 m = viewMatrix * vec4(p + cameraPosition, 1.); gl_Position = projectionMatrix * m; float z = -m.z;
-          gl_PointSize = min((.035 + s.x * .05) * (1. + storm * .7) * px / max(z, .3), 14.); a = step(s.y, amt) * step(inside, z) * smoothstep(.4, 1.6, z) * (1. - smoothstep(18., 26., length(p))) * (.5 + s.x * .5); }`,
+          gl_PointSize = min((.035 + s.x * .05) * (1. + storm * .7) * px / max(z, .3), 14.); a = step(s.y, amt) * step(inside, z) * smoothstep(.4, 1.6, z) * (1. - smoothstep(18., 26., length(p))) * (.5 + s.x * .5);
+          if (a < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
       fragmentShader: `uniform vec3 col; varying float a; void main(){ float d = length(gl_PointCoord - .5); if (a < .01 || d > .5) discard; gl_FragColor = vec4(col, a * smoothstep(.5, .12, d));
 #include <colorspace_fragment>
         }` })); this.snow.frustumCulled = false; this.snow.renderOrder = 5; this.scene.add(this.snow)
@@ -63,6 +64,6 @@ export class Sky {
     this.fog.color.copy(u.low.value).lerp(u.top.value, .12); this.fog.density = lerp(.0026, .0195, w.storm) + (w.fall > .5 ? .0007 : 0); U.uSky.value.copy(u.low.value).lerp(u.top.value, .45)
     const g = 6; focus = { x: Math.round(focus.x / g) * g, z: Math.round(focus.z / g) * g }; this.sun.target.position.set(focus.x, 0, focus.z); this.sun.position.copy(u.dir.value); this.sun.position.y = Math.max(.24, this.sun.position.y); this.sun.position.normalize().multiplyScalar(330).add(this.sun.target.position)
     this.dome.position.copy(cam.position); const wind = lerp(.9, 11, w.storm); this.fu.off.value.x += wind * dt; this.fu.off.value.z += wind * .35 * dt; this.fu.off.value.y -= lerp(1.5, 4.5, w.storm) * dt
-    this.fu.amt.value += (clamp(w.fall * .5, .06, 1) - this.fu.amt.value) * Math.min(1, dt); this.fu.px.value = height; this.fu.col.value.set('#fff').lerp(this.fog.color, .2).multiplyScalar(lerp(1, .8, night)); this.night = night
+    this.fu.amt.value += (clamp(w.fall * .5, .06, 1) - this.fu.amt.value) * Math.min(1, dt); this.snow.geometry.setDrawRange(0, Math.ceil(this.snow.geometry.attributes.position.count * this.fu.amt.value)); this.fu.px.value = height; this.fu.col.value.set('#fff').lerp(this.fog.color, .2).multiplyScalar(lerp(1, .8, night)); this.night = night
   }
 }

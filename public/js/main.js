@@ -1,14 +1,13 @@
 import * as THREE from 'three'
-import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js'
-import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js'
+import { Post, drawOrder } from './post.js'
+import { Tuner, breathe, pause, power } from './pace.js'
 import { COLORS, DAY, K, SONG, TYPES, UNIT, UPGRADES, VEHICLES, angle, clamp, hash, lerp } from './config.js'
-import { City, loadCity } from './city.js'
+import { City } from './city.js'
+import { again, loadWorld, signFont } from './world.js'
 import { SnowGrid } from './snow.js'
-import { Ground, LightMap, U, maskTexture, noiseTexture, snowTexture } from './materials.js'
+import { Ground, LightMap, U, maskTexture, noiseTexture, snowTexture, survive } from './materials.js'
 import { makeBuildings } from './buildings.js'
-import { cull, makeProps, put } from './props.js'
+import { cull, drawSheets, makeProps, put } from './props.js'
 import { Sky } from './sky.js'
 import { Car, tracks } from './drive.js'
 import { Traffic, amber, avenueGreen } from './traffic.js'
@@ -18,6 +17,7 @@ import { dress } from './materials.js'
 import { Net } from './net.js'
 import { Jobs } from './jobs.js'
 import { Audio } from './audio.js'
+import { keepOffline } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
 
 const KEY = 'snowday.v1', store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch { } } }
@@ -33,35 +33,38 @@ const r2 = (v) => Math.round(v * 100) / 100
 const cap = new SnowCap($('card'), { max: 38, grow: 1.6, seed: 2, live: true }); let playing = false, last = performance.now()
 COLORS.forEach((c, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('i'); r.type = 'radio'; r.name = 'color'; r.value = i; r.id = 'color-' + i; r.checked = i === save.color; r.setAttribute('aria-label', ['Coral', 'Teal', 'Gold', 'Violet', 'Rose', 'Blue', 'Green', 'Cream'][i]); s.style.background = c; l.append(r, s); $('colors').append(l) })
 $('name').value = save.name; $('code').value = str(new URLSearchParams(location.search).get('city') || save.code || '', 24)
-const status = (t) => { $('load').textContent = t }, breathe = () => new Promise(r => setTimeout(r, 30))
+const status = (t) => { $('load').textContent = t }
 $('card').addEventListener('submit', (e) => { e.preventDefault(); if (game) begin(e.submitter?.value || 'plow') })
 
 // ---- World ---------------------------------------------------------------------------------------------------
-let game = null, renderer, composer, bloom, scene, camera, city, snow, ground, sky, props, traffic, puffs, tSnow, hud, map, jobs, net = new Net(), audio = new Audio(), balls, menMesh, marks, beacon
+let game = null, renderer, post, scene, camera, city, snow, ground, sky, props, traffic, puffs, tSnow, hud, map, jobs, net = new Net(), audio = new Audio(), balls, menMesh, marks, beacon
 const me = { type: 'foot', x: 0, z: 0, y: 0, yaw: 0, speed: 0, car: null, parked: null, chill: 0, frozen: 0, seq: 0, ride: null, vx: 0, vz: 0, hop: 0, vy: 0 }
 const input = { keys: new Set(), look: 0, mx: 0, my: 0, stick: [0, 0], aim: 0, shovel: false }, cam = { yaw: 0, pitch: .24, off: 0, idle: 9, pos: new THREE.Vector3(), at: new THREE.Vector3(), shake: 0, near: 1 }
-const people = new Map(), shots = [], men = []; let born = Date.now(), segAt = 0, openPct = 0, sendAt = 0, playersAt = 0, slowAt = 0, throwSeq = 0, throws = [], chatSeq = 0, hitSeq = 0, whereAt = 0, stepAt = 0, near = null, scale = 1
+const people = new Map(), shots = [], men = []; let born = Date.now(), segAt = 0, openPct = 0, sendAt = 0, playersAt = 0, slowAt = 0, throwSeq = 0, throws = [], chatSeq = 0, hitSeq = 0, whereAt = 0, stepAt = 0, near = null
 
 async function boot() {
-  status('Loading the city'); const data = await loadCity(n => status(`Loading the city, ${Math.round(n / 1024)} KB`)); status('Laying out the streets'); await breathe()
-  city = new City(data); await breathe(); status('Letting it snow'); await breathe(); snow = new SnowGrid(city)
-  // The city's own plows have been down two avenues before you arrive.
-  for (const s of city.segs) if (/^(6th|5th)/.test(s.s.n)) snow.open(s, 7); for (const s of city.segs) city.measure(s, snow.H)
-  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = quality > 0; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false
+  status('Loading the city'); const world = await loadWorld(n => status(`Loading the city, ${Math.round(n / 1024)} KB`)), data = world.d, sheets = signFont().then(() => drawSheets(data)); status('Raising the skyline'); await breathe()
+  renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = quality > 0; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setOpaqueSort(drawOrder)
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 1, .3, 1800)
-  U.tNoise.value = noiseTexture(); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); status('Raising the skyline'); await breathe()
-  makeBuildings(scene, data.blds); await breathe(); await Promise.race([document.fonts?.load('800 40px Overpass').catch(() => {}), new Promise(r => setTimeout(r, 2500))]); status('Switching on the lights'); await breathe()
-  const light = new LightMap(); props = makeProps(scene, city, light, quality); U.tLight.value = light.texture(); ground = new Ground(scene, quality); sky = new Sky(scene, quality); traffic = new Traffic(scene, city); puffs = new Puffs(scene)
+  makeBuildings(scene, data.blds); status('Letting it snow'); await breathe()
+  // All that does not depend on the map is made ready while the workers are still busy with it.
+  ground = new Ground(scene, quality); sky = new Sky(scene, quality); puffs = new Puffs(scene)
   balls = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff', roughness: .9, emissive: '#8899aa', emissiveIntensity: .25 }), 64); balls.count = 0; balls.frustumCulled = false; scene.add(balls)
   menMesh = new THREE.InstancedMesh(snowman(), dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), { cap: .3 }), 80); menMesh.count = 0; menMesh.frustumCulled = false; menMesh.castShadow = true; scene.add(menMesh)
   const chev = new THREE.ConeGeometry(.75, 1.3, 4); chev.rotateX(Math.PI); marks = new THREE.InstancedMesh(chev, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .55, .3) }), 40); marks.count = 0; marks.frustumCulled = false; scene.add(marks)
   beacon = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 60, 28, 1, true).translate(0, 30, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, near: { value: 1 } }, vertexShader: 'varying float y; void main(){ y = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float y; uniform float uTime, near; void main(){ float a = pow(1. - y, 3.) * .5 + smoothstep(.1, .0, abs(fract(y * 9. - uTime * .5) - .5)) * .12 * (1. - y); gl_FragColor = vec4(vec3(1., .78, .2) * a * near, 1.); }' })); beacon.visible = false; scene.add(beacon)
-  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: [0, 2, 4][quality] }); composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera)); bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .32, .55, 1.0); bloom.enabled = quality > 0; if (quality < 2) { const f = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => f(w / 2, h / 2) } composer.addPass(bloom); composer.addPass(new OutputPass())
-  map = new MiniMap(city); jobs = new Jobs(city); game = { save, buy, summon, net, me, city, snow, jobs, get people() { return people }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, bloom, composer, begin2: enter, set born(v) { born = v }, sky, frame }; window.__game = game; hud = new Hud(game)
-  addEventListener('resize', size); size(); wire(); net.onjoin = join; net.onleave = leave; net.onstatus = () => { playersAt = 0 }
-  status('Compiling the winter'); await breathe(); frame(performance.now(), true); for (const b of document.querySelectorAll('#go button')) b.disabled = false; status(coarse ? 'Ready when you are.' : 'Ready when you are. Brush the snow off this panel if you like.'); requestAnimationFrame(loop)
+  post = new Post(renderer, scene, camera, { samples: [0, 2, 4][quality], strength: .32, radius: .55, fine: quality > 1, glow: quality > 0 })
+  addEventListener('resize', size); size(); await post.warm()
+  const baked = await world.baked; city = new City(data, baked); snow = new SnowGrid(city, baked.H)
+  // The city's own plows have been down two avenues before you arrive.
+  for (const s of city.segs) if (/^(6th|5th)/.test(s.s.n)) snow.open(s, 7); for (const s of city.segs) city.measure(s, snow.H)
+  U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
+  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); U.tLight.value = light.texture(); await breathe(); traffic = new Traffic(scene, city); await breathe()
+  map = new MiniMap(city); jobs = new Jobs(city); game = { save, buy, summon, net, me, city, snow, jobs, get people() { return people }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, begin2: enter, set born(v) { born = v }, sky, frame }; window.__game = game; hud = new Hud(game)
+  size(); wire(); net.onjoin = join; net.onleave = leave; net.onstatus = () => { playersAt = 0 }
+  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); for (const b of document.querySelectorAll('#go button')) b.disabled = false; status(coarse ? 'Ready when you are.' : 'Ready when you are. Brush the snow off this panel if you like.'); requestAnimationFrame(loop); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : status(m) })
 }
-function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.1, 1.6][quality]) * scale; renderer.setPixelRatio(d); renderer.setSize(w, h, false); composer.setPixelRatio(d); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const f = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); props.glowU.px.value = f; puffs.u.px.value = f; sky.px = f }
+function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.1, 1.6][quality]) * tuner.scale; renderer.setPixelRatio(d); renderer.setSize(w, h, false); post.setPixelRatio(d); post.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const f = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); if (props) props.glowU.px.value = f; puffs.u.px.value = f; sky.px = f }
 const clock = () => (Date.now() - born) / 1000, dayTime = () => clock() + DAY * .955
 
 // ---- Joining and leaving -------------------------------------------------------------------------------------
@@ -185,10 +188,11 @@ function look(dt, t) {
 }
 
 // ---- The frame -----------------------------------------------------------------------------------------------
-function loop(now) { requestAnimationFrame(loop); try { frame(now) } catch (e) { if (!loop.err) { loop.err = e; console.error(e) } } }
-const stats = { fps: 60, ms: 16, worst: 0 }; let auto = 0, frames = 0
+let rest = 0
+function loop(now) { requestAnimationFrame(loop); rest = pause({ playing, focused: document.hasFocus(), battery: coarse || power.battery }); if (now - last < rest) return; try { frame(now) } catch (e) { if (!loop.err) { loop.err = e; console.error(e) } } }
+const stats = { fps: 60, ms: 16, worst: 0 }; let frames = 0; const tuner = new Tuner(60)
 function frame(now, once) {
-  const dt = once ? .016 : clamp((now - last) / 1000, .001, .1); if (!once) { const raw = now - last; stats.ms += (raw - stats.ms) * .04; stats.fps = 1000 / stats.ms } last = now
+  const dt = once ? .016 : clamp((now - last) / 1000, .001, .1); const raw = now - last; if (!once) { stats.ms += (raw - stats.ms) * .04; stats.fps = 1000 / stats.ms } last = now
   const t = Date.now() / 1000, sec = clock(); U.uTime.value = t % 3600; let bump = 0
   if (playing) { bump = control(dt); me.actor.update(dt, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, type: me.type, speed: me.speed, steer: me.car?.steer || 0, pitch: me.car?.pitch, roll: me.car?.roll, blade: me.car?.blade, width: me.car?.width || 4.2, frozen: me.frozen > 0, shovel: me.shovel, aim: input.aim > 0 }, t) }
   others(dt, t); showParked(); flyBalls(dt)
@@ -196,9 +200,9 @@ function frame(now, once) {
   traffic.update(t, dt, .24 + openPct * .5, block, snow); traffic.tracks(f.x, f.z, snow, dt); props.walk(t, snow, f.x, f.z); props.setSignals(avenueGreen(t), amber(t))
   snow.fall(dt, sky.weather ? sky.weather.fall : .7); snow.upload(renderer, tSnow); look(dt, t); sky.update(dt, dayTime(), camera, f, sky.px || 700); sky.weather = weather(sec); setBeams(sky.night, sky.weather.fall); ground.follow(f.x, f.z); puffs.u.col.value.copy(sky.fill.color).lerp(sky.sun.color, .3).multiplyScalar(lerp(1.15, .75, sky.night)); puffs.update(dt)
   measure(); if (playing) { play(dt, now, bump, t); publish(now); audio.frame(me, sky.weather) } else cap.tick(dt)
-  if (frames % 12 === 0) cull(camera.position.x, camera.position.z); if (frames++ % [9, 4, 2][quality] === 0) renderer.shadowMap.needsUpdate = true; composer.render(dt)
+  cull(camera); if (frames++ % [9, 4, 2][quality] === 0) renderer.shadowMap.needsUpdate = true; post.render()
   // Machines that cannot keep up get fewer pixels before they get a slideshow.
-  if (!once && playing && document.visibilityState === 'visible' && now > auto) { auto = now + 2500; if (stats.fps < 34 && stats.fps > 9 && scale > .55) { scale = Math.max(.55, scale - .15); if (scale < .8) bloom.enabled = false; size() } }
+  if (!once && playing && rest < 20 && tuner.feed(raw)) { if (tuner.scale < .7) post.enabled = false; size() }
 }
 import { weatherAt } from './sky.js'
 const weather = (sec) => weatherAt(sec)
@@ -213,7 +217,7 @@ function play(dt, now, bump, t) {
   if (now > slowAt) { slowAt = now + 80; const cr = me.car
     hud.frame({ open: openPct, weather: w.soon ? `Blizzard in ${w.soon} s` : w.name, cash: save.cash, where: me.where.main, at: me.where.at, speed: me.type === 'foot' ? null : Math.abs(me.speed), prompt: me.frozen ? '' : me.type === 'foot' && near ? near.own ? `E  Get in the ${near.name}` : `E  Ride with ${near.name}` : '', keys: cr?.type === 'plow' ? `Space  ${cr.blade ? 'Lift' : 'Drop'} blade\nE  Get out\nN  New job` : cr ? 'Space  Handbrake\nE  Get out\nN  New job' : me.type === 'ride' ? 'Click  Throw\nE  Hop off' : 'Click  Throw\nF  Shovel\nB  Snowman', job: j, dist: j ? Math.hypot(j.x - me.x, j.z - me.z) : 0, chill: me.chill }); $('aim').style.opacity = me.car ? 0 : input.aim ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`
     const act = me.car?.type === 'plow' ? 'Blade' : me.car ? 'Brake' : 'Throw'; if ($('t-act').textContent !== act) $('t-act').textContent = act; const dots = [...people.values()].filter(a => a.s).map(a => ({ x: a.s.x, z: a.s.z, c: a.actor.color })); map.mx = map.mz = undefined; map.draw($('mini'), me.x, me.z, me.yaw, 300, dots, j); if ($('d-map').open) { map.mx = me.x; map.mz = me.z; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, j) } hud.caps[0].tick(.08) }
-  if (now > playersAt) { playersAt = now + 1000; const l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), me: true }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)) }))].sort((a, b) => b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : 'Reconnecting'); if ((miles = (miles + 1) % 8) === 0) store.set(save) }
+  if (now > playersAt) { playersAt = now + 1000; const l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), me: true }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)) }))].sort((a, b) => b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((miles = (miles + 1) % 8) === 0) store.set(save) }
 }
 function point(j) { const e = $('point'); if (!j) { e.style.opacity = 0; return } T.set(j.x, 3, j.z).project(camera); const back = T.z > 1; let x = T.x, y = T.y; if (back) { x = -x; y = -1 } const off = back || Math.abs(x) > .9 || Math.abs(y) > .85; if (!off) { e.style.opacity = 0; return } const m = Math.max(Math.abs(x) / .86, Math.abs(y) / .7); x /= m; y /= m; e.style.opacity = 1; e.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) rotate(${Math.atan2(x * innerWidth, y * innerHeight)}rad)` }
 

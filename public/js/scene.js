@@ -1,15 +1,14 @@
 // The city seen from a warm room, and the plow that clears one stretch of street for every focused minute.
 import * as THREE from 'three'
-import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js'
-import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js'
+import { Post, drawOrder } from './post.js'
+import { Tuner, breathe, gap } from './pace.js'
 import { COLORS, DAY, angle, clamp, lerp } from './config.js'
-import { City, loadCity } from './city.js'
+import { City } from './city.js'
+import { again, loadWorld, signFont } from './world.js'
 import { SnowGrid } from './snow.js'
-import { Ground, LightMap, U, maskTexture, noiseTexture, snowTexture } from './materials.js'
+import { Ground, LightMap, U, maskTexture, noiseTexture, snowTexture, survive } from './materials.js'
 import { makeBuildings } from './buildings.js'
-import { cull, makeProps } from './props.js'
+import { cull, drawSheets, makeProps } from './props.js'
 import { Sky } from './sky.js'
 import { Traffic, amber, avenueGreen } from './traffic.js'
 import { Puffs, animateVehicle, setBeams, vehicle } from './actors.js'
@@ -29,7 +28,6 @@ export const WEATHER = { clear: ['Clear', { fall: .08, storm: 0 }], light: ['Lig
 const NY = [[0, .5], [5.5, .66], [7, .76], [9.5, .86], [14, .94], [16, 1], [17, 1.13], [18.2, 1.24], [20, 1.34], [24, 1.5]]
 const nyHour = () => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number); return h + m / 60 }
 const nyTime = () => { const h = nyHour(); let i = 0; while (NY[i + 1][0] <= h && i < NY.length - 2) i++; return lerp(NY[i][1], NY[i + 1][1], (h - NY[i][0]) / (NY[i + 1][0] - NY[i][0])) % 1 }
-const breathe = () => new Promise(r => setTimeout(r, 20))
 
 // One long drive through every street: up Sixth Avenue first, then always on to the nearest end left.
 export function route(city) {
@@ -40,19 +38,19 @@ export function route(city) {
 }
 
 export class Scene {
-  constructor(canvas, opts) { this.canvas = canvas; this.o = opts; this.view = opts.view; this.last = 0; this.frames = 0; this.drawn = 0; this.time = null; this.open = 0; this.list = []; this.wx = { ...WEATHER.light[1] }; this.pause = false }
+  constructor(canvas, opts) { this.canvas = canvas; this.o = opts; this.view = opts.view; this.last = 0; this.frames = 0; this.drawn = 0; this.time = null; this.open = 0; this.list = []; this.wx = { ...WEATHER.light[1] }; this.pause = false; this.tuner = new Tuner(30) }
   async boot(status) {
-    const q = this.quality = this.o.quality; status('Loading the city'); const data = await loadCity(n => status(`Loading the city, ${Math.round(n / 4376)}%`)); status('Laying out the streets'); await breathe()
-    const city = this.city = new City(data); await breathe(); this.snow = new SnowGrid(city); this.route = route(city)
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'low-power' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.enabled = q > 0; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false
-    const scene = this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(44, 1, .3, 1800); U.tNoise.value = noiseTexture(); U.tSnow.value = this.tSnow = snowTexture(this.snow); U.tMask.value = maskTexture(city); status('Raising the skyline'); await breathe()
-    makeBuildings(scene, data.blds); await breathe(); await Promise.race([document.fonts?.load('800 40px Overpass').catch(() => {}), new Promise(r => setTimeout(r, 2000))]); status('Switching on the lights'); await breathe()
-    const lights = new LightMap(); this.props = makeProps(scene, city, lights, q); U.tLight.value = lights.texture(); this.ground = new Ground(scene, q); this.sky = new Sky(scene, q); this.traffic = new Traffic(scene, city); this.puffs = new Puffs(scene, 500); this.room = new Room(scene)
-    this.truck = vehicle('plow', '#e8622c', 7.4); scene.add(this.truck); this.tp = { x: 0, z: 0, yaw: 0, speed: 0 }
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: [0, 2, 4][q] }); this.composer = new EffectComposer(r, rt); this.composer.addPass(new RenderPass(scene, this.camera)); const b = this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .3, .6, 1); b.enabled = q > 0; if (q < 2) { const f = b.setSize.bind(b); b.setSize = (w, h) => f(w / 2, h / 2) } this.composer.addPass(b); this.composer.addPass(new OutputPass())
-    addEventListener('resize', () => this.size()); this.size(); this.setView(this.view); this.ready = true
+    const q = this.quality = this.o.quality; status('Loading the city'); const world = await loadWorld(n => status(`Loading the city, ${Math.min(100, Math.round(n / 4376))}%`)), data = world.d, sheets = signFont().then(() => drawSheets(data)); status('Raising the skyline'); await breathe()
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'low-power' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.enabled = q > 0; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.setOpaqueSort(drawOrder)
+    const scene = this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(44, 1, .3, 1800); makeBuildings(scene, data.blds); await breathe(); this.room = new Room(scene); status('Laying out the streets'); await breathe()
+    // All that does not depend on the map is made ready while the workers are still busy with it.
+    this.ground = new Ground(scene, q); this.sky = new Sky(scene, q); this.puffs = new Puffs(scene, 500); this.truck = vehicle('plow', '#e8622c', 7.4); scene.add(this.truck); this.tp = { x: 0, z: 0, yaw: 0, speed: 0 }
+    this.post = new Post(r, scene, this.camera, { samples: [0, 2, 4][q], strength: .3, radius: .6, fine: q > 1, glow: q > 0 }); addEventListener('resize', () => this.size()); this.size(); await this.post.warm()
+    const baked = await world.baked, city = this.city = new City(data, baked); this.snow = new SnowGrid(city, baked.H); this.route = route(city); U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = this.tSnow = snowTexture(this.snow); U.tMask.value = maskTexture(city); survive(r, again); const signs = await sheets; status('Switching on the lights'); await breathe()
+    const lights = new LightMap(); this.props = makeProps(scene, city, lights, q, signs); U.tLight.value = lights.texture(); await breathe(); this.traffic = new Traffic(scene, city)
+    this.size(); this.setView(this.view); await breathe(); await this.post.warm(); this.ready = true
   }
-  size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.15, 1.6][this.quality]); this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(d); this.composer.setSize(w, h); this.camera.aspect = w / h; this.px = h * d / (2 * Math.tan(this.camera.fov * Math.PI / 360)); this.props.glowU.px.value = this.px; this.puffs.u.px.value = this.px; if (this.ready) this.aim(); this.drawn = 0 }
+  size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.15, 1.6][this.quality]) * this.tuner.scale; this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false); this.post.setPixelRatio(d); this.post.setSize(w, h); this.camera.aspect = w / h; this.px = h * d / (2 * Math.tan(this.camera.fov * Math.PI / 360)); if (this.props) this.props.glowU.px.value = this.px; this.puffs.u.px.value = this.px; if (this.ready) this.aim(); this.drawn = 0 }
   setView(k) { this.view = VIEWS[k] ? k : 'avenue'; const v = VIEWS[this.view], ride = !v.at; this.room.g.visible = !ride; if (!ride) this.room.place(...v.at); this.cam = null; this.aim(); this.drawn = 0; this.onLayout?.() }
   // Where the room camera wants to be: behind your stool, or following you around. It goes further left, where the timer card is.
   want() { const w = this.walker, slim = this.camera.aspect < .8, hold = (x, l) => clamp(x, -l, l); return w?.up ? [hold(w.x * (slim ? 1 : w.x < 0 ? .8 : .62), slim ? 3.5 : w.x < 0 ? 2.9 : 2), 2.25, clamp(w.z + 4.6, 3.6, 5.9), -.17] : [hold(SEATS[w?.seat || 0] * .9, slim ? 3.5 : w?.seat && SEATS[w.seat] < 0 ? 3.4 : 1.9), EYE[1], EYE[2], 0] }
@@ -88,14 +86,15 @@ export class Scene {
     this.truck.position.set(p.x, 0, p.z); this.truck.rotation.y = p.yaw; animateVehicle(this.truck, dt, { speed: p.speed, steer: 0, blade: true }, t)
   }
   frame(now) {
-    if (!this.ready || this.pause) return; const o = this.o, gap = o.still && !this.moving ? (now - this.drawn > 20e3 ? 0 : 1e9) : 1000 / 31; if (this.drawn && now - this.drawn < gap) return
+    if (!this.ready || this.pause) return; const o = this.o, wait = o.still && !this.moving ? (now - this.drawn > 20e3 ? 0 : 1e9) : gap({ busy: this.moving || !this.o.rest, ...this.o.rest?.() }); if (this.drawn && now - this.drawn < wait) return
+    if (!o.still && this.drawn && this.tuner.feed(Math.min(now - this.last, 1e3) * 32.3 / wait)) { if (this.tuner.scale < .7) this.post.enabled = false; this.size() }
     const dt = clamp((now - this.last) / 1000, .001, .1), t = Date.now() / 1000; this.last = now; this.drawn = now; U.uTime.value = t % 3600
     const want = TIMES[o.time]?.[1] ?? nyTime(); if (this.time === null || o.still) this.time = want; else { let d = want - this.time; if (d > .5) d--; if (d < -.5) d++; this.time = (this.time + clamp(d, -dt * .12, dt * .12) + 1) % 1 }
     const wx = WEATHER[o.weather]?.[1] || WEATHER.light[1]; for (const k of ['fall', 'storm']) this.wx[k] += (wx[k] - this.wx[k]) * (o.still ? 1 : Math.min(1, dt * .8)); this.wx.name = ''
     this.drive(dt, t); const c = this.camera; if (VIEWS[this.view].at) { this.onStep?.(dt); const w = this.want(), k = 1 - Math.exp(-dt * 4); this.eye = this.eye.map((v, i) => v + (w[i] - v) * k); this.look(); this.room.walkers(dt, t, o.calm) } else { const p = this.tp, a = p.yaw + (o.calm ? .2 : .1 + Math.sin(t * .05) * .28), d = 15, W = new THREE.Vector3(p.x + Math.sin(a) * d, 5.2, p.z + Math.cos(a) * d); for (let i = 0; i < 12 && this.city.wall(W.x, W.z) < .8; i++) { W.x += (p.x - W.x) * .12; W.z += (p.z - W.z) * .12 } this.cam ? this.cam.lerp(W, Math.min(1, dt * 1.2)) : this.cam = W; c.position.copy(this.cam); c.lookAt(p.x - Math.sin(p.yaw) * 9, 3.6, p.z - Math.cos(p.yaw) * 9); this.focus = p }
     const f = this.focus, block = [[this.tp.x, this.tp.z]]; block.x = f.x; block.z = f.z; this.traffic.update(t, dt, .34, block, this.snow); this.traffic.tracks(f.x, f.z, this.snow, dt); this.props.walk(t, this.snow, f.x, f.z); this.props.setSignals(avenueGreen(t), amber(t)); if (this.props.star) this.props.star.rotation.y = t * .5
     this.snow.upload(this.renderer, this.tSnow); this.sky.update(dt, this.time * DAY, c, f, this.px, this.wx); setBeams(this.sky.night, this.wx.fall); this.ground.follow(f.x, f.z); this.puffs.u.col.value.copy(this.sky.fill.color).lerp(this.sky.sun.color, .3); this.puffs.update(dt); this.room.update(dt, t, this.sky, o.still || o.calm)
-    if (this.frames % 20 === 0) cull(c.position.x, c.position.z); if (o.still || this.frames++ % [9, 8, 4][this.quality] === 0) this.renderer.shadowMap.needsUpdate = true; this.composer.render(dt)
+    cull(c); if (o.still || this.frames++ % [9, 8, 4][this.quality] === 0) this.renderer.shadowMap.needsUpdate = true; this.post.render()
   }
 }
 export const nyClock = () => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(new Date())

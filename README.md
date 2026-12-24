@@ -49,19 +49,30 @@ Code: `study.js` (page), `focus.js` (timer), `lofi.js` (sound), `scene.js` (view
 - `public/js/drive.js`: grip and drag come from the snow under the wheels, so open streets are faster.
 - `public/js/net.js`: each player publishes one small object. Plowing is replayed on every screen from the plow's movement, so no snow data is sent while playing. A joining player gets a bitmap of the open streets.
 - `public/js/traffic.js`: cars follow trips worked out in advance and played from the clock, so everyone sees the same traffic without a host.
-- `server.mjs`: static files and a relay with rooms, size limits and rate limits.
+- `server.mjs`: a relay with rooms, size limits and rate limits. Nobody is sent their own news. `files.mjs` serves the static files and answers "not changed" when the browser already has one.
+
+### What keeps it fast
+
+- `public/js/world.js`: starts before the 3D engine has loaded. The slow map work is shared by two workers (`world.worker.js`), and everything that does not need it is made ready in the meantime.
+- `public/js/post.js`: glow and tone mapping with one resolve a frame, and a warm-up that draws everything once in small steps, so the first picture does not freeze the page.
+- `public/js/pace.js`: lowers the resolution only if that really helps. The study room runs at 30 frames a second in use, 20 while you work and 15 on battery. The city game drops to 30 behind the menu or another window.
+- `public/js/buildings.js`, `props.js`: one draw call for all buildings, nearest first, and one per kind of prop, holding only what is in view.
+- `public/sw.js`: keeps a copy in the browser, so a second visit opens even while the server is asleep. An update fetches only the files that changed. It is off on localhost; add `?offline` to try it.
+- `.br` files: three big files packed ahead of time. After changing one of them (or rebuilding the map), run `npm run pack`. The tests remind you.
 
 Players are trusted: each client counts its own money. That suits playing with friends, not a public ranking.
 
 ## Tests
 
-`npm test` starts the real server and checks relaying, rooms, late joiners, junk input, flooding, the player cap and file access.
+`npm test` starts the real server and checks relaying, rooms, late joiners, junk input, flooding, the player cap, file access and caching.
+It also checks the timer, walking, frame pacing, and that pages ask for every script they need.
 
 ## Rebuild the map
 
 ```
 bash tools/fetch-osm.sh osm.json
 node tools/build-city.mjs osm.json
+npm run pack
 ```
 
 To use another place, change the box in `fetch-osm.sh` and the centre and rotation at the top of

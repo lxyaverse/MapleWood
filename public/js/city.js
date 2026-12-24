@@ -4,49 +4,41 @@ import { HALF, MAP, N, K, EDGE, CLEAR } from './config.js'
 
 const PX = MAP / (HALF * 2)
 
-export async function loadCity(progress) {
-  const res = await fetch('data/city.json')
-  if (!res.ok) throw new Error('The city map did not load (' + res.status + ')')
-  if (!res.body) return res.json()
-  const rd = res.body.getReader(), parts = []; let got = 0
-  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; progress(got) }
-  return JSON.parse(await new Blob(parts).text())
-}
-
-const canvas = () => { const c = document.createElement('canvas'); c.width = c.height = MAP; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(PX, 0, 0, PX, MAP / 2, MAP / 2); return g }
+const surface = () => { if (typeof OffscreenCanvas !== 'undefined' && typeof document === 'undefined') return new OffscreenCanvas(MAP, MAP); const c = document.createElement('canvas'); c.width = c.height = MAP; return c }
+const canvas = () => { const g = surface().getContext('2d', { willReadFrequently: true }); g.setTransform(PX, 0, 0, PX, MAP / 2, MAP / 2); return g }
 const trace = (g, p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]) }
 
 // Exact distance (in pixels) from every pixel to the nearest one whose mask equals `want`.
-function distance(mask, want) {
-  const n = MAP, g = new Float32Array(n * n), INF = 4096
-  for (let x = 0; x < n; x++) {
-    let d = INF
-    for (let y = 0, i = x; y < n; y++, i += n) { d = mask[i] === want ? 0 : d + 1; g[i] = d }
-    d = INF
-    for (let y = n - 1, i = x + n * (n - 1); y >= 0; y--, i -= n) { d = mask[i] === want ? 0 : d + 1; if (d < g[i]) g[i] = d }
-  }
-  const v = new Int32Array(n), z = new Float32Array(n + 1), f = new Float32Array(n)
+// Every sweep runs along rows, in memory order, which is several times faster than walking down columns.
+export function distance(mask, want) {
+  const n = MAP, N2 = n * n, g = new Uint16Array(N2), INF = 4096, out = new Float32Array(N2)
+  for (let i = 0; i < n; i++) g[i] = mask[i] === want ? 0 : INF
+  for (let i = n; i < N2; i++) g[i] = mask[i] === want ? 0 : Math.min(INF, g[i - n] + 1)
+  for (let i = N2 - n - 1; i >= 0; i--) { const d = g[i + n] + 1; if (d < g[i]) g[i] = d }
+  const v = new Int32Array(n + 1), z = new Int32Array(n + 2), f = new Int32Array(n)
   for (let y = 0; y < n; y++) {
-    const o = y * n; let k = 0
-    for (let x = 0; x < n; x++) f[x] = g[o + x] * g[o + x]
-    v[0] = 0; z[0] = -1e20; z[1] = 1e20
+    const o = y * n; let any = false
+    for (let x = 0; x < n; x++) { const d = g[o + x]; f[x] = d * d; if (d) any = true }
+    if (!any) continue
+    // Lower envelope of parabolas. z[k] is the first pixel where parabola v[k] is the nearest.
+    let k = 0; v[0] = 0; z[0] = 0
     for (let q = 1; q < n; q++) {
-      let s
-      for (;;) { const p = v[k]; s = (f[q] + q * q - f[p] - p * p) / (2 * (q - p)); if (s <= z[k] && k > 0) k--; else break }
-      if (s <= z[k]) { v[0] = q; z[1] = 1e20; k = 0; continue }
-      v[++k] = q; z[k] = s; z[k + 1] = 1e20
+      const fq = f[q] + q * q; let s = 0
+      while (k >= 0) { const p = v[k]; s = Math.floor((fq - f[p] - p * p) / (2 * (q - p))) + 1; if (s <= z[k]) k--; else break }
+      if (k < 0) { k = 0; v[0] = q; z[0] = 0 } else if (s < n) { k++; v[k] = q; z[k] = s }
     }
-    k = 0
-    for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const d = q - v[k]; g[o + q] = Math.sqrt(d * d + f[v[k]]) }
+    z[k + 1] = n
+    for (let j = 0; j <= k; j++) { const p = v[j], h = f[p], e = z[j + 1]; if (!h && e - z[j] === 1 && z[j] === p) continue; for (let x = z[j]; x < e; x++) { const d = x - p; out[o + x] = Math.sqrt(d * d + h) } }
   }
-  return g
+  return out
 }
 
 export class City {
-  constructor(d) {
+  // `baked` holds the arrays raster() makes, when a worker has already made them. That worker passes false and calls the steps itself.
+  constructor(d, baked) {
     this.d = d; this.streets = d.streets
     for (const s of this.streets) { s.short = s.n.replace('Street', 'St').replace('Avenue', 'Av') }
-    this.findCrossings(); this.raster(); this.makeSegments(); this.obstacles = new Map()
+    this.findCrossings(); if (baked) Object.assign(this, { kind: baked.kind, mask: baked.mask, sdf: baked.sdf }); else if (baked === false) return; else this.raster(); this.makeSegments(); this.obstacles = new Map()
   }
   // Point on a street at coordinate `a` along its main axis.
   at(s, a) {
@@ -65,7 +57,9 @@ export class City {
     }
     for (const s of this.streets) s.cuts = this.cross.filter(c => c.a === s || c.b === s).map(c => ({ v: s.ax ? c.z : c.x, o: s.ax ? c.a : c.b, c })).sort((p, q) => p.v - q.v)
   }
-  raster() {
+  raster() { const p = this.paint(); this.measureWalls(p, distance(p.solid, 1), distance(p.solid, 0)) }
+  // What is underfoot, drawn from the map.
+  paint() {
     const d = this.d, road = canvas(), mark = canvas(), wall = canvas(), spec = canvas()
     for (const g of [road, wall]) { g.lineJoin = 'round'; g.lineCap = 'butt' }
     road.strokeStyle = '#fff'
@@ -90,17 +84,20 @@ export class City {
       for (let t = -w / 2 + .7; t < w / 2 - .5; t += 1.5) for (const s of [-1, 1]) mark.fillRect(c.x + t, c.z + s * (h / 2 + 2.6) - 1.6, .75, 3.2)
       for (let t = -h / 2 + .7; t < h / 2 - .5; t += 1.5) for (const s of [-1, 1]) mark.fillRect(c.x + s * (w / 2 + 2.6) - 1.6, c.z + t, 3.2, .75)
     }
-    const A = (g) => g.getImageData(0, 0, MAP, MAP).data
+    // Whole pixels at a time, alpha in the top byte: three times quicker than reading each channel.
+    const A = (g) => new Uint32Array(g.getImageData(0, 0, MAP, MAP).data.buffer)
     const r = A(road), m = A(mark), w = A(wall), s = A(spec), n = MAP * MAP
-    const kind = this.kind = new Uint8Array(n), mask = this.mask = new Uint8Array(n * 4), solid = new Uint8Array(n)
-    for (let i = 0; i < n; i++) solid[i] = w[i * 4 + 3] > 127 ? 1 : 0
-    const out = distance(solid, 1), inn = distance(solid, 0), sdf = this.sdf = out
+    const kind = this.kind = new Uint8Array(n), mask = new Uint32Array(n), solid = new Uint8Array(n), { WALL, ROAD, ICE, PARK, WALK } = K; this.mask = new Uint8Array(mask.buffer)
     for (let i = 0; i < n; i++) {
-      const j = i * 4, rd = r[j + 3], sp = s[j + 3] > 100 ? s[j] : 0
-      if (solid[i]) sdf[i] = -(inn[i] - .5) / PX; else sdf[i] = (sdf[i] - .5) / PX
-      kind[i] = solid[i] ? K.WALL : rd > 127 ? K.ROAD : sp > 200 ? K.ICE : sp ? K.PARK : K.WALK
-      mask[j] = rd; mask[j + 1] = rd > 200 ? m[j + 3] : 0; mask[j + 2] = sp; mask[j + 3] = Math.max(0, Math.min(255, sdf[i] * 32))
+      const rd = r[i] >>> 24, sp = s[i] >>> 24 > 100 ? s[i] & 255 : 0, in_ = solid[i] = w[i] >>> 31
+      kind[i] = in_ ? WALL : rd > 127 ? ROAD : sp > 200 ? ICE : sp ? PARK : WALK; mask[i] = rd | (rd > 200 ? m[i] >>> 24 : 0) << 8 | sp << 16
     }
+    return { mask, solid }
+  }
+  // How far every pixel is from a wall: `out` for the open air, `inn` for the inside of buildings.
+  measureWalls({ mask, solid }, out, inn) {
+    const sdf = this.sdf = out
+    for (let i = 0, n = MAP * MAP; i < n; i++) { if (solid[i]) { sdf[i] = -(inn[i] - .5) / PX; continue } const d = sdf[i] = (out[i] - .5) / PX; mask[i] |= (d >= 7.96875 ? 255 : d * 32 | 0) << 24 }
   }
   px(x, z) { const i = (x + HALF) * PX | 0, j = (z + HALF) * PX | 0; return i < 0 || j < 0 || i >= MAP || j >= MAP ? -1 : j * MAP + i }
   kindAt(x, z) { const i = this.px(x, z); return i < 0 ? K.WALL : this.kind[i] }

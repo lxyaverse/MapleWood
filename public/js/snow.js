@@ -1,16 +1,21 @@
 // The snow itself: one byte of depth per 25 cm of the city. Everything that touches snow goes through here.
 import { HALF, N, MAP, UNIT, K, BASE, clamp, hash } from './config.js'
 
-export class SnowGrid {
-  constructor(city) {
-    this.city = city; this.H = new Uint8Array(N * N); this.rects = []; this.row = 0; this.rowLeft = 0; this.rng = 12345; this.rowsDirty = []
-    const { H } = this, kind = city.kind
-    for (let z = 0; z < N; z++) for (let x = 0, o = z * N, q = (z >> 1) * MAP; x < N; x++) {
-      const b = BASE[kind[q + (x >> 1)]]; if (!b) continue
-      const w = Math.sin(x * .021 + z * .013) + Math.sin(z * .037 - x * .009) + Math.sin((x + z) * .11) * .4
-      H[o + x] = b + w * b * .11 + ((Math.imul(x * 73 ^ z * 151, 2654435761) >>> 28) - 8) * .35
-    }
+// Snow as it lies before anyone has touched it: deeper and shallower in long soft waves. Can be done in parts, from one row to another.
+export function settle(kind, from = 0, to = N) {
+  const H = new Uint8Array((to - from) * N), tab = (n, k, f) => Float64Array.from({ length: n }, (_, i) => f(i * k)), { sin, cos } = Math
+  // sin(a + b) from tables, because sixteen million cells times three sines is over a second.
+  const sx = tab(N, .021, sin), cx = tab(N, .021, cos), sz = tab(N, .013, sin), cz = tab(N, .013, cos), tx = tab(N, .009, sin), ux = tab(N, .009, cos), tz = tab(N, .037, sin), uz = tab(N, .037, cos), d = tab(N * 2, .11, (v) => sin(v) * .4)
+  for (let z = from; z < to; z++) {
+    const o = (z - from) * N, q = (z >> 1) * MAP, a = cz[z], b = sz[z], c = tz[z], e = uz[z], m = z * 151
+    for (let x = 0; x < N; x++) { const g = BASE[kind[q + (x >> 1)]]; if (g) H[o + x] = g + (sx[x] * a + cx[x] * b + c * ux[x] - e * tx[x] + d[x + z]) * g * .11 + ((Math.imul(x * 73 ^ m, 2654435761) >>> 28) - 8) * .35 }
   }
+  return H
+}
+
+export class SnowGrid {
+  // `H` is the first snowfall, when a worker has already laid it.
+  constructor(city, H = settle(city.kind)) { this.city = city; this.H = H; this.rects = []; this.row = 0; this.rowLeft = 0; this.rng = 12345; this.rowsDirty = [] }
   i(x, z) { const a = (x + HALF) * 4 | 0, b = (z + HALF) * 4 | 0; return a < 0 || b < 0 || a >= N || b >= N ? -1 : b * N + a }
   depth(x, z) { const i = this.i(x, z); return i < 0 ? 0 : this.H[i] }
   kindOf(i) { return this.city.kind[((i / N | 0) >> 1) * MAP + ((i % N) >> 1)] }

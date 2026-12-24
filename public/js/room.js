@@ -21,7 +21,8 @@ const cozy = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSi
 #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }` })
-const glow = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: false }), M = (k, m = cozy) => new THREE.Mesh(k.build ? k.build() : k, m)
+cozy.userData.first = -2
+const glow = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: false }); m.userData.first = -1; return m }, M = (k, m = cozy) => new THREE.Mesh(k.build ? k.build() : k, m)
 const WOOD = '#7a5a44', DARK = '#3b2f28', PALE = '#b08a63'
 
 const HAIR = ['#2a1b14', '#4a2e1c', '#171316', '#7a4b28', '#5b3a2a'], SKIN = ['#d9a27e', '#a86f4c', '#8a5638', '#e2b592', '#6f4530'], skinOf = (seed) => SKIN[(seed >> 3) % 5]

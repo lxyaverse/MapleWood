@@ -1,15 +1,15 @@
 // Snow Day Midtown server: static files + a small WebSocket room relay. Run: npm start  (PORT=8790 by default)
 import http from 'node:http'
-import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
+import { Files } from './files.mjs'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
 const PORT = Number(process.env.PORT || 8790), MAX_PLAYERS = 24, MAX_MSG = 4096, TICK = 50
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.txt': 'text/plain', '.svg': 'image/svg+xml' }
+const files = new Files(ROOT)
 
 const server = http.createServer((req, res) => {
   let p
@@ -17,11 +17,7 @@ const server = http.createServer((req, res) => {
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.peers.size, 0) })); return }
   const file = path.join(ROOT, p === '/' ? 'index.html' : p === '/study' ? 'study.html' : p)
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return }
-  fs.stat(file, (err, st) => {
-    if (err || !st.isFile()) { res.writeHead(404).end('Not found'); return }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
-    if (req.method === 'HEAD') res.end(); else fs.createReadStream(file).pipe(res)
-  })
+  files.send(req, res, file)
 })
 
 // A room holds one presence object per player. Clients send patches; the server merges them and
@@ -64,9 +60,14 @@ wss.on('connection', (ws, req) => {
 setInterval(() => {
   for (const room of rooms.values()) {
     if (!room.dirty.size && !room.left.length) continue
-    const up = Object.fromEntries(room.dirty), left = room.left; room.dirty.clear(); room.left = []
-    const msg = JSON.stringify({ t: 'up', up, left })
-    for (const p of room.peers.values()) if (p.ws.readyState === 1 && p.ws.bufferedAmount < 1e6) p.ws.send(msg)
+    // Everyone hears about everyone else. Your own news would only come back to you, so it is left out.
+    const news = [...room.dirty].map(([id, m]) => [id, JSON.stringify(id) + ':' + JSON.stringify(m)]), left = JSON.stringify(room.left), gone = room.left.length; room.dirty.clear(); room.left = []
+    const pack = (l) => `{"t":"up","up":{${l.map(n => n[1]).join()}},"left":${left}}`; let all = null
+    for (const [id, p] of room.peers) {
+      if (p.ws.readyState !== 1 || p.ws.bufferedAmount >= 1e6) continue
+      const own = news.some(n => n[0] === id); if (!gone && news.length === (own ? 1 : 0)) continue
+      p.ws.send(own ? pack(news.filter(n => n[0] !== id)) : all ??= pack(news))
+    }
   }
 }, TICK)
 setInterval(() => { for (const r of rooms.values()) for (const p of r.peers.values()) { if (!p.alive) p.ws.terminate(); else { p.alive = false; p.ws.ping() } } }, 15e3).unref()

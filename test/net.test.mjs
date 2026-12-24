@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import http from 'node:http'
+import zlib from 'node:zlib'
 import WebSocket from 'ws'
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = 18790 + Math.floor(Math.random() * 900), base = `127.0.0.1:${PORT}`
 const srv = spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] })
@@ -22,5 +24,17 @@ try {
   await test('bad city codes are refused', async () => { const x = await player('..%2F'); assert.equal(x.closed, 4000) })
   await test('a city holds 24 players', async () => { const l = await Promise.all(Array.from({ length: 25 }, () => player('full'))); assert.equal(l.filter(p => p.closed === 4001).length, 1); l.forEach(p => p.ws.close()) })
   await test('files outside public are not served', async () => { for (const p of ['/..%2fserver.mjs', '/%2e%2e/package.json', '/..%5cserver.mjs']) assert.ok([403, 404].includes((await fetch(`http://${base}${p}`)).status), p); assert.equal((await fetch(`http://${base}/`)).status, 200) })
+  const get = (p, h = {}) => new Promise((ok, no) => http.get(`http://${base}${p}`, { headers: h }, (r) => { const b = []; r.on('data', d => b.push(d)); r.on('end', () => ok({ status: r.statusCode, h: r.headers, body: Buffer.concat(b) })) }).on('error', no))
+  await test('an unchanged file is not sent twice, also through a proxy that weakens the tag', async () => { const a = await get('/js/study.js'); assert.equal(a.status, 200); assert.ok(a.h.etag); for (const t of [a.h.etag, 'W/' + a.h.etag, `"x", W/${a.h.etag}`]) { const b = await get('/js/study.js', { 'if-none-match': t }); assert.equal(b.status, 304); assert.equal(b.body.length, 0) } assert.equal((await get('/js/study.js', { 'if-none-match': '"other"' })).status, 200) })
+  await test('big files arrive packed for browsers that can unpack them, plain for the rest', async () => { const raw = await get('/data/city.json'), br = await get('/data/city.json', { 'accept-encoding': 'gzip, deflate, br' }); assert.equal(raw.h['content-encoding'], undefined); assert.equal(br.h['content-encoding'], 'br'); assert.ok(br.body.length < raw.body.length / 4); assert.ok(zlib.brotliDecompressSync(br.body).equals(raw.body)); assert.notEqual(raw.h.etag, br.h.etag) })
+  await test('the offline copy lists real files with their fingerprints, and nothing private', async () => { const s = (await get('/sw.js')).body.toString(), list = JSON.parse(s.match(/const FILES = (\{.*\})/)[1]); for (const f of ['index.html', 'study.html', 'js/study.js', 'js/world.worker.js', 'data/city.json', 'vendor/three.core.min.js']) assert.match(list[f] || '', /^[\w-]{16}$/, f); assert.ok(!Object.keys(list).some(f => /\.br$|^sw\.js$|__|packed/.test(f))); for (const f in list) assert.equal((await get('/' + f)).status, 200, f) })
+  await test('a page opened before the server is awake joins when it wakes, and gets what was saved', async () => {
+    const { Net } = await import('../public/js/net.js'), keep = globalThis.WebSocket; let dials = 0; globalThis.window = {}; globalThis.location = { protocol: 'http:', origin: 'http://' + base }
+    globalThis.WebSocket = class { constructor(u) { if (++dials > 1) return new WebSocket(u); setTimeout(() => this.onclose({ code: 1006 }), 5) } }
+    const a = new Net(); await a.connect('wake'); assert.equal(dials, 2); a.set({ n: 'early', sg: 'kept' }); await new Promise(r => setTimeout(r, 200)); a.ws.onclose = null; a.ws.close(); await new Promise(r => setTimeout(r, 200))
+    dials = 0; const b = new Net(); let memo = 'none'; b.set({ n: 'late' }); const p = b.connect('wake').then(() => { memo = b.memo }); await new Promise(r => setTimeout(r, 100)); assert.equal(memo, 'none'); assert.equal(b.mode, 'connecting'); await p
+    assert.equal(memo?.sg, 'kept'); assert.ok(b.online); b.ws.onclose = null; b.ws.close(); globalThis.WebSocket = keep; delete globalThis.location; delete globalThis.window
+  })
+  await test('nobody is sent their own news, and someone alone is sent nothing', async () => { const a = await player('own'); let got = 0; const seen = []; a.ws.on('message', (d) => { got++; seen.push(d.toString()) }); for (let i = 0; i < 5; i++) { a.send({ p: [i] }); await new Promise(r => setTimeout(r, 60)) } assert.equal(got, 0); const b = await player('own'); b.send({ n: 'b' }); a.send({ p: [9] }); await new Promise(r => setTimeout(r, 150)); assert.ok(seen.length); for (const s of seen) assert.ok(!Object.keys(JSON.parse(s).up).includes(a.id)); assert.ok(seen.some(s => Object.values(JSON.parse(s).up).some(u => u.n === 'b'))); a.ws.close(); b.ws.close() })
   console.log(`\n${n} passed`)
 } catch (e) { console.error('FAILED', e); process.exitCode = 1 } finally { srv.kill() }

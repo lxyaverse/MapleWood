@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.br binary
+public/vendor/** -text
+public/data/** -text
