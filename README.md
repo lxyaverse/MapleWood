@@ -27,6 +27,21 @@ It reads `PORT` from the environment.
 | N, H, T | New job, horn, chat |
 | G, M, R | Garage, map, radio |
 
+## Study: the reading room
+
+Open `/study`. It is a focus timer in a warm room above the same snowy streets.
+
+- Timer: 25/5, 50/10, 90/20, custom, or no limit. It survives reloads and counts correctly in a background tab.
+- Each focused minute drives your plow along one more 14 m stretch. All of Midtown takes about 19 hours.
+- Tasks and notes, kept in the browser.
+- Four styles of endless generated music, a mixer (fireplace, wind, street, café), or any YouTube link.
+- Five views, five times of day (one follows New York), four kinds of weather.
+- Rooms: send the invite link and friends sit at the desk next to you. "Join timer" puts you in step with them. Chat waits for your break.
+
+Keys: Space starts and pauses, M is music, F is full screen, Esc closes a panel.
+
+Code: `study.js` (page), `focus.js` (timer), `lofi.js` (sound), `scene.js` (views and plow route), `room.js` (interior).
+
 ## How it works
 
 - `public/js/snow.js`: snow is one byte of depth per 25 cm. Plowing moves it into a ridge; tyres and boots pack it; weather refills it.

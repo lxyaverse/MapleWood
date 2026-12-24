@@ -44,18 +44,18 @@ export class Sky {
   flakes(q) {
     const n = [2600, 6000, 13000][q], p = new Float32Array(n * 3), s = new Float32Array(n * 2); for (let i = 0; i < n; i++) { p[i * 3] = Math.random(); p[i * 3 + 1] = Math.random(); p[i * 3 + 2] = Math.random(); s[i * 2] = Math.random(); s[i * 2 + 1] = i / n }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('s', new THREE.BufferAttribute(s, 2))
-    this.fu = { off: { value: new THREE.Vector3() }, amt: { value: .5 }, col: { value: C('#fff') }, px: { value: 600 }, storm: this.u.storm, time: U.uTime }
+    this.fu = { off: { value: new THREE.Vector3() }, amt: { value: .5 }, col: { value: C('#fff') }, px: { value: 600 }, storm: this.u.storm, time: U.uTime, inside: { value: 0 } }
     this.snow = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.fu,
-      vertexShader: `attribute vec2 s; uniform vec3 off; uniform float amt, px, time, storm; varying float a; const vec3 B = vec3(52., 30., 52.);
+      vertexShader: `attribute vec2 s; uniform vec3 off; uniform float amt, px, time, storm, inside; varying float a; const vec3 B = vec3(52., 30., 52.);
         void main(){ vec3 p = position * B + off * (.75 + s.x * .5); p.x += sin(time * (.5 + s.x) + s.y * 60.) * .5; p.z += cos(time * (.4 + s.x) + s.y * 90.) * .5;
           p = mod(p - cameraPosition, B) - B * .5; vec4 m = viewMatrix * vec4(p + cameraPosition, 1.); gl_Position = projectionMatrix * m; float z = -m.z;
-          gl_PointSize = min((.035 + s.x * .05) * (1. + storm * .7) * px / max(z, .3), 14.); a = step(s.y, amt) * smoothstep(.4, 1.6, z) * (1. - smoothstep(18., 26., length(p))) * (.5 + s.x * .5); }`,
+          gl_PointSize = min((.035 + s.x * .05) * (1. + storm * .7) * px / max(z, .3), 14.); a = step(s.y, amt) * step(inside, z) * smoothstep(.4, 1.6, z) * (1. - smoothstep(18., 26., length(p))) * (.5 + s.x * .5); }`,
       fragmentShader: `uniform vec3 col; varying float a; void main(){ float d = length(gl_PointCoord - .5); if (a < .01 || d > .5) discard; gl_FragColor = vec4(col, a * smoothstep(.5, .12, d));
 #include <colorspace_fragment>
         }` })); this.snow.frustumCulled = false; this.snow.renderOrder = 5; this.scene.add(this.snow)
   }
-  update(dt, sec, cam, focus, height) {
-    const t = (sec % DAY) / DAY; let i = 0; while (KEYS[i + 1][0] < t) i++; const a = KEYS[i], b = KEYS[i + 1], k = smooth(a[0], b[0], t), w = this.weather = weatherAt(sec), u = this.u
+  update(dt, sec, cam, focus, height, weather) {
+    const t = (sec % DAY) / DAY; let i = 0; while (KEYS[i + 1][0] < t) i++; const a = KEYS[i], b = KEYS[i + 1], k = smooth(a[0], b[0], t), w = this.weather = weather || weatherAt(sec), u = this.u
     const mix = (o, n) => o.copy(a[n]).lerp(b[n], k)
     mix(u.top.value, 1); mix(u.low.value, 2); mix(u.sunC.value, 3); const night = U.uNight.value = lerp(a[8], b[8], k); u.storm.value = w.storm
     u.top.value.lerp(u.low.value, w.storm * .7); u.dir.value.set(...a[9].map((v, n) => lerp(v, b[9][n], k))).normalize()

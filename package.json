@@ -6,7 +6,7 @@
   "description": "Multiplayer snow simulator set in a real map of Midtown Manhattan",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test/net.test.mjs"
+    "test": "node test/focus.test.mjs && node test/net.test.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => {
   let p
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { res.writeHead(400).end(); return }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.peers.size, 0) })); return }
-  const file = path.join(ROOT, p === '/' ? 'index.html' : p)
+  const file = path.join(ROOT, p === '/' ? 'index.html' : p === '/study' ? 'study.html' : p)
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return }
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404).end('Not found'); return }
