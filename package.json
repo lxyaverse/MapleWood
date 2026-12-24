@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Multiplayer snow simulator set in a real map of Midtown Manhattan",
+  "description": "Multiplayer winter walk set in a real map of Midtown Manhattan",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test/focus.test.mjs && node test/walk.test.mjs && node test/pace.test.mjs && node test/load.test.mjs && node test/net.test.mjs",
+    "test": "node test/focus.test.mjs && node test/walk.test.mjs && node test/solid.test.mjs && node test/places.test.mjs && node test/snow.test.mjs && node test/pace.test.mjs && node test/load.test.mjs && node test/net.test.mjs",
     "pack": "node tools/pack.mjs"
   },
   "engines": {

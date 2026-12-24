@@ -1,0 +1,97 @@
+// The places you can walk into: which doors in the city open, and how each room is laid out.
+// What is drawn, what you bump into and what you can use all come from the same list. No drawing here, so it can be tested.
+import { hash } from './config.js'
+import { Indoors } from './solid.js'
+
+export const KINDS = {
+  cafe: { name: 'Café', many: 'Cafés', color: '#d97757', what: 'Hot drinks and a warm seat' },
+  books: { name: 'Books', many: 'Library and bookshops', color: '#5aa08f', what: 'Shelves, reading tables, quiet' },
+  market: { name: 'Supermarket', many: 'Supermarkets', color: '#e0b040', what: 'Groceries, boots and shovels' },
+}
+const MATCH = [['market', /whole foods|deli\b|delis|mart\b|dean & deluca/i, 8], ['books', /barnes|bookoff|kinokuniya|mcnally/i, 4], ['cafe', /coffee|caf[eé]|caffe|espresso|bakery|dunkin|starbucks|watchhouse|ground central|bluestone/i, 14]]
+export const kindOf = (name) => /hard rock/i.test(name) ? null : MATCH.find(m => m[1].test(name))?.[0] || null
+
+// Picks the doors, spread over the map. Everyone has the same map, so everyone gets the same list in the same order.
+export function findPlaces(city) {
+  const out = [], add = (n, kind, s) => { const x = s.wx + s.nx * 1.5, z = s.wz + s.nz * 1.5; out.push({ i: out.length + 1, nth: out.filter(p => p.kind === kind).length, n, kind, x, z, wx: s.wx, wz: s.wz, nx: s.nx, nz: s.nz, seed: out.length * 7 + n.length }) }
+  const lib = city.d.names.find(n => /Schwarzman/.test(n.n)); if (lib) { let x = 280, z = lib.z; while (x > 200 && city.wall(x, z) > .25) x -= .1; add('Public Library', 'books', { wx: x, wz: z, nx: 1, nz: 0 }) }
+  for (const [kind, , most] of MATCH) { let n = 0; for (const s of city.shops) if (kindOf(s.n) === kind && n < most && !out.some(p => Math.hypot(p.wx - s.wx, p.wz - s.wz) < (p.kind === kind ? 55 : 12)) && city.wall(s.wx + s.nx * 1.5, s.wz + s.nz * 1.5) > .9) { add(s.n, kind, s); n++ } }
+  return out
+}
+
+export const GOODS = { Apples: 3, Oranges: 3, Bread: 4, Milk: 3, Cheese: 6, Soup: 4, Cocoa: 5, Pasta: 2, Tea: 4 }
+// What cafés pour. warm: seconds a drink keeps you warm. quick: seconds you are quicker on your feet.
+// ask: how a customer orders it when you work behind the counter, so no two may sound alike.
+const d = (name, what, price, warm, quick, ask) => ({ name, what, price, warm, quick, ask })
+export const DRINKS = [
+  // Every café has these four...
+  d('Candy cane espresso', 'A strong shot, stirred with a candy cane', 3, 45, 180, 'just a shot, with a candy cane'), d('Cinnamon americano', 'Espresso, hot water and a cinnamon stick', 3, 120, 0, 'espresso topped up with hot water'),
+  d('Gingerbread latte', 'Espresso, plenty of steamed milk and gingerbread', 5, 240, 0, 'coffee with lots of milk and gingerbread'), d('Peppermint hot chocolate', 'No coffee: chocolate, mint and whipped cream', 5, 300, 0, 'no coffee, just chocolate and mint'),
+  // ...and two of these.
+  d('Snowflake cappuccino', 'Foam with a cocoa snowflake on top', 4, 150, 60, 'coffee under a thick hat of foam'), d('Nutmeg flat white', 'A short coffee with silky milk and nutmeg', 5, 180, 90, 'a short coffee with silky milk'),
+  d('Peppermint mocha', 'Coffee, chocolate and mint', 6, 240, 120, 'coffee and chocolate together, with mint'), d('Christmas chai', 'Spiced tea with milk, cloves and orange', 5, 270, 0, 'spiced tea with milk'), d('Matcha snow latte', 'Green tea and milk under white chocolate snow', 6, 210, 150, 'something green'),
+]
+// Each café also pours one Christmas drink nobody else does.
+export const SPECIALS = [
+  d('Eggnog latte', 'Eggnog steamed into a latte', 7, 300, 0, 'the eggnog one'), d('Toasted marshmallow cocoa', 'Hot chocolate under toasted marshmallows', 7, 360, 0, 'hot chocolate with marshmallows on top'),
+  d('Mulled apple cider', 'Hot apple juice with cloves and cinnamon', 5, 300, 0, 'warm apple with cloves'), d('Chestnut praline latte', 'Roasted chestnuts and caramel', 6, 240, 60, 'something with roasted chestnuts'),
+  d('Sugar cookie latte', 'Tastes like a sugar cookie, sprinkles too', 6, 240, 30, 'the one that tastes like a sugar cookie'), d('Spiced orange mocha', 'Chocolate, coffee and orange peel', 7, 270, 90, 'chocolate and coffee with orange'),
+  d('Mexican hot chocolate', 'Chocolate with cinnamon and a little chili', 6, 330, 0, 'chocolate with a little chili'), d('Maple pecan latte', 'Maple syrup and toasted pecans', 6, 270, 0, 'maple and pecans'),
+  d('Caramel brulée latte', 'Under a crust of burnt sugar', 6, 240, 60, 'burnt sugar on top'), d('Cardamom cappuccino', 'Foam dusted with cardamom', 6, 210, 60, 'foam with cardamom on it'),
+  d('Snowball latte', 'Coconut and white chocolate', 7, 270, 30, 'coconut and white chocolate'), d('Iced candy cane cold brew', 'Iced, in this weather. Hardly warm, very quick', 6, 30, 300, 'something iced, even in this weather'),
+  d('Cinnamon star latte', 'Tastes like cinnamon star cookies', 7, 300, 30, 'the one that tastes like cinnamon stars'), d('Figgy pudding latte', 'Figs, brown sugar and spice', 7, 300, 0, 'the figgy pudding one'),
+]
+// Christmas sweets, to eat later when you are cold. Bakeries have more of them.
+export const PASTRIES = [['Gingerbread man', 3, 'Icing buttons and a smile'], ['Candy cane', 1, 'Red and white peppermint'], ['Sugar cookie star', 2, 'Iced white, with sprinkles'], ['Slice of stollen', 4, 'Fruit, almonds and powdered sugar'], ['Yule log slice', 5, 'Chocolate cake rolled up and frosted like bark'], ['Mince pie', 3, 'Spiced fruit in a little pie'], ['Panettone slice', 4, 'Tall, soft and full of raisins'], ['Peppermint bark', 3, 'Dark and white chocolate with crushed candy cane'], ['Linzer cookie', 2, 'Jam showing through a cut-out star'], ['Snowman cupcake', 3, 'Frosting, coconut and a carrot nose']].map(([name, price, w]) => ({ name, price, what: `${w}. Eat it later, when you are cold` }))
+export const STAMPS = 6   // the coffee card: every sixth drink is free
+const mins = (s) => s < 60 ? `${s} seconds` : s === 60 ? 'a minute' : `${+(s / 60).toFixed(1)} minutes`
+export const effect = (k) => [k.warm >= 60 && `warm for ${mins(k.warm)}`, k.quick && `quicker on your feet for ${mins(k.quick)}`].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase())
+// What one café has. The same café always has the same things.
+export function menu(place) {
+  const s = place.nth ?? place.seed ?? 0, by = (l, k, n) => l.map((v, i) => [hash(s * 31 + (i + k) * 7), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(e => e[1])
+  return { drinks: [{ ...SPECIALS[s % SPECIALS.length], special: true }, ...DRINKS.slice(0, 4), ...by(DRINKS.slice(4), 0, 2)], food: by(PASTRIES, 20, /bakery|boulangerie/i.test(place.n || '') ? 5 : 3) }
+}
+// A shift behind the counter: n customers, each wanting one of the drinks, offered among four.
+export function orders(drinks, n, rand = Math.random) {
+  return Array.from({ length: n }, () => { const want = drinks[rand() * drinks.length | 0], rest = drinks.filter(k => k !== want).map(k => [rand(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(e => e[1]); return { want, options: [want, ...rest].map(k => [rand(), k]).sort((a, b) => a[0] - b[0]).map(e => e[1]) } })
+}
+export const BOOKS = {
+  Stories: [['Little Women', 'Louisa May Alcott, 1868', 'Four sisters, one cold winter, and not much money.'], ['A Christmas Carol', 'Charles Dickens, 1843', 'A miser, three ghosts, and one night to change.'], ['The Snow Queen', 'Hans Christian Andersen, 1844', 'Gerda walks to the end of the north to find her friend.']],
+  Poems: [['Poems', 'Emily Dickinson, 1890', 'Short, strange and exact. Several about snow.'], ['Leaves of Grass', 'Walt Whitman, 1855', 'A New Yorker walks the city and writes all of it down.'], ['The Raven and Other Poems', 'Edgar Allan Poe, 1845', 'Best on a dark afternoon in December.']],
+  'New York': [['The Age of Innocence', 'Edith Wharton, 1920', 'Old New York, its rules, and the cost of keeping them.'], ['Washington Square', 'Henry James, 1880', 'A daughter, a fortune, and a man who may only want one.'], ['The Gift of the Magi', 'O. Henry, 1905', 'Two people, two presents, one dollar and eighty-seven cents.']],
+  Science: [['Snow Crystals', 'W. A. Bentley and W. J. Humphreys, 1931', 'More than two thousand photographs of single snowflakes.'], ['On the Origin of Species', 'Charles Darwin, 1859', 'How one kind of living thing becomes many.'], ['The Voyage of the Beagle', 'Charles Darwin, 1839', 'Five years at sea, looking at everything.']],
+}
+export const MOVE = .3   // half the width of someone walking indoors
+
+const HALF_PI = Math.PI / 2, item = (t, x, z, w, d, h, o) => ({ t, x, z, w, d, h, ...o }), at = (id, x, z, mx, my, mz) => ({ id, x, z, mx, my, mz })
+// Rooms are measured from their middle. The street is at +z, and yaw 0 looks away from it, like everywhere in this game.
+const PLANS = {
+  cafe() {
+    const items = [item('counter', -2.5, -2.7, 7, .8, 1.08), item('case', 1.75, -2.7, 1.5, .8, 1.36), item('half', 2.6, -3.7, .2, 2.6, 1.08), item('fire', 5.72, -.9, .56, 2, 3.7), item('bar', 2.6, 4.68, 5.8, .5, 1.02), item('xmas', 5.45, -4.4, .8, .8, 2.3, { round: true }), item('plant', -5.45, 4.45, .7, .7, 1.4, { round: true })], seats = []
+    for (const [x, z] of [[-4.2, .5], [-1.1, .9], [2, .5]]) { items.push(item('table', x, z, .8, .8, .74, { round: true })); for (const s of [-1, 1]) { items.push(item('chair', x + s * .78, z, .4, .4, .9, { round: true, yaw: s * HALF_PI })); seats.push({ x: x + s * .78, z, y: .46, yaw: s * HALF_PI }) } }
+    for (const z of [-1.9, .1]) { items.push(item('armchair', 4.05, z, .72, .72, .95, { round: true, yaw: -HALF_PI })); seats.push({ x: 4.05, z, y: .42, yaw: -HALF_PI, fire: true }) }
+    for (let i = 0; i < 5; i++) { items.push(item('stool', .4 + i * 1.1, 4, .36, .36, .66, { round: true })); seats.push({ x: .4 + i * 1.1, z: 4, y: .66, yaw: Math.PI }) }
+    return { w: 12, d: 10, h: 3.7, door: -4, wins: [[-.6, 5.6, .95, 3.1]], back: [], items, seats, spots: [at('counter', -1.2, -1.95, -1.2, 1.5, -2.7)], staff: [[-1.2, -3.6, Math.PI]], guests: 4, lamps: [[-4.2, 2.35, .5, 1], [-1.1, 2.35, .9, 1], [2, 2.35, .5, 1], [-3.6, 2.5, -2.5, .9], [.6, 2.5, -2.5, .9], [2.6, 2.6, 4, .8], [5.3, .7, -.9, 1.5]] }
+  },
+  books() {
+    const items = [item('desk', -5.6, 4.7, 3.6, .9, 1.08), item('globe', 4.6, 5.2, .9, .9, 1.25, { round: true }), item('cards', 8, 5.6, 2.6, .6, 1.3), item('xmas', 0, -7.1, .9, .9, 2.8, { round: true })], seats = [], spots = [at('desk', -5.6, 3.9, -5.6, 1.5, 4.7)]
+    for (const x of [-2.5, 2.5]) { items.push(item('long', x, -2, 1.3, 6.6, .76)); for (const z of [-4.2, -2, .2]) for (const s of [-1, 1]) { items.push(item('chair', x + s * .98, z, .42, .42, .95, { round: true, yaw: s * HALF_PI })); seats.push({ x: x + s * .98, z, y: .46, yaw: s * HALF_PI }) } }
+    Object.keys(BOOKS).forEach((name, i) => { const x = [-8.8, -6.1, 6.1, 8.8][i]; items.push(item('stack', x, -2, .7, 8, 2.35, { name })); spots.push(at('shelf:' + name, x, 2.75, x, 1.5, 2.02)) })
+    return { w: 22, d: 16, h: 6.8, door: 0, wins: [[-9.5, -6.5, 1.1, 5.4], [-5, -2.4, 1.1, 5.4], [2.4, 5, 1.1, 5.4], [6.5, 9.5, 1.1, 5.4]], back: [[-6.4, -3.6, 1.8, 5.9], [-1.4, 1.4, 1.8, 5.9], [3.6, 6.4, 1.8, 5.9]], items, seats, spots, staff: [[-5.6, 5.75, 0]], guests: 5, lamps: [[-2.5, 1.35, -3.4, .55], [-2.5, 1.35, -.6, .55], [2.5, 1.35, -3.4, .55], [2.5, 1.35, -.6, .55], [-7.45, 4.6, -2, 2], [7.45, 4.6, -2, 2], [0, 4.6, 4, 2.2], [0, 4.6, -4.5, 1.6]] }
+  },
+  market() {
+    const items = [item('till', -2.6, 4.2, .9, 2.4, .95), item('till', .7, 4.2, .9, 2.4, .95, { shut: true }), item('fridge', 0, -6.05, 14, .9, 2.3), item('bread', -8.55, -1.5, .8, 4.2, 1.95), item('fruit', 6.4, -.6, 1.7, 4.4, .9), item('gear', 6.2, 5.2, 3.2, .7, 1.9), item('xmas', -8.25, 5.6, .8, .8, 2.3, { round: true })]
+    for (const x of [-4.5, -1, 2.5]) items.push(item('aisle', x, -1.6, 1, 5.4, 1.75)); const s = (n, x, z, mx, mz) => at('shelf:' + n, x, z, mx, 1.35, mz)
+    return { w: 18, d: 13, h: 4.1, door: -6.6, wins: [[-3.6, 8.4, .8, 3.2]], back: [], items, seats: [], guests: 0, staff: [[-1.55, 4.2, HALF_PI]],
+      spots: [at('till', -3.55, 4.2, -2.6, 1.5, 4.2), at('gear', 6.2, 4.4, 6.2, 1.5, 5.2), s('Apples', 5.05, .7, 6, .7), s('Oranges', 5.05, -1.6, 6, -1.6), s('Bread', -7.6, -1.5, -8.4, -1.5), s('Milk', -3.2, -5.1, -3.2, -5.8), s('Cheese', 3.2, -5.1, 3.2, -5.8), s('Soup', -3.5, -.6, -4.1, -.6), s('Cocoa', -.02, -2.8, -.6, -2.8), s('Pasta', 1.5, .2, 2.1, .2), s('Tea', 3.5, -3, 2.9, -3)],
+      lamps: [[-6.5, 3.8, -3.4, 1.6], [-1, 3.8, -3.4, 1.6], [4.8, 3.8, -3.4, 1.6], [-6.5, 3.8, 1, 1.6], [-1, 3.8, 1, 1.6], [4.8, 3.8, 1, 1.6], [-3.4, 3.8, 5, 1.3], [5, 3.8, 5, 1.3]], cool: true }
+  },
+}
+// The plan of a room, with its walls to bump into and the seats that regulars have taken.
+export function plan(place) {
+  const p = PLANS[place.kind](); p.solid = new Indoors(p.w, p.d, p.h, [...p.items, ...p.staff.map(([x, z]) => ({ x, z, w: .5, d: .5, h: 1, round: true }))]); p.taken = new Set()
+  for (let k = 0; p.taken.size < p.guests && k < 60; k++) p.taken.add(hash(place.seed * 131 + k * 17) * p.seats.length | 0); p.spots.push(at('door', p.door, p.d / 2 - .75, p.door, 1.5, p.d / 2)); p.enter = [p.door, p.d / 2 - 2.3]
+  // Where you stand up to: the nearest free floor beside each seat.
+  for (const s of p.seats) { let best = null; for (let r = .5; r < 1.5 && !best; r += .1) for (let a = 0; a < 6.28; a += .4) { const q = { x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r }; if (p.solid.ok(q, MOVE + .03)) { best = q; break } } s.out = best }
+  return p
+}

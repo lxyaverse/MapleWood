@@ -1,6 +1,7 @@
 // Turns the compiled map into everything the simulation asks about: what is underfoot, how far the
 // nearest wall is, which street this is, and the list of road segments that can be opened.
 import { HALF, MAP, N, K, EDGE, CLEAR } from './config.js'
+import { Solid, walk } from './solid.js'
 
 const PX = MAP / (HALF * 2)
 
@@ -38,7 +39,7 @@ export class City {
   constructor(d, baked) {
     this.d = d; this.streets = d.streets
     for (const s of this.streets) { s.short = s.n.replace('Street', 'St').replace('Avenue', 'Av') }
-    this.findCrossings(); if (baked) Object.assign(this, { kind: baked.kind, mask: baked.mask, sdf: baked.sdf }); else if (baked === false) return; else this.raster(); this.makeSegments(); this.obstacles = new Map()
+    this.findCrossings(); if (baked) Object.assign(this, { kind: baked.kind, mask: baked.mask, sdf: baked.sdf }); else if (baked === false) return; else this.raster(); this.makeSegments(); this.solid = new Solid(HALF); this.push = this.push.bind(this); this.ok = this.ok.bind(this)
   }
   // Point on a street at coordinate `a` along its main axis.
   at(s, a) {
@@ -107,22 +108,17 @@ export class City {
     return (s[o] * (1 - a) + s[o + 1] * a) * (1 - b) + (s[o + MAP] * (1 - a) + s[o + MAP + 1] * a) * b
   }
   normal(x, z) { const e = .6, a = this.wall(x + e, z) - this.wall(x - e, z), b = this.wall(x, z + e) - this.wall(x, z - e), l = Math.hypot(a, b) || 1; return [a / l, b / l] }
-  addObstacle(x, z, r) { const k = (x >> 3) + ':' + (z >> 3); (this.obstacles.get(k) || this.obstacles.set(k, []).get(k)).push([x, z, r]) }
-  // Pushes a circle out of walls, parked cars and the map edge. Returns how hard it was pushed.
-  resolve(p, r) {
-    let hit = 0
-    for (let k = 0; k < 2; k++) {
-      const d = this.wall(p.x, p.z)
-      if (d < r) { const [a, b] = this.normal(p.x, p.z); p.x += a * (r - d); p.z += b * (r - d); hit = Math.max(hit, r - d) }
-    }
-    const i = p.x >> 3, j = p.z >> 3
-    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const o of this.obstacles.get(a + ':' + b) || []) {
-      const dx = p.x - o[0], dz = p.z - o[1], d = Math.hypot(dx, dz), m = r + o[2]
-      if (d < m && d > .001) { p.x += dx / d * (m - d); p.z += dz / d * (m - d); hit = Math.max(hit, m - d) }
-    }
-    for (const k of ['x', 'z']) if (Math.abs(p[k]) > EDGE) { hit = Math.max(hit, Math.abs(p[k]) - EDGE); p[k] = Math.sign(p[k]) * EDGE }
+  // Moves a circle out of walls, whatever stands in the street, and the map edge. Returns how far it was moved.
+  push(p, r) {
+    let hit = this.solid.push(p, r); const d = this.wall(p.x, p.z)
+    if (d < r) { const [a, b] = this.normal(p.x, p.z); p.x += a * (r - d); p.z += b * (r - d); hit = Math.max(hit, r - d) }
+    if (p.x > EDGE || p.x < -EDGE) { const x = Math.sign(p.x) * EDGE; hit = Math.max(hit, Math.abs(p.x - x)); p.x = x } if (p.z > EDGE || p.z < -EDGE) { const z = Math.sign(p.z) * EDGE; hit = Math.max(hit, Math.abs(p.z - z)); p.z = z }
     return hit
   }
+  ok(p, r) { return this.wall(p.x, p.z) > r * .6 }
+  move(p, dx, dz, r) { return walk(p, dx, dz, r, this.push, this.ok) }
+  // How far you can see in a direction before a wall. Each look jumps as far as the nearest wall allows.
+  ray(x, z, dx, dz, far, pad = .35) { const l = Math.hypot(dx, dz); if (l < .01) return far; let t = 0; for (let i = 0; i < 24; i++) { const d = this.wall(x + dx * t, z + dz * t) - pad; if (d < .04) return t; t += d / l; if (t >= far) return far } return t }
   makeSegments() {
     this.segs = []; this.blocks = []
     const LEN = 14

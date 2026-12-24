@@ -18,7 +18,7 @@ const gpu = (() => { try { const g = document.createElement('canvas').getContext
 // ---- What is remembered --------------------------------------------------------------------------------------
 let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {} } catch { }
 const S = { name: '', color: Math.random() * 7 | 0, code: '', seed: Math.random() * 1e6 | 0, total: 0, days: {}, tasks: [], active: null, notes: '', view: 'avenue', time: 'dusk', weather: 'light', still: false, quality: null, style: 'beats', vol: 70, mix: { fire: 45, wind: 25, street: 15, cafe: 0 }, share: false, ping: false, panel: null, ...old }
-S.tasks = Array.isArray(S.tasks) ? S.tasks.filter(t => t && typeof t.t === 'string') : []; if (!S.days || typeof S.days !== 'object') S.days = {}; S.total = num(S.total, 0, 1e7) | 0; if (!VIEWS[S.view]) S.view = 'avenue'; if (!TIMES[S.time]) S.time = 'dusk'; if (!WEATHER[S.weather]) S.weather = 'light'; if (!STYLES[S.style]) S.style = 'beats'
+S.tasks = Array.isArray(S.tasks) ? S.tasks.filter(t => t && typeof t.t === 'string') : []; if (!S.days || typeof S.days !== 'object') S.days = {}; S.total = num(S.total, 0, 1e7) | 0; if (S.view === 'plow') S.view = 'walk'; if (!VIEWS[S.view]) S.view = 'avenue'; if (!TIMES[S.time]) S.time = 'dusk'; if (!WEATHER[S.weather]) S.weather = 'light'; if (!STYLES[S.style]) S.style = 'beats'
 const asked = slug(new URLSearchParams(location.search).get('room') || ''); S.code = asked || S.code || newCode()
 let dirty = false; const save = () => { S.timer = F.save(); dirty = false; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { } }
 
@@ -26,7 +26,7 @@ let dirty = false; const save = () => { S.timer = F.save(); dirty = false; try {
 const F = new Focus(S.timer, {
   minute() { const d = dayKey(); S.days[d] = (S.days[d] || 0) + 1; S.total++; const t = S.tasks.find(t => t.id === S.active && !t.done); if (t) { t.min = (t.min || 0) + 1; tasks() } if (scene.ready) { scene.progress(S.total); const g = scene.room.gift(S.total); if (g) toast(`New on your desk: ${GIFTS.find(x => x[1] === g)[2].toLowerCase()}`) } progress(); dirty = true },
   done(kind, min, rest) {
-    if (kind === 'focus') { audio.chime('focus'); if (min) { const m = `${min} ${min === 1 ? 'minute' : 'minutes'} focused. Your plow cleared ${min * 14} metres.`; toast(m); notify('Time for a break', `${m} Rest for ${rest} minutes.`) } if (held.length) { const h = held.splice(0); for (const x of h) line(...x) } }
+    if (kind === 'focus') { audio.chime('focus'); if (min) { const m = `${min} ${min === 1 ? 'minute' : 'minutes'} focused. You cleared ${min * 14} metres of street.`; toast(m); notify('Time for a break', `${m} Rest for ${rest} minutes.`) } if (held.length) { const h = held.splice(0); for (const x of h) line(...x) } }
     else { audio.chime('break'); toast('Break is over.'); notify('Break is over', F.auto ? 'Your next session has started.' : 'Start again when you are ready.') }
   },
   change() { dirty = true; if (busy()) backToDesk(); dress(); publish(true) },
@@ -91,7 +91,7 @@ function progress() {
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - 6 + i); return [d.toLocaleDateString('en', { weekday: 'short' }), S.days[dayKey(d)] || 0] }), top = Math.max(30, ...days.map(d => d[1])); $('week').replaceChildren(...days.map(([d, m], i) => { const c = el('div', undefined, i === 6 ? 'today' : ''), b = el('i'); b.style.height = m / top * 100 + '%'; const w = el('div'); w.style.cssText = 'display:block;height:74px;position:relative'; b.style.cssText += ';position:absolute;bottom:0;left:0;right:0'; w.append(b); c.append(el('span', m ? String(m) : ''), w, el('span', d)); return c }))
   $('gifts').replaceChildren(...GIFTS.map(([m, , t]) => { const li = el('li', undefined, S.total >= m ? '' : 'no'); li.append(el('span', t), el('span', S.total >= m ? 'Yours' : `${hm(m - S.total)} to go`)); return li }))
   if (!scene.ready) return; map ||= new MiniMap(scene.city); for (const { s } of scene.route.slice(0, n)) if (!s.drawn) { s.drawn = s.open = true; map.seg(s) } map.draw($('map'), 0, 0, scene.tp.yaw, 1010, [], null); map.mx = scene.tp.x; map.mz = scene.tp.z; map.draw($('map'), 0, 0, scene.tp.yaw, 1010, [], null)
-  const w = scene.route[Math.min(n, scene.route.length - 1)].s; put('mapnote', n >= TOTAL ? 'You dug out all of Midtown.' : `The plow is on ${scene.city.name(w.s, w.x)}. ${hm(TOTAL - n)} of focus left to open every street.`)
+  const w = scene.route[Math.min(n, scene.route.length - 1)].s; put('mapnote', n >= TOTAL ? 'You dug out all of Midtown.' : `You are clearing ${scene.city.name(w.s, w.x)}. ${hm(TOTAL - n)} of focus left to open every street.`)
 }
 
 // ---- Studying together ---------------------------------------------------------------------------------------
@@ -115,7 +115,7 @@ function line(name, color, t) { const l = el('li'), b = el('b', name); b.style.c
 function hold() { put('hold', busy() ? held.length ? `${held.length} ${held.length === 1 ? 'message is' : 'messages are'} waiting for your break.` : 'Chat stays quiet while you focus. Messages wait for your break.' : '') }
 $('say').onsubmit = (e) => { e.preventDefault(); const t = str($('msg').value, 140); if (!t || busy()) return; net.set({ m: [++msgSeq, t, Date.now()] }); line(S.name || 'Guest', S.color, t); $('msg').value = '' }
 let started = false; const link = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', S.code); return u.href }
-function join() { started = true; sent = ''; if (!window.claude?.use) { try { history.replaceState(null, '', link()) } catch { } } $('play').href = `index.html?city=${encodeURIComponent(S.code)}`; net.connect('s-' + S.code).then(() => { settle(true); publish(true); crewKey = ''; people() }) }
+function join() { started = true; sent = ''; if (!window.claude?.use) { try { history.replaceState(null, '', link()) } catch { } } $('play').href = $('to-game').href = `index.html?city=${encodeURIComponent(S.code)}`; net.connect('s-' + S.code).then(() => { settle(true); publish(true); crewKey = ''; people() }) }
 net.onjoin = net.onleave = net.onstatus = () => { crewKey = ''; people() }
 
 // ---- Getting up from the desk --------------------------------------------------------------------------------
@@ -158,6 +158,7 @@ $('ping').checked = S.ping; $('ping').onchange = async () => { S.ping = $('ping'
 function panel(k) { for (const b of document.querySelectorAll('[data-panel]')) { const on = b.dataset.panel === k; $('p-' + b.dataset.panel).hidden = !on; b.setAttribute('aria-expanded', on) } S.panel = k; if (k === 'progress') progress() }
 for (const b of document.querySelectorAll('[data-panel]')) b.onclick = () => panel(S.panel === b.dataset.panel ? null : b.dataset.panel); for (const b of document.querySelectorAll('.x')) b.onclick = () => { const k = S.panel; panel(null); document.querySelector(`[data-panel=${k}]`)?.focus() }
 $('cleared').onclick = () => panel(S.panel === 'progress' ? null : 'progress'); $('full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}) }; document.addEventListener('fullscreenchange', () => put('full', document.fullscreenElement ? 'Exit full screen' : 'Full screen'))
+$('to-game').addEventListener('click', (e) => e.currentTarget.blur())
 addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { panel(null); return } if (legs(e)) return; if (e.target.closest?.('input,textarea,select,button,a')) return; if (e.code === 'Space') { e.preventDefault(); $('go').click() } else if (e.code === 'KeyM') $('toggle').click(); else if (e.code === 'KeyF') $('full').click() })
 let moved = performance.now(); for (const n of ['pointermove', 'pointerdown', 'keydown', 'focusin']) addEventListener(n, () => { moved = performance.now(); document.body.classList.remove('quiet-ui') }, { passive: true })
 

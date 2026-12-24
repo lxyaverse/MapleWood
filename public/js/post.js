@@ -35,16 +35,17 @@ export class Post {
   quad(mat, to) { this.tri.material = mat; this.r.setRenderTarget(to); this.r.render(this.stage, this.eye) }
   // Builds every shader without freezing the page, on browsers that can compile in the background. Then draws each thing once,
   // a few at a time with pauses in between: the first use of a shader or a shape is slow, and all of them in one frame is a freeze.
-  // Call it again after adding things to the scene; what is already warm is skipped.
-  async warm() {
-    const r = this.r, cam = this.camera, keep = cam.layers.mask, ONE = 30, todo = [], lights = [], jobs = [], ready = (scene, eye, to) => { r.setRenderTarget(to); jobs.push(r.compileAsync(scene, eye)); r.setRenderTarget(null) }
-    ready(this.scene, cam, this.rt); if (!this.warmed) for (const m of [this.high, this.mix, ...this.blur]) { this.tri.material = m; ready(this.stage, this.eye, this.bright) } if (!this.warmed) { this.tri.material = this.out; ready(this.stage, this.eye, null) } const warmed = this.warmed ||= new WeakSet(); await Promise.race([Promise.all(jobs), new Promise(k => setTimeout(k, 12e3))])
-    this.scene.traverse(o => { if (o.isLight) { o.layers.enable(ONE); lights.push(o) } else if ((o.isMesh || o.isPoints || o.isLine) && !warmed.has(o)) { warmed.add(o); todo.push(o) } }); let t = performance.now()
+  // Call it again after adding things to the scene; what is already warm is skipped. With `spare` milliseconds it works on another scene
+  // while the game goes on, that much per frame, until someone sets `rush`.
+  async warm(scene = this.scene, spare = 0) {
+    const rest = () => spare && !this.rush ? new Promise(requestAnimationFrame) : breathe(), r = this.r, cam = this.camera, keep = cam.layers.mask, ONE = 30, todo = [], lights = [], jobs = [], ready = (scene, eye, to) => { r.setRenderTarget(to); jobs.push(r.compileAsync(scene, eye)); r.setRenderTarget(null) }
+    ready(scene, cam, this.rt); if (!this.warmed) for (const m of [this.high, this.mix, ...this.blur]) { this.tri.material = m; ready(this.stage, this.eye, this.bright) } if (!this.warmed) { this.tri.material = this.out; ready(this.stage, this.eye, null) } const warmed = this.warmed ||= new WeakSet(); await Promise.race([Promise.all(jobs), new Promise(k => setTimeout(k, 12e3))])
+    scene.traverse(o => { if (o.isLight) { o.layers.enable(ONE); lights.push(o) } else if ((o.isMesh || o.isPoints || o.isLine) && !warmed.has(o)) { warmed.add(o); todo.push(o) } }); let t = performance.now()
     for (const o of todo) {
-      const { frustumCulled: f, layers: { mask } } = o; o.layers.set(ONE); o.frustumCulled = false; cam.layers.set(ONE); r.shadowMap.needsUpdate = true; r.setRenderTarget(this.rt); r.render(this.scene, cam); r.setRenderTarget(null); cam.layers.mask = keep; o.layers.mask = mask; o.frustumCulled = f
-      if (performance.now() - t > 20) { await breathe(); t = performance.now() }
+      const { frustumCulled: f, layers: { mask } } = o; o.layers.set(ONE); o.frustumCulled = false; cam.layers.set(ONE); if (lights.length) r.shadowMap.needsUpdate = true; r.setRenderTarget(this.rt); r.render(scene, cam); r.setRenderTarget(null); cam.layers.mask = keep; o.layers.mask = mask; o.frustumCulled = f
+      if (performance.now() - t > (spare && !this.rush ? spare : 20)) { await rest(); t = performance.now() }
     }
-    for (const l of lights) l.layers.disable(ONE); r.shadowMap.needsUpdate = true; await breathe()
+    for (const l of lights) l.layers.disable(ONE); if (lights.length) r.shadowMap.needsUpdate = true; await breathe()
   }
   render() {
     const r = this.r; r.setRenderTarget(this.rt); r.render(this.scene, this.camera)

@@ -49,7 +49,7 @@ wss.on('connection', (ws, req) => {
     if (JSON.stringify(next).length > MAX_MSG) return
     me.state = next
     room.dirty.set(id, { ...(room.dirty.get(id) || {}), ...m })
-    if (typeof next.sg === 'string') room.memo = { sg: next.sg, t0: next.t0, at: now }
+    if (typeof next.sg === 'string' || typeof next.t0 === 'number') room.memo = { sg: next.sg, t0: next.t0, at: now }
   })
   ws.on('error', () => {})
   ws.on('close', () => {

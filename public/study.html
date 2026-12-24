@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Snowed in Midtown</title>
-<meta name="claude:search" content="A study and focus app set in a warm reading room above a snowy 3D Midtown Manhattan. It has a Pomodoro timer, tasks, notes, endless lofi music, a fireplace and city sound mixer, and shared rooms for studying with friends. Every focused minute sends a snow plow to clear one more stretch of street. Similar to lofi study rooms, virtual coworking and body doubling sites.">
+<meta name="claude:search" content="A study and focus app set in a warm reading room above a snowy 3D Midtown Manhattan. It has a Pomodoro timer, tasks, notes, endless lofi music, a fireplace and city sound mixer, and shared rooms for studying with friends. Every focused minute clears one more stretch of snowy street. Similar to lofi study rooms, virtual coworking and body doubling sites.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b1a19">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b1a19'/%3E%3Crect x='6' y='6' width='20' height='16' rx='2' fill='%23ffc36b'/%3E%3Cpath d='M16 6v16M6 14h20' stroke='%231b1a19' stroke-width='2'/%3E%3Cpath d='M4 24q6-4 12-1t12-1v5H4z' fill='%23f1efe9'/%3E%3C/svg%3E">
@@ -27,6 +27,7 @@
 <link rel="modulepreload" href="js/net.js">
 <link rel="modulepreload" href="js/offline.js">
 <link rel="modulepreload" href="js/pace.js">
+<link rel="modulepreload" href="js/places.js">
 <link rel="modulepreload" href="js/post.js">
 <link rel="modulepreload" href="js/props.js">
 <link rel="modulepreload" href="js/room.js">
@@ -34,9 +35,9 @@
 <link rel="modulepreload" href="js/shapes.js">
 <link rel="modulepreload" href="js/sky.js">
 <link rel="modulepreload" href="js/snow.js">
+<link rel="modulepreload" href="js/solid.js">
 <link rel="modulepreload" href="js/traffic.js">
 <link rel="modulepreload" href="js/walk.js">
-<link rel="modulepreload" href="vendor/addons/utils/BufferGeometryUtils.js">
 <script type="module" src="js/world.js"></script>
 </head>
 <body>
@@ -62,7 +63,7 @@
 
 <nav id="tools" aria-label="Room controls">
   <button id="play-music" class="main">Play music</button><button id="stand" hidden>Get up</button>
-  <button data-panel="tasks">Tasks</button><button data-panel="music">Music</button><button data-panel="sounds">Sounds</button><button data-panel="scene">View</button><button data-panel="progress">Progress</button><button data-panel="room">Room</button><button id="full">Full screen</button>
+  <button data-panel="tasks">Tasks</button><button data-panel="music">Music</button><button data-panel="sounds">Sounds</button><button data-panel="scene">View</button><button data-panel="progress">Progress</button><button data-panel="room">Room</button><a id="to-game" href="index.html" target="_blank" rel="noopener" title="Opens the city game in a new tab. Your timer keeps going.">Game</a><button id="full">Full screen</button>
 </nav>
 
 <section class="panel" id="p-tasks" hidden aria-labelledby="h-tasks"><h2 id="h-tasks">Tasks</h2><button class="x">Close</button>

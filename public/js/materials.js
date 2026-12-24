@@ -13,6 +13,9 @@ export const LIB = /* glsl */`
 export function noiseTexture(d) { const t = new THREE.DataTexture(d, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t }
 const world = `#include <begin_vertex>
   vec4 w4 = vec4(transformed, 1.); vec3 wn3 = objectNormal;
+  #ifdef USE_SKINNING
+    w4 = bindMatrixInverse * (boneMatX * (bindMatrix * w4));
+  #endif
   #ifdef USE_INSTANCING
     w4 = instanceMatrix * w4; wn3 = mat3(instanceMatrix) * wn3;
   #endif
@@ -33,6 +36,11 @@ export function dress(mat, { cap = .9, low = 0, glow = 0, vertex = '', head = ''
   mat.customProgramCacheKey = () => 'dress' + cap + ':' + low + ':' + glow + vertex
   return mat
 }
+// Shadows are drawn with one plain material. Things with bones, copies or coloured copies need different versions of it, and
+// swapping versions inside one material is slow, so each sort of thing gets its own.
+const DEPTH = new Map()
+export const shade = (m) => { const k = m.isSkinnedMesh ? 1 : !m.isInstancedMesh ? 0 : m.instanceColor ? 3 : 2; if (!DEPTH.has(k)) DEPTH.set(k, new THREE.MeshDepthMaterial()); return DEPTH.get(k) }
+export const shadeAll = (root) => root.traverse(m => { if (m.isMesh && m.castShadow) m.customDepthMaterial = shade(m) })
 // Pictures drawn on a canvas go to the graphics card as they are and are turned into linear light here.
 // Letting the browser convert them while uploading takes five times as long.
 export const LINEAR = 'vec4 linear(vec4 c){ return vec4(mix(pow(c.rgb * .9478672986 + .0521327014, vec3(2.4)), c.rgb * .0773993808, vec3(lessThanEqual(c.rgb, vec3(.04045)))), c.a); }'

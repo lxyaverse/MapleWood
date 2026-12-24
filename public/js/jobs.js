@@ -1,29 +1,61 @@
-// The dispatcher: always one job on the board, matched to whatever you are driving.
+// Errands on foot. Each is a list of steps, and every step is either a spot inside a place, a door on the street, or snow to dig.
 import { clamp } from './config.js'
-const pick = (a) => a[Math.random() * a.length | 0]
+import { BOOKS, GOODS } from './places.js'
+const pick = (a) => a[Math.random() * a.length | 0], far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export class Jobs {
-  constructor(city) { this.city = city; this.job = null; this.wait = 0; this.recent = [] }
-  next(me) { this.job = me.type === 'plow' ? this.block(me) : this.delivery(me); if (this.job) { this.recent.push(this.job.key); if (this.recent.length > 6) this.recent.shift() } return this.job }
-  block(me) {
-    const c = this.city, o = c.blocks.filter(b => !this.recent.includes(b.s.n + b.from.n) && Math.abs(b.x) < 470 && Math.abs(b.z) < 480).map(b => ({ b, d: Math.hypot(b.x - me.x, b.z - me.z), open: b.segs.filter(s => s.open).length / b.segs.length })).filter(e => e.open < .35).sort((a, b) => a.d - b.d).slice(0, 4)
-    if (!o.length) return null; const { b } = pick(o), len = b.segs.length * 14
-    return { kind: 'plow', key: b.s.n + b.from.n, b, title: c.name(b.s, b.x), text: `Open it from ${b.from.short} to ${b.to.short}`, pay: Math.round((40 + len * .75 * b.s.w / 10) / 5) * 5, goal: .85, progress: 0, x: b.x, z: b.z }
+  constructor(city, places, snow) { Object.assign(this, { city, places, snow }); this.job = null; this.wait = 0; this.recent = []; this.last = '' }
+  // me: { x, z } on the street.
+  next(me) {
+    this.job = null; const kinds = ['cafe', 'market', 'books', 'dig', 'shelve', 'stock'].filter(k => k !== this.last).sort(() => Math.random() - .5); for (const k of kinds) if (this.job = this[k](me)) { this.last = k; this.job.kind = k; this.job.i = 0; this.job.left = 0; this.job.progress = 0; this.recent = [...this.recent.slice(-7), this.job.key]; break } return this.job
   }
-  curb(x, z) { const c = this.city; let best = null; for (const s of c.streets) { const v = clamp(s.ax ? z : x, -480, 480), p = c.at(s, v), d = Math.hypot(p[0] - x, p[1] - z); if (Math.abs(p[0]) < 485 && Math.abs(p[1]) < 490 && c.wall(...p) > 2.5 && (!best || d < best.d)) best = { d, x: p[0], z: p[1] } } return best }
-  delivery(me) {
-    const c = this.city, food = c.shops.filter(s => s.k === 'f' && !this.recent.includes(s.n)).map(s => ({ s, d: Math.hypot(s.x - me.x, s.z - me.z) })).filter(e => e.d > 35 && e.d < 420).sort((a, b) => a.d - b.d).slice(0, 14); if (!food.length) return null
-    const { s } = pick(food), a = this.curb(s.x, s.z), to = c.d.names.map(n => ({ n, d: Math.hypot(n.x - s.x, n.z - s.z) })).filter(e => e.d > 170 && e.d < (me.type === 'foot' ? 340 : 620)); if (!to.length || !a) return null
-    const t = pick(to), b = this.curb(t.n.x, t.n.z); if (!b) return null; const dist = Math.abs(a.x - b.x) + Math.abs(a.z - b.z)
-    return { kind: 'drop', key: s.n, stage: 0, title: s.n, text: `Pick up hot food for ${t.n.n}`, dest: t.n.n, x: a.x, z: a.z, b, dist, pay: Math.round((45 + dist * .22) / 5) * 5, par: dist / (me.type === 'foot' ? 4 : 8.5) + 22, left: 0, spill: 0 }
+  get step() { return this.job?.steps[this.job.i] || null }
+  near(me, kind, reach = 420) { return this.places.filter(p => p.kind === kind && !this.recent.includes(p.n)).map(p => ({ p, d: far(p, me) })).filter(e => e.d < reach).sort((a, b) => a.d - b.d).slice(0, 3).map(e => e.p) }
+  // A spot on the pavement near a building with a name.
+  address(from, lo, hi) { const c = this.city, o = c.d.names.filter(n => { const d = far(n, from); return d > lo && d < hi && !this.recent.includes(n.n) }); for (let i = 0; i < 12 && o.length; i++) { const n = pick(o), p = this.pavement(n.x, n.z); if (p) return { n: n.n, ...p } } return null }
+  pavement(x, z) { const c = this.city; let best = null; for (const s of c.streets) { const v = clamp(s.ax ? z : x, -480, 480), a = c.at(s, v), side = Math.sign(s.ax ? x - a[0] : z - a[1]) || 1; a[1 - s.ax] += side * (s.w / 2 + 2.4); const d = Math.hypot(a[0] - x, a[1] - z); if (Math.abs(a[0]) < 485 && Math.abs(a[1]) < 485 && c.wall(...a) > .8 && (!best || d < best.d)) best = { d, x: a[0], z: a[1] } } return best }
+  pay(m, base) { return Math.round((base + m * .16) / 5) * 5 } par(m) { return Math.round(m / 3.4 + 30) }
+  cafe(me) {
+    const p = pick(this.near(me, 'cafe')), to = p && this.address(p, 80, 280); if (!to) return null; const m = far(p, to) * 1.25, what = pick(['four coffees', 'two hot chocolates', 'a box of buns', 'soup for the night shift'])
+    return { key: p.n, title: `Hot from ${p.n}`, pay: this.pay(m, 30), par: this.par(m), steps: [{ place: p.i, spot: 'counter', verb: `Pick up ${what}`, text: `Pick up ${what}` }, { x: to.x, z: to.z, timed: true, text: `Bring ${what} to ${to.n}` }], dest: to.n }
   }
-  // Returns an event when something happened: 'picked', 'done' or null.
-  update(dt, me, bump) {
-    const j = this.job; if (!j) { this.wait -= dt; if (this.wait <= 0) { this.wait = 3; this.next(me) } return null }
-    if ((j.kind === 'plow') !== (me.type === 'plow') && !(j.kind === 'plow' && me.type === 'foot') && me.type !== 'ride') { if (j.stage !== 1 && me.type !== 'foot') { this.next(me); return 'new' } }
-    if (j.kind === 'plow') { let n = 0, bx = null, bd = 1e9; for (const s of j.b.segs) if (s.open) n++; else { n += Math.min(.9, s.frac / .6); const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < bd) { bd = d; bx = s } } j.progress = Math.min(1, n / j.b.segs.length / j.goal); if (bx) { j.x = bx.x; j.z = bx.z } if (j.progress >= 1) { this.job = null; this.wait = 1.6; return { done: j, pay: j.pay } } return null }
-    const near = Math.hypot(j.x - me.x, j.z - me.z) < 10 && Math.abs(me.speed) < 5.5
-    if (j.stage === 0) { if (near) { j.stage = 1; j.x = j.b.x; j.z = j.b.z; j.left = j.par; j.title = j.dest; j.text = 'Deliver it while it is hot'; return 'picked' } return null }
-    j.left -= dt; if (bump > 4) j.spill = Math.min(.5, j.spill + bump * .012)
-    if (near) { const tip = clamp(j.left / j.par, 0, 1), pay = Math.round(j.pay * (1 - j.spill) * (j.left > 0 ? 1 + tip : .5)); this.job = null; this.wait = 1.6; return { done: j, pay } } return null
+  market(me) {
+    const p = pick(this.near(me, 'market', 520)), to = p && this.address(p, 60, 240); if (!to) return null; const m = far(p, to) * 1.25, list = Object.keys(GOODS).sort(() => Math.random() - .5).slice(0, 3)
+    return { key: p.n, title: 'Groceries for a neighbour', pay: this.pay(m, 45), par: this.par(m) + 20, steps: [{ place: p.i, list, got: [], text: `${list.join(', ')} from ${p.n}` }, { place: p.i, spot: 'till', verb: 'Pay with the neighbour’s money', text: 'Pay at the till' }, { x: to.x, z: to.z, timed: true, text: `Bring the bag to ${to.n}` }], dest: to.n }
+  }
+  books(me) {
+    const p = pick(this.near(me, 'books', 700)), a = p && this.address(p, 60, 300); if (!a) return null; const m = far(p, a) * 1.25
+    if (Math.random() < .5) return { key: p.n, title: 'A book is overdue', pay: this.pay(m + far(me, a) * .5, 30), par: this.par(m), steps: [{ x: a.x, z: a.z, text: `Collect the book at ${a.n}` }, { place: p.i, spot: 'desk', verb: 'Hand in the book', timed: true, text: `Bring it to the desk at ${p.n}` }], dest: p.n }
+    const shelf = pick(['Stories', 'Poems', 'New York', 'Science']); return { key: p.n, title: 'Something to read', pay: this.pay(m, 35), par: this.par(m), steps: [{ place: p.i, spot: 'shelf:' + shelf, verb: 'Take the book', text: `Find the ${shelf} shelf at ${p.n}` }, { place: p.i, spot: 'desk', verb: 'Check it out', text: 'Check it out at the desk' }, { x: a.x, z: a.z, timed: true, text: `Bring it to ${a.n}` }], dest: a.n }
+  }
+  // Work inside: putting returned books back, and filling shelves at a supermarket.
+  shelve(me) {
+    const p = pick(this.near(me, 'books', 600)); if (!p) return null; const list = Object.keys(BOOKS).sort(() => Math.random() - .5).slice(0, 3)
+    return { key: p.n, title: 'Returns to put back', pay: 25, par: 0, steps: [{ place: p.i, spot: 'desk', verb: 'Take the returns', text: `Pick up the returns at the desk in ${p.n}` }, { place: p.i, list, got: [], say: 'Put back', text: `Put the books back: ${list.join(', ')}` }], dest: p.n }
+  }
+  stock(me) {
+    const p = pick(this.near(me, 'market', 600)); if (!p) return null; const list = Object.keys(GOODS).sort(() => Math.random() - .5).slice(0, 3)
+    return { key: p.n, title: `Stock the shelves at ${p.n}`, pay: 30, par: 0, steps: [{ place: p.i, spot: 'till', verb: 'Take a crate', text: `Pick up a crate at the till in ${p.n}` }, { place: p.i, list, got: [], say: 'Stock', text: `Fill the shelves: ${list.join(', ').toLowerCase()}` }], dest: p.n }
+  }
+  dig(me) {
+    const o = this.city.shops.filter(s => !this.recent.includes(s.n) && Math.abs(s.x) < 470 && Math.abs(s.z) < 470 && this.city.wall(s.x, s.z) > 2).map(s => ({ s, d: far(s, me) })).filter(e => e.d > 12 && e.d < 260).sort((a, b) => a.d - b.d).slice(0, 8); if (!o.length) return null
+    const { s } = pick(o), dig = { x: s.x, z: s.z, r: 2.3 }; return { key: s.n, title: 'Dig out a doorway', pay: 45, par: 0, steps: [{ x: s.x, z: s.z, dig, text: `Hold F to shovel the snow at ${s.n}` }], dest: s.n }
+  }
+  // How much of a patch is down to the pavement, 0 to 1.
+  dug({ x, z, r }) { let n = 0, c = 0; for (let a = -r; a <= r; a += .35) for (let b = -r; b <= r; b += .35) if (a * a + b * b <= r * r) { n++; if (this.snow.depth(x + a, z + b) < 14) c++ } return c / n }
+  finish() { const j = this.job, tip = j.par ? clamp(j.left / j.par, 0, 1) : 0, pay = Math.round(j.pay * (j.par && j.left <= 0 ? .7 : 1 + tip * .6)); this.job = null; this.wait = 2.5; return { done: j, pay } }
+  advance() { const j = this.job; if (++j.i >= j.steps.length) return this.finish(); if (this.step.timed) j.left = j.par; return { next: this.step } }
+  // Called when something is used indoors. Returns an event if it was part of the errand.
+  use(place, spot) {
+    const s = this.step; if (!s || s.place !== place) return null; if (s.list) { const n = spot.replace('shelf:', ''); if (!s.list.includes(n) || s.got.includes(n)) return null; s.got.push(n); return s.got.length === s.list.length ? this.advance() : { got: n } }
+    return s.spot === spot ? this.advance() : null
+  }
+  // What the errand wants at this spot, for the prompt.
+  wants(place, spot) { const s = this.step; if (!s || s.place !== place) return null; if (s.list) { const n = spot.replace('shelf:', ''); return s.list.includes(n) && !s.got.includes(n) ? s.say ? `${s.say}: ${n}` : 'Take ' + n.toLowerCase() : null } return s.spot === spot ? s.verb : null }
+  // me: { x, z, place }. Returns what happened, if anything.
+  update(dt, me) {
+    const j = this.job; this.snow.clear = this.step?.dig || null; if (!j) { this.wait -= dt; if (this.wait <= 0) { this.wait = 4; if (this.next(me)) return { fresh: this.job } } return null }
+    const s = this.step; if (s.timed) j.left -= dt; if (s.place || me.place) return null
+    if (s.dig) { if ((j.look = (j.look || 0) - dt) < 0) { j.look = .25; j.progress = Math.min(1, this.dug(s.dig) / .75) } return j.progress >= 1 ? this.finish() : null }
+    return Math.hypot(s.x - me.x, s.z - me.z) < 3 ? this.advance() : null
   }
 }
