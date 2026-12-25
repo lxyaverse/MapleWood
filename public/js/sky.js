@@ -51,7 +51,7 @@ export class Sky {
           p = mod(p - cameraPosition, B) - B * .5; vec4 m = viewMatrix * vec4(p + cameraPosition, 1.); gl_Position = projectionMatrix * m; float z = -m.z;
           gl_PointSize = min((.07 + s.x * .07) * (1. + storm * .5) * px / max(z, .3), 18.); a = step(s.y, amt) * step(inside, z) * smoothstep(.4, 1.6, z) * (1. - smoothstep(18., 26., length(p))) * (.5 + s.x * .5);
           if (a < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
-      fragmentShader: `uniform vec3 col; varying float a, lc; void main(){ vec2 q = abs(gl_PointCoord - .5); if (a < .01 || max(q.x, q.y) > .36 || q.x + q.y > .55) discard; vec3 c = lc < .28 ? vec3(.95, .65, .15) : lc < .46 ? vec3(.88, .4, .1) : lc < .58 ? vec3(.6, .3, .1) : lc < .68 ? vec3(.7, .16, .08) : lc < .88 ? vec3(.97, .66, .78) : vec3(1., .88, .93); gl_FragColor = vec4(c * (.55 + col * .45), a);
+      fragmentShader: `uniform vec3 col; varying float a, lc; void main(){ vec2 q = abs(gl_PointCoord - .5); if (a < .01 || max(q.x, q.y) > .36 || q.x + q.y > .55) discard; vec3 c = lc < .28 ? vec3(.95, .65, .15) : lc < .46 ? vec3(.88, .4, .1) : lc < .58 ? vec3(.6, .3, .1) : lc < .68 ? vec3(.7, .16, .08) : lc < .88 ? vec3(.97, .66, .78) : vec3(.9, .5, .66); gl_FragColor = vec4(c * (.55 + col * .45), a);
 #include <colorspace_fragment>
         }` })); this.snow.frustumCulled = false; this.snow.renderOrder = 5; this.scene.add(this.snow)
   }

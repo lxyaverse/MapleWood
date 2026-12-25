@@ -8,7 +8,7 @@ export const LIB = /* glsl */`
   uniform sampler2D tSnow, tMask, tLight, tNoise; uniform float uNight, uTime, uFlurry; uniform vec3 uSky;
   float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec2 cuv(vec3 w){ return (w.xz + ${HALF.toFixed(1)}) / ${(HALF * 2).toFixed(1)}; }
-  vec3 leafC(float g){ return g < .26 ? vec3(.86, .6, .16) : g < .46 ? vec3(.8, .4, .11) : g < .62 ? vec3(.5, .28, .1) : g < .74 ? vec3(.62, .17, .08) : g < .8 ? vec3(.93, .74, .3) : g < .93 ? vec3(.92, .62, .72) : vec3(.97, .86, .9); }
+  vec3 leafC(float g){ return g < .26 ? vec3(.86, .6, .16) : g < .46 ? vec3(.8, .4, .11) : g < .62 ? vec3(.5, .28, .1) : g < .74 ? vec3(.62, .17, .08) : g < .8 ? vec3(.93, .74, .3) : g < .93 ? vec3(.92, .62, .72) : vec3(.88, .5, .64); }
   vec3 cityLight(vec3 w){ vec3 c = texture2D(tLight, cuv(w)).rgb; return c * c * 2.6 * (.12 + .88 * uNight) * exp(-max(w.y - 2.5, 0.) * .085); }
 `
 export function noiseTexture(d) { const t = new THREE.DataTexture(d, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t }
@@ -81,10 +81,10 @@ function groundMaterial(near, uniforms) {
         float h = texture2D(tSnow, g).r * 255.;
         float hx = texture2D(tSnow, g + vec2(e, 0.)).r - texture2D(tSnow, g - vec2(e, 0.)).r, hz = texture2D(tSnow, g + vec2(0., e)).r - texture2D(tSnow, g - vec2(0., e)).r;
         float road = smoothstep(.35, .65, mk.r), ice = smoothstep(.9, .97, mk.b), wat = smoothstep(.7, .74, mk.b) * (1. - smoothstep(.86, .9, mk.b)) * (1. - road), park = smoothstep(.3, .5, mk.b) * (1. - ice) * (1. - wat);
-        cov = smoothstep(2., 15., h + (n2.r - .5) * 13. * fine + (n3.g - .5) * 7. * fine); cov = mix(cov, step(.5, cov), fine) * (1. - wat);
+        cov = smoothstep(2., 15., h + (n2.r - .5) * 13. * fine + (n3.g - .5) * 7. * fine); cov = mix(cov, step(.5, cov), fine) * (1. - wat) * smoothstep(.66, .76, n3.g + n2.r * .25) * .75;
         vec2 cb = fract(vW.xz * 2.); float stone = h1(floor(vW.xz * 2.) + 5.), mortar = step(.88, max(cb.x, cb.y)) * fine; vec3 asphalt = vec3(.34, .31, .26) * (.72 + stone * .45) * (.9 + g8 * .2) * (1. - mortar * .45);
-        vec3 walk = vec3(.17, .12, .07) * (.75 + n2.b * .5); walk = mix(walk, vec3(.62, .38, .09), step(.8, g8) * .85); walk = mix(walk, vec3(.5, .14, .06), step(.93, g8) * .8); walk = mix(walk, vec3(.86, .52, .66), step(.975, g8) * .8);
-        vec3 grass = mix(vec3(.24, .22, .08), vec3(.36, .3, .1), n3.r) * (.85 + g8 * .3);
+        vec3 walk = mix(vec3(.16, .3, .08), vec3(.27, .42, .12), n3.r) * (.8 + n2.b * .35) * (.9 + g8 * .2); walk = mix(walk, vec3(.78, .5, .12), step(.88, g8) * .9); walk = mix(walk, vec3(.62, .18, .07), step(.95, g8) * .9); walk = mix(walk, vec3(.9, .56, .68), step(.98, g8) * .9);
+        vec3 grass = mix(vec3(.14, .32, .08), vec3(.24, .46, .12), n3.r) * (.85 + g8 * .3);
         float rip = step(.86, fract(h1(floor(vW.xz * 4.)) + uTime * .12)), flow = h1(floor(vec2(vW.x * 2. - uTime * .8, vW.z * 4.)));
         vec3 river = vec3(.05, .16, .2) * (.8 + flow * .35) + vec3(.35, .45, .5) * rip * .35;
         vec3 col = mix(walk, grass, park); col = mix(col, vec3(.55, .68, .76), ice); col = mix(col, river, wat); col = mix(col, asphalt, road);
