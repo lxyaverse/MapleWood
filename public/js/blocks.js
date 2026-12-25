@@ -86,14 +86,22 @@ export const BLOCKS = [
   { k: 'wsky', n: 'Sky wool', paint: wool('#8fb4d8', '#7399c0', '#a6c5e2'), snd: 'soft' },
   { k: 'wrose', n: 'Rose wool', paint: wool('#e0a2ae', '#c98794', '#ebb7c1'), snd: 'soft' },
   { k: 'wcoal', n: 'Charcoal wool', paint: wool('#4a4644', '#3a3634', '#5a5654'), snd: 'soft' },
+  // Furniture for a study room of your own: tables join into a long desk, and a chair faces the way you look as you put it down.
+  { k: 'table', n: 'Walnut table', paint: woodBoards(['#5a3a22', '#4f321d', '#63412a', '#553620'], '#3b2414', '#2e1c10'), shape: 'table', h: .95, table: true },
+  ...[0, 1, 2, 3].map(r => ({ k: 'chair' + r, n: 'Maple chair', paint: planks, shape: 'chair', h: .5, rot: r, hide: r > 0 })),
 ]
 // What each sort sounds like when it goes down: [pitch, sharpness, length, loudness, filter].
 export const SND = { wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
 for (const b of BLOCKS) b.snd ||= b.glass || b.glow ? 'glass' : /gold|bloom/.test(b.k) ? 'leaf' : /stone|moss|brick/.test(b.k) ? 'stone' : 'wood'
 export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant, DOOR = BLOCKS.findIndex(b => b.k === 'door'), FENCE = BLOCKS.findIndex(b => b.k === 'fence')
 // Which kind a door half turns into for a given way of facing, and which kind stands for it in the box and the hotbar.
-export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : isPlant(t) ? t - BLOCKS[t].stage : t
+export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0')
+export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? CHAIR : isPlant(t) ? t - BLOCKS[t].stage : t
+// A chair turned to face the way you are looking: put it down in front of a desk and it faces the desk.
+export const chairFor = (t, yaw) => BLOCKS[t]?.rot !== undefined ? CHAIR + ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4 : t
 const solid = (t) => !BLOCKS[t].plant && !BLOCKS[t].door
+// Rugs lie under things: a rug and a block can share a cell.
+export const isFlat = (t) => (BLOCKS[t]?.h || 1) < .1
 // The hotbar starts with these; the rest are in the box of blocks.
 export const PICKS = [...BLOCKS.map((b, i) => i).filter(i => !BLOCKS[i].plant && !BLOCKS[i].hide), ...BLOCKS.map((b, i) => i).filter(i => BLOCKS[i].plant && BLOCKS[i].stage === 0)], heightOf = (t) => BLOCKS[t]?.h || 1
 export const MAX_BLOCKS = 400, TOP = 24
@@ -105,6 +113,7 @@ export const TINT = canvases.map(c => { const d = c.getContext('2d').getImageDat
 export function icon(i, size = 48) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), t = canvases[BLOCKS[i].plant && BLOCKS[i].plant !== 'tree' ? i - BLOCKS[i].stage + 2 : i], s = size / 48; g.imageSmoothingEnabled = false
   if (BLOCKS[i].door) { g.drawImage(canvases[i + 2], 13 * s, 2 * s, 22 * s, 22 * s); g.drawImage(canvases[i], 13 * s, 24 * s, 22 * s, 22 * s); return c }
+  if (BLOCKS[i].shape) { const P = BLOCKS[i].table ? [[2, 12, 44, 6], [20, 18, 8, 22], [12, 40, 24, 4]] : [[12, 2, 6, 40], [12, 22, 26, 6], [32, 22, 6, 18], [12, 26, 4, 16]], dark = BLOCKS[i].table ? '#2e1c10' : '#6e4826', light = BLOCKS[i].table ? '#5a3a22' : '#b9814a'; g.fillStyle = dark; for (const [x, y, w, h] of P) g.fillRect((x - 1) * s, (y - 1) * s, (w + 2) * s, (h + 2) * s); g.fillStyle = light; for (const [x, y, w, h] of P) g.fillRect(x * s, y * s, w * s, h * s); return c }
   if (BLOCKS[i].fence) { g.fillStyle = '#6e4826'; for (const [x, y, w, h] of [[9, 4, 8, 40], [31, 4, 8, 40], [4, 13, 40, 7], [4, 27, 40, 7]]) g.fillRect(x * s, y * s, w * s, h * s); g.fillStyle = '#b9814a'; for (const [x, y, w, h] of [[10, 5, 6, 38], [32, 5, 6, 38], [5, 14, 38, 5], [5, 28, 38, 5]]) g.fillRect(x * s, y * s, w * s, h * s); return c }
   if (BLOCKS[i].h) { const h = BLOCKS[i].h, dr = 24 * (1 - h); for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 4 + dr], 0], [[1.25, .625, 0, 1.375 * h, 4, 14 + dr], .18], [[1.25, -.625, 0, 1.375 * h, 24, 24 + dr], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } } return c }
   if (BLOCKS[i].plant) { g.drawImage(t, 6 * s, 4 * s, 36 * s, 36 * s); g.fillStyle = '#6b4a2c'; g.fillRect(8 * s, 38 * s, 32 * s, 6 * s); return c }
@@ -136,12 +145,14 @@ function boxes(list) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g
 }
 const DOORG = boxes([[1, 1, .14, .5, .5, .5]]), POSTG = boxes([[.25, 1, .25, .5, .5, .5]]), RAILG = boxes([[1, .12, .09, 1, .4, .5], [1, .12, .09, 1, .78, .5]])
-const geoOf = (b) => b.plant ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.h ? slab(b.h) : GEO
+const SHAPES = { chair: boxes([[.76, .1, .76, .5, .45, .5], [.1, .4, .1, .17, .2, .17], [.1, .4, .1, .83, .2, .17], [.1, .4, .1, .17, .2, .83], [.1, .4, .1, .83, .2, .83], [.76, .62, .1, .5, .81, .83]]),
+  table: boxes([[1, .1, 1, .5, .9, .5], [.16, .85, .16, .5, .425, .5], [.56, .06, .56, .5, .03, .5]]) }
+const geoOf = (b) => b.plant ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.shape ? SHAPES[b.shape] : b.h ? slab(b.h) : GEO
 // Two panes crossing corner to corner, lit from above so both sides look alike.
 const CROSS = (() => { const g = new THREE.BufferGeometry(), a = .08, b = .92, p = [a, 0, a, b, 0, b, b, 1, b, a, 1, a, a, 0, b, b, 0, a, b, 1, a, a, 1, b]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); return g })()
 export class Builds {
   constructor(scene) {
-    this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.cols = new Map(); this.count = 0
+    this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.flats = new Map(); this.cols = new Map(); this.count = 0
     this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant ? .5 : 0, side: b.glass || b.plant ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.glow ? 1.6 : 0 })) })
     this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []
     // Where a block would go, and the block you would break.
@@ -155,12 +166,12 @@ export class Builds {
   // Someone's whole list of blocks, or null when they leave. 'me' is you.
   set(owner, list, name) { if (list?.length) this.owners.set(owner, list); else this.owners.delete(owner); if (name) this.names.set(owner, name); this.rebuild() }
   rebuild() {
-    this.cells.clear(); this.cols.clear(); const n = BLOCKS.map(() => [])
-    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]); if (this.cells.has(k)) continue; this.cells.set(k, { t: b[3], o }); n[b[3]].push(b); if (!solid(b[3])) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1], b[1] + heightOf(b[3])) }
-    this.count = this.cells.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
+    this.cells.clear(); this.flats.clear(); this.cols.clear(); const n = BLOCKS.map(() => [])
+    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]), store = isFlat(b[3]) ? this.flats : this.cells; if (store.has(k)) continue; store.set(k, { t: b[3], o }); n[b[3]].push(b); if (!solid(b[3])) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1], b[1] + heightOf(b[3])) }
+    this.count = this.cells.size + this.flats.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
     // The top of each column, for the map.
-    const top = new Map(); for (const [k, c] of this.cells) { const cc = Math.floor(k / 32), y = k % 32, t = top.get(cc); if (!t || t[1] < y) top.set(cc, [c.t, y]) } this.tops = [...top].map(([cc, [t]]) => [Math.floor(cc / 1024) - 512, (cc % 1024) - 512, TINT[t]]); this.version = (this.version || 0) + 1
-    n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } list.forEach((b, j) => m.setMatrixAt(j, BLOCKS[i].door ? this.doorM(b, this.doorA.get(key(b[0], b[1], b[2])) || 0) : M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.visible = list.length > 0; m.instanceMatrix.needsUpdate = true })
+    const top = new Map(); for (const [k, c] of [...this.flats, ...this.cells]) { const cc = Math.floor(k / 32), y = k % 32, t = top.get(cc); if (!t || t[1] < y) top.set(cc, [c.t, y]) } this.tops = [...top].map(([cc, [t]]) => [Math.floor(cc / 1024) - 512, (cc % 1024) - 512, TINT[t]]); this.version = (this.version || 0) + 1
+    n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } const r = BLOCKS[i].rot; list.forEach((b, j) => m.setMatrixAt(j, BLOCKS[i].door ? this.doorM(b, this.doorA.get(key(b[0], b[1], b[2])) || 0) : r ? M.makeTranslation(b[0] + .5, b[1], b[2] + .5).multiply(M2.makeRotationY(r * Math.PI / 2)).multiply(M2.makeTranslation(-.5, 0, -.5)) : M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.visible = list.length > 0; m.instanceMatrix.needsUpdate = true })
     // Fence rails between neighbouring posts, along x and along z.
     const rails = []; for (const b of n[FENCE]) { if (this.at(b[0] + 1, b[1], b[2])?.t === FENCE) rails.push([b, 0]); if (this.at(b[0], b[1], b[2] + 1)?.t === FENCE) rails.push([b, 1]) }
     if (rails.length > this.rails.instanceMatrix.count) { this.scene.remove(this.rails); this.rails.dispose(); this.rails = this.mesh(FENCE, rails.length * 2, RAILG) }
@@ -177,7 +188,8 @@ export class Builds {
       const a = this.doorA.get(d.k) || 0; if (want && Math.abs(a) > .3 && Math.sign(want) !== Math.sign(a)) want = -want; if (Math.abs(want - a) < .002) continue; const na = a + (want - a) * Math.min(1, dt * 7); this.doorA.set(d.k, na); const m = this.meshes[d.i]; m.setMatrixAt(d.j, this.doorM(b, na)); m.instanceMatrix.needsUpdate = true
     }
   }
-  at(x, y, z) { return this.cells.get(key(x, y, z)) }
+  at(x, y, z) { const k = key(x, y, z); return this.cells.get(k) || this.flats.get(k) }
+  free(x, y, z, t) { return !(isFlat(t) ? this.flats : this.cells).has(key(x, y, z)) }
   // The highest block top under a circle of radius r at height y or a little above, or -Infinity.
   floor(x, z, y, r) {
     let top = -Infinity; for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) { const c = this.cols.get(col(i, j)); if (c) for (let k = 1; k < c.length; k += 2) if (c[k] <= y + .6 && c[k] > top) top = c[k] }

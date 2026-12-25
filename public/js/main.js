@@ -24,7 +24,7 @@ import { Focus, dayKey, mmss, streak } from './focus.js'
 import { Lofi, SOUNDS, STYLES } from './lofi.js'
 import { Bobber, FISH, NOTES, inside, pickFish, sizeOf } from './fishing.js'
 import { Wild } from './wild.js'
-import { BLOCKS, Builds, DOOR, MAX_BLOCKS, PICKS, SND, SOIL, TOP, doorFor, heightOf, icon, isPlant, kindOf, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
+import { BLOCKS, Builds, DOOR, MAX_BLOCKS, chairFor, isFlat, PICKS, SND, SOIL, TOP, doorFor, heightOf, icon, isPlant, kindOf, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
 import { keepOffline } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
@@ -798,32 +798,34 @@ function aimBlocks() {
   if (building && inn) toggleBuild(false); if (!building || !playing) return
   if (holdB && performance.now() > holdB.next) { holdB.next = performance.now() + 220; holdB.f() }
   camera.getWorldDirection(dir3); const r = build.ray(camera.position, dir3, REACH_B + 1), far = (c) => Math.hypot(c[0] + .5 - me.x, c[1] + .5 - me.y - .9, c[2] + .5 - me.z) > REACH_B
-  aimAt = r && !far(r.place) && r.place[1] <= TOP ? r : null; if (aimAt?.ground && !inside0(aimAt.place)) aimAt = null; build.show(aimAt?.place || null, aimAt?.block?.o === 'me' ? aimAt.cell : null, isPlant(cur()) ? 1 : heightOf(cur()), aimAt?.block ? heightOf(aimAt.block.t) : 1)
+  aimAt = r && !far(r.place) && r.place[1] <= TOP ? r : null; if (aimAt?.ground && !inside0(aimAt.place)) aimAt = null
+  // Furniture and blocks go down on top of a rug, in the same cell.
+  if (aimAt?.block && isFlat(aimAt.block.t) && !isFlat(cur()) && build.free(...aimAt.cell, cur())) aimAt = { ...aimAt, place: aimAt.cell }; build.show(aimAt?.place || null, aimAt?.block?.o === 'me' ? aimAt.cell : null, isPlant(cur()) ? 1 : heightOf(cur()), aimAt?.block ? heightOf(aimAt.block.t) : 1)
 }
 const say1 = (m) => { if (performance.now() > (say1.at || 0)) { say1.at = performance.now() + 1500; hud.say(m) } }
 function placeBlock() {
-  const r = aimAt; if (!r || !building) return; const [x, y, z] = r.place, fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), t = doorFor(cur(), Math.abs(fz) > Math.abs(fx))
+  const r = aimAt; if (!r || !building) return; const [x, y, z] = r.place, fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), t = chairFor(doorFor(cur(), Math.abs(fz) > Math.abs(fx)), cam.yaw)
   if (myBlocks.length >= MAX_BLOCKS) return say1(`${MAX_BLOCKS} blocks is the most one person can build in a city. Break some to build more.`)
   const why = buildable(x, z, y); if (why) return say1(why)
   if (r.block && isPlant(r.block.t)) return
   if (isPlant(t) && !(y === 0 && city.kindAt(x + .5, z + .5) === K.PARK) && build.at(x, y - 1, z)?.t !== SOIL) return say1('Seeds go on grass or on garden soil.')
   if (!isPlant(t) && !BLOCKS[t].door && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + heightOf(t) > me.y + .05) return
-  if (build.at(x, y, z)) return; const b = [x, y, z, t]; if (!isPlant(t)) puffs.burst(x + .5, y + .1, z + .5, 5, 1.2, .18); myBlocks.push(b)
+  if (!build.free(x, y, z, t)) return; const b = [x, y, z, t]; if (!isPlant(t)) puffs.burst(x + .5, y + .1, z + .5, 5, 1.2, .18); myBlocks.push(b)
   // A door gets its upper half too, when there is room above.
   if (BLOCKS[t].door && !BLOCKS[t].up && y < TOP && !build.at(x, y + 1, z) && myBlocks.length < MAX_BLOCKS) { const u = [x, y + 1, z, t + 2]; myBlocks.push(u); undos.push(['group', [b, u]]) } else undos.push(['add', b]); goal('build'); builtChanged(); build.swing(); sound(t)
   if (isPlant(t) && !save.gardenTold) { save.gardenTold = 1; hud.big('Planted', 'Seeds grow while you focus: a stage every 5 minutes of studying in this city. Pick them when they flower.') }
 }
 function breakBlock() {
   const r = aimAt; if (!r?.block || !building) return; if (r.block.o !== 'me') { const n = people.get(r.block.o)?.actor.name || build.names.get(r.block.o); return say1(`That ${isPlant(r.block.t) ? 'plant' : 'block'} is part of ${n ? n + '’s' : 'someone else’s'} ${isPlant(r.block.t) ? 'garden' : 'build'}.`) }
-  const [x, y, z] = r.cell, i = myBlocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z); if (i < 0) return; const b = myBlocks[i], t = b[3]
+  const [x, y, z] = r.cell, i = myBlocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z && b[3] === r.block.t); if (i < 0) return; const b = myBlocks[i], t = b[3]
   // A plant in flower is picked and starts again from a sprout.
   if (isPlant(t) && BLOCKS[t].stage === 2) { b[3] = t - 2; builtChanged(); build.swing(); harvest(t, x, y, z); return }
   myBlocks.splice(i, 1); undos.push(['del', b]); if (BLOCKS[t].door) { const j = myBlocks.findIndex(q => q[0] === x && q[2] === z && q[1] === y + (BLOCKS[t].up ? -1 : 1) && BLOCKS[q[3]].door); if (j >= 0) undos.push(['del', myBlocks.splice(j, 1)[0]]) } const above = myBlocks.findIndex(q => q[0] === x && q[1] === y + 1 && q[2] === z && isPlant(q[3])); if (above >= 0) myBlocks.splice(above, 1)
   builtChanged(); build.swing(); puffs.burst(x + .5, y + .5, z + .5, 14, 2.5, .35); sound(t, true)
 }
 function undoBlock() {
-  const u = undos.pop(); if (!u) return say1('Nothing to undo.'); if (u[0] === 'paste' || u[0] === 'group') { const set = new Set(u[1]); myBlocks = myBlocks.filter(q => !set.has(q)); builtChanged(); return say1(u[0] === 'group' ? 'Undone.' : `Took away the ${u[1].length} pasted blocks.`) } const [op, b] = u, i = myBlocks.findIndex(q => q[0] === b[0] && q[1] === b[1] && q[2] === b[2])
-  if (op === 'add' && i >= 0) myBlocks.splice(i, 1); else if (op === 'del' && i < 0 && !build.at(b[0], b[1], b[2]) && myBlocks.length < MAX_BLOCKS) myBlocks.push(b); else return undoBlock()
+  const u = undos.pop(); if (!u) return say1('Nothing to undo.'); if (u[0] === 'paste' || u[0] === 'group') { const set = new Set(u[1]); myBlocks = myBlocks.filter(q => !set.has(q)); builtChanged(); return say1(u[0] === 'group' ? 'Undone.' : `Took away the ${u[1].length} pasted blocks.`) } const [op, b] = u, i = myBlocks.findIndex(q => q[0] === b[0] && q[1] === b[1] && q[2] === b[2] && q[3] === b[3])
+  if (op === 'add' && i >= 0) myBlocks.splice(i, 1); else if (op === 'del' && i < 0 && build.free(b[0], b[1], b[2], b[3]) && myBlocks.length < MAX_BLOCKS) myBlocks.push(b); else return undoBlock()
   undos.length > 60 && undos.shift(); builtChanged(); sound(b[3], op === 'add'); say1('Undone.')
 }
 // Picking pays a little, up to $40 a day, and counts for the garden goal.
@@ -857,17 +859,18 @@ function lanterns(light) {
 // Any block about waist high is a seat: you sit on its edge, facing out, and can study there like on a bench.
 function blockSeat() {
   if (!build?.count || inn) return null; const cx = Math.floor(me.x), cz = Math.floor(me.z), fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw); let best = null, score = -2
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let y = Math.floor(me.y + .1); y >= Math.floor(me.y) - 1 && y >= 0; y--) {
-    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || BLOCKS[b.t].door || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
-    const top = y + heightOf(b.t); if (top < me.y + .3 || top > me.y + 1.25) continue; const sx = x + .5 - dx * .3, sz = z + .5 - dz * .3, d = Math.hypot(sx - me.x, sz - me.z); if (d > 1.6) continue
-    const k = dx * fx + dz * fz - d * .3; if (k > score && ![...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - sx, a.s.z - sz) < .5)) { score = k; best = { x: sx, z: sz, y: top, yaw: Math.atan2(dx, dz), d } }
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]) for (let y = Math.floor(me.y + .1); y >= Math.floor(me.y) - 1 && y >= 0; y--) {
+    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || BLOCKS[b.t].door || BLOCKS[b.t].table || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
+    // A chair: sit in the middle of it, facing the way it faces.
+    const chair = BLOCKS[b.t].rot, top = y + heightOf(b.t); if ((!dx && !dz && chair === undefined) || top < me.y + (chair !== undefined ? -.15 : .3) || top > me.y + 1.25) continue; const sx = chair !== undefined ? x + .5 : x + .5 - dx * .3, sz = chair !== undefined ? z + .5 : z + .5 - dz * .3, d = Math.hypot(sx - me.x, sz - me.z); if (d > 1.6) continue
+    const k = (chair !== undefined ? 1.5 : dx * fx + dz * fz) - d * .3; if (k > score && ![...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - sx, a.s.z - sz) < .5)) { score = k; best = { x: sx, z: sz, y: top, yaw: chair !== undefined ? chair * Math.PI / 2 : Math.atan2(dx, dz), d, chair: chair !== undefined } }
   }
   return best
 }
 function sitBlock(s) {
   if (building) toggleBuild(false); const own = build.at(Math.floor(s.x), Math.ceil(s.y) - 1, Math.floor(s.z))?.o === 'me', bench = { x: s.x, z: s.z, yaw: s.yaw, park: own ? 'your build' : 'a build' }
   me.seat = { x: s.x, z: s.z, y: s.y, yaw: s.yaw, bench, out: { x: me.x, z: me.z, y: me.y } }; me.x = s.x; me.z = s.z; me.yaw = s.yaw; me.y = s.y; me.hop = 0; me.vx = me.vz = 0; me.gy = undefined
-  hud.say(own ? 'Sitting on your build. Press E to study here.' : 'Sitting on the edge. Press E to study here.')
+  hud.say(s.chair ? `Sitting on ${own ? 'your' : 'a'} chair. Press E to study here.` : own ? 'Sitting on your build. Press E to study here.' : 'Sitting on the edge. Press E to study here.')
 }
 // A sapling becomes a little maple: a birch trunk and a crown of leaves, all blocks you can change. It waits if there is no room.
 const LEAF = ['gold', 'rust', 'bloom'].map(k => BLOCKS.findIndex(b => b.k === k)), LOG = BLOCKS.findIndex(b => b.k === 'birch')
@@ -896,7 +899,7 @@ function planPlace() {
   const v = $('plan-in').value.trim().replace(/\s+/g, ''); if (!v.startsWith('MW1.')) { $('plan-in').setCustomValidity('That is not a Maplewood build code. They start with MW1.'); $('plan-in').reportValidity(); return } $('plan-in').setCustomValidity('')
   if (inn) return hud.say('Paste builds outside.'); const list = unpackBlocks(v.slice(4)); if (!list.length) return hud.say('That code has no blocks in it.')
   const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), ox = Math.floor(me.x + fx * 3), oz = Math.floor(me.z + fz * 3), oy = Math.max(0, Math.floor(me.y + .2)); let skip = 0; const added = [], seen = new Set()
-  for (const [x, y, z, t] of list) { const b = [ox + x, oy + y, oz + z, t], k = b.slice(0, 3).join(); if (myBlocks.length >= MAX_BLOCKS || b[1] > TOP || seen.has(k) || build.at(b[0], b[1], b[2]) || buildable(b[0], b[2], b[1]) || Math.abs(b[0]) > 500 || Math.abs(b[2]) > 500) { skip++; continue } seen.add(k); myBlocks.push(b); added.push(b) }
+  for (const [x, y, z, t] of list) { const b = [ox + x, oy + y, oz + z, t], k = b.slice(0, 3).join() + isFlat(t); if (myBlocks.length >= MAX_BLOCKS || b[1] > TOP || seen.has(k) || !build.free(b[0], b[1], b[2], t) || buildable(b[0], b[2], b[1]) || Math.abs(b[0]) > 500 || Math.abs(b[2]) > 500) { skip++; continue } seen.add(k); myBlocks.push(b); added.push(b) }
   $('d-plan').close(); if (!added.length) return hud.say('No room for that build here. Find an open patch of grass.'); undos.push(['paste', added]); builtChanged(); audio.pop(520, 1.2, .1, .3, 'lowpass')
   hud.say(`Built ${added.length} ${added.length === 1 ? 'block' : 'blocks'}${skip ? `, ${skip} did not fit` : ''}. Ctrl+Z takes it away.`)
 }
