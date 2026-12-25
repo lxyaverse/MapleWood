@@ -6,7 +6,7 @@ export class Audio {
     this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : .8; const cp = c.createDynamicsCompressor(); this.out.connect(cp); cp.connect(c.destination)
     const b = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; const l = c.createBiquadFilter(); l.type = type; l.frequency.value = f; l.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(l); l.connect(g); g.connect(this.out); s.start(); return { l, g } }
-    this.wind = loop('bandpass', 380, .7); this.fire = loop('bandpass', 900, .5)
+    this.wind = loop('bandpass', 380, .7); this.fire = loop('bandpass', 900, .5); this.brook = loop('lowpass', 700, .5); this.brook2 = loop('bandpass', 1800, 1.2)
     this.radio = c.createGain(); this.radio.gain.value = this.music === false ? 0 : .5; const dl = c.createDelay(1); dl.delayTime.value = .42; const fb = c.createGain(); fb.gain.value = .34; this.radio.connect(this.out); this.radio.connect(dl); dl.connect(fb); fb.connect(dl); fb.connect(this.out); this.beat = c.currentTime + .4; this.n = 0
   }
   set(v, a, k = .12) { v.setTargetAtTime(a, this.c.currentTime, k) }
@@ -16,6 +16,17 @@ export class Audio {
   frame(inside, w, fire = 0) {
     if (!this.c) return; const m = inside ? .16 : 1; this.set(this.wind.g.gain, (.02 + w.storm * .17) * m, .4); this.wind.l.frequency.value = (330 + Math.sin(performance.now() / 1700) * 120 + w.storm * 260) * (inside ? .6 : 1)
     this.set(this.fire.g.gain, fire * .03, .3); if (fire > .1 && Math.random() < .5) this.pop(1500 + Math.random() * 2500, 3, .04, fire * .12); if (this.music !== false) this.play()
+  }
+  // The forest around you: the brook near the river, birds by day, crickets at night. Called every frame.
+  nature(inside, day, night, river, w) {
+    if (!this.c) return; const out = inside ? 0 : 1, calm = 1 - w.storm, b = river * river * out
+    this.set(this.brook.g.gain, b * .09, .6); this.set(this.brook2.g.gain, b * .025 * (1 + Math.sin(performance.now() / 900) * .4), .3)
+    if (out && calm > .5 && day > .55 && Math.random() < .006) this.chirp()
+    if (out && calm > .5 && night > .7 && Math.random() < .03) { const t = this.c.currentTime, f = 4300 + Math.random() * 500; for (let i = 0; i < 3; i++) this.tone(f, .025, .006, t + i * .045) }
+  }
+  chirp() {
+    const c = this.c, t = c.currentTime, n = 2 + (Math.random() * 3 | 0), base = 2600 + Math.random() * 1600, g = .012 + Math.random() * .012
+    for (let i = 0; i < n; i++) { const o = c.createOscillator(), a = c.createGain(), s = t + i * (.09 + Math.random() * .05); o.frequency.setValueAtTime(base * (1 + Math.random() * .2), s); o.frequency.exponentialRampToValueAtTime(base * (Math.random() < .5 ? 1.35 : .72), s + .07); a.gain.setValueAtTime(.0001, s); a.gain.exponentialRampToValueAtTime(g, s + .012); a.gain.exponentialRampToValueAtTime(.0001, s + .085); o.connect(a); a.connect(this.out); o.start(s); o.stop(s + .1) }
   }
   pop(f, q, t, g, type = 'bandpass') { if (!this.c) return; const c = this.c, s = c.createBufferSource(); s.buffer = this.noise; const l = c.createBiquadFilter(); l.type = type; l.frequency.value = f; l.Q.value = q; const a = c.createGain(); a.gain.setValueAtTime(g, c.currentTime); a.gain.exponentialRampToValueAtTime(.0001, c.currentTime + t); s.connect(l); l.connect(a); a.connect(this.out); s.start(0, Math.random()); s.stop(c.currentTime + t) }
   tone(f, t, g, at = 0, type = 'sine', to = this.out, soft = .006) { if (!this.c) return; const c = this.c, n = Math.max(c.currentTime, at), o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.value = f; a.gain.setValueAtTime(.0001, n); a.gain.linearRampToValueAtTime(g, n + soft); a.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(a); a.connect(to); o.start(n); o.stop(n + t + .05) }
