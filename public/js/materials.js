@@ -86,7 +86,8 @@ function groundMaterial(near, uniforms) {
         vec3 walk = mix(vec3(.16, .3, .08), vec3(.27, .42, .12), n3.r) * (.8 + n2.b * .35) * (.9 + g8 * .2); walk = mix(walk, vec3(.78, .5, .12), step(.88, g8) * .9); walk = mix(walk, vec3(.62, .18, .07), step(.95, g8) * .9); walk = mix(walk, vec3(.9, .56, .68), step(.98, g8) * .9);
         vec3 grass = mix(vec3(.14, .32, .08), vec3(.24, .46, .12), n3.r) * (.85 + g8 * .3);
         float rip = step(.86, fract(h1(floor(vW.xz * 4.)) + uTime * .12)), flow = h1(floor(vec2(vW.x * 2. - uTime * .8, vW.z * 4.)));
-        vec3 river = vec3(.05, .16, .2) * (.8 + flow * .35) + vec3(.35, .45, .5) * rip * .35;
+        float sheen = smoothstep(.55, .95, h1(floor(vec2(vW.x * 1.5 - uTime * 1.1, vW.z * 6.))) * (.6 + .4 * sin(vW.x * .7 + uTime * 1.3)));
+        vec3 river = mix(vec3(.05, .2, .25), vec3(.09, .31, .36), flow) + vec3(.55, .75, .8) * rip * .4 + vec3(.8, .9, .85) * sheen * .22;
         vec3 col = mix(walk, grass, park); col = mix(col, vec3(.55, .68, .76), ice); col = mix(col, river, wat); col = mix(col, asphalt, road);
         // Snow on roads is grey-brown where it is thin or freshly thrown, and clean where it settled.
         float churn = road * (1. - smoothstep(20., 44., h)) + smoothstep(62., 130., h) * .55 * smoothstep(.25, .6, n1.r + (1. - mk.a) * .3);
@@ -96,7 +97,7 @@ function groundMaterial(near, uniforms) {
         vec2 bump = (vec2(texture2D(tNoise, (vW.xz + vec2(.08, 0.)) * .5).r - texture2D(tNoise, (vW.xz - vec2(.08, 0.)) * .5).r, texture2D(tNoise, (vW.xz + vec2(0., .08)) * .5).r - texture2D(tNoise, (vW.xz - vec2(0., .08)) * .5).r)) * cov * 1.3 * fine;
         float k = ${(255 * UNIT).toFixed(3)} / (2. * e * 1024.); gN = normalize(vec3(-hx * k - bump.x, 1., -hz * k - bump.y));
         vec2 cell = floor(vW.xz * 8.); vec3 V = normalize(cameraPosition - vW); sparkle = 0. * step(.9965, h1(cell)) * pow(max(0., sin(h1(cell + 7.) * 40. + dot(V, vec3(31., 17., 23.)))), 18.) * cov * fine;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.78, .16, max(wet, ice)), .92, cov);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(mix(.78, .16, max(wet, ice)), .38, wat), .92, cov);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float fr = pow(1. - max(dot(V, gN), 0.), 4.); vec3 cl = cityLight(vW);

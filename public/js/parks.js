@@ -48,6 +48,22 @@ export function planParks(city) {
       }
     }
   }
+  // Campfires on the river's near bank: a ring of stones, and logs to sit on around the fire, facing it and the water.
+  out.fires = []; const river = city.d.areas.find(a => a.k === 'water'), FIRES = ['Campfire by the river', 'Campfire at the bend', 'Campfire under the maples']
+  if (river) {
+    const P = river.p, L = P.length, bankAt = (x) => { let z = null; for (let i = 0; i < L; i += 2) { const ax = P[i], az = P[i + 1], bx = P[(i + 2) % L], bz = P[(i + 3) % L]; if (ax !== bx && (ax - x) * (bx - x) <= 0) { const q = az + (bz - az) * (x - ax) / (bx - ax); if (z === null || q < z) z = q } } return z }
+    for (const x0 of [-10, 70, -95, 150, -175, 230]) {
+      if (out.fires.length >= FIRES.length) break
+      for (const dx of [0, 7, -7, 14, -14]) {
+        const x = x0 + dx, b = bankAt(x); if (b === null) continue; const z = b - 8.5
+        const logs = [-Math.PI / 2 - .8, -Math.PI / 2 + .8, -Math.PI / 2 - 2.05, -Math.PI / 2 + 2.05].map(t => ({ x: x + Math.cos(t) * 2.7, z: z + Math.sin(t) * 2.7, yaw: Math.atan2(Math.cos(t), Math.sin(t)) }))
+        if (!open(x, z, 4.5) || logs.some(l => !open(l.x, l.z, 1.2)) || taken(x, z, 9)) continue
+        const park = FIRES[out.fires.length]; out.fires.push({ x, z, n: park }); out.keep.push([x - 5.5, z - 5.5, x + 5.5, z + 5.5])
+        for (const l of logs) out.benches.push({ ...l, park, log: true })
+        break
+      }
+    }
+  }
   out.blocks = (x, z) => out.keep.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)
   return out
 }
@@ -59,7 +75,18 @@ export function makeParks(scene, city, light, glow, park) {
   const bench = new Kit(); for (const z of [-.17, 0, .17]) bench.box(1.8, .045, .13, '#80552f', 0, .45, z)
   for (const y of [.64, .8]) bench.box(1.8, .11, .04, '#80552f', 0, y, .3, .2, 0, 0)
   for (const x of [-.8, .8]) bench.box(.07, .45, .07, '#1d2023', x, .225, -.2).box(.07, .92, .07, '#1d2023', x, .46, .27, .2, 0, 0).box(.07, .05, .52, '#1d2023', x, .64, -.01)
-  instanced(scene, bench.build(), dress(std(), { cap: .9 }), park.benches.map(b => [b.x, .1, b.z, b.yaw]), { far: 200 })
+  instanced(scene, bench.build(), dress(std(), { cap: .9 }), park.benches.filter(b => !b.log).map(b => [b.x, .1, b.z, b.yaw]), { far: 200 })
+  // Campfires: logs to sit on, a ring of stones, and a stack of wood. The flames themselves move, so nature.js draws them.
+  const logs = park.benches.filter(b => b.log)
+  if (logs.length) {
+    const log = new Kit().cyl(.24, .24, 1.7, '#6e4527', 0, .22, 0, 0, 0, Math.PI / 2).cyl(.2, .2, .03, '#c9a06a', .86, .22, 0, 0, 0, Math.PI / 2).cyl(.2, .2, .03, '#c9a06a', -.86, .22, 0, 0, 0, Math.PI / 2)
+    instanced(scene, log.build(), dress(std(), { cap: .9 }), logs.map(b => [b.x, .1, b.z, b.yaw]), { far: 200 })
+    const pit = new Kit(); for (let i = 0; i < 10; i++) { const t = i / 10 * Math.PI * 2; pit.box(.3, .2 + (i % 3) * .04, .24, i % 2 ? '#7d7a74' : '#8f8b83', Math.cos(t) * .78, .12, Math.sin(t) * .78, 0, -t, 0) }
+    for (let i = 0; i < 4; i++) { const t = i / 4 * Math.PI; pit.box(1.05, .13, .13, '#4a2e1a', 0, .16 + i * .05, 0, 0, t, .32) }
+    pit.box(.9, .04, .9, '#2a2420', 0, .06, 0)
+    instanced(scene, pit.build(), dress(std(), { cap: .8 }), park.fires.map(f => [f.x, .1, f.z, 0]), { far: 220 })
+    for (const f of park.fires) { S.circle(f.x, f.z, .95); glow.push([f.x, .7, f.z, '#ffb15a', 2.4]); light.add(f.x, f.z, 13, '#ff9548', 1.2) }
+  }
   for (const b of park.benches) S.box(b.x + Math.sin(b.yaw) * .1, b.z + Math.cos(b.yaw) * .1, .3, .9, b.yaw)
   // Park lamps: a black post and a round lamp, warm at night.
   const post = new Kit().cyl(.05, .07, 3.4, '#1b1d1f', 0, 1.7, 0, 0, 0, 0, 7).cyl(.13, .16, .5, '#1b1d1f', 0, .25, 0, 0, 0, 0, 8).cyl(.12, .08, .14, '#1b1d1f', 0, 3.42, 0, 0, 0, 0, 8).build()
