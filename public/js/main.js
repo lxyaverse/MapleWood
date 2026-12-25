@@ -239,7 +239,7 @@ function reach() {
     d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: 'Sit on the bench', do: () => sitBench(b) } } } if (near) return
     const gf = !inn && giftNear(); if (gf) { near = { say: 'Open the gift', do: () => openGift(gf) }; return }
     if (!inn && performance.now() > fedAt && wild?.nearDuck(me.x, me.z, 7)) { near = { say: 'Feed the ducks', do: feedDucks }; return }
-    const c = nature.near > .4 && castSpot(); if (c) near = save.rod ? { say: 'Cast your line', do: cast } : { say: 'Fish here: a rod is $20 in your Bag', do: bag }; return
+    const c = (nature.near > .4 || build.waterN) && castSpot(); if (c) near = save.rod ? { say: 'Cast your line', do: cast } : { say: 'Fish here: a rod is $20 in your Bag', do: bag }; return
   }
   if (me.seat) { near = STUDY.has(inn.place.kind) ? { say: F.phase === 'idle' ? 'Focus here' : 'Timer and music', do: studyMenu } : { say: 'Stand up', do: standUp }; return } let d = 1.15; for (const s of inn.plan.spots) { const e = Math.hypot(s.x - me.x, s.z - me.z); if (e < d) { const a = at(s); if (a) { d = e; near = a } } }
   if (!near) { d = .95; inn.plan.seats.forEach((q, i) => { const e = Math.hypot(q.x - me.x, q.z - me.z); if (e < d && !taken(i)) { d = e; near = { say: me.hold === 'book' ? 'Sit down and read' : 'Sit down', do: () => sitDown(i) } } }) }
@@ -707,14 +707,20 @@ const tip3 = new THREE.Vector3(), look3 = new THREE.Vector3()
 const wet = (x, z) => city.d.areas.some(a => a.k === 'water' && inside(a.p, x, z))
 // Where a line would land: ahead of the camera, or else ahead of you, on the water and a little to the right, so your own back does not hide the float.
 function castSpot() {
-  if (inn || me.seat || me.frozen || wet(me.x, me.z)) return null; camera.getWorldDirection(look3); const l = Math.hypot(look3.x, look3.z) || 1
-  for (const [dx, dz] of [[look3.x / l, look3.z / l], [-Math.sin(me.yaw), -Math.cos(me.yaw)]]) for (const d of [6.2, 5.2, 4.3, 3.5, 2.8]) for (const s of [.9, 0]) { const x = me.x + dx * d - dz * s, z = me.z + dz * d + dx * s; if (wet(x, z)) return { x, z } }
+  if (inn || me.seat || me.frozen || me.wade || wet(me.x, me.z)) return null; camera.getWorldDirection(look3); const l = Math.hypot(look3.x, look3.z) || 1
+  for (const [dx, dz] of [[look3.x / l, look3.z / l], [-Math.sin(me.yaw), -Math.cos(me.yaw)]]) for (const d of [6.2, 5.2, 4.3, 3.5, 2.8]) for (const s of [.9, 0]) { const x = me.x + dx * d - dz * s, z = me.z + dz * d + dx * s; if (wet(x, z)) return { x, z }; const py = pondAt(x, z); if (py !== null) return { x, z, y: py } }
+  return null
+}
+// A pond someone built: open water at about your height, with at least four water blocks around the spot. Returns its surface height.
+function pondAt(x, z) {
+  if (!build.waterN) return null; const cx = Math.floor(x), cz = Math.floor(z)
+  for (let y = Math.floor(me.y) + 1; y >= Math.max(0, Math.floor(me.y) - 2); y--) { if (build.at(cx, y, cz)?.t !== WATER) continue; if (build.at(cx, y + 1, cz)) return null; let n = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (build.at(cx + i, y, cz + j)?.t === WATER) n++; return n >= 4 ? y + .88 : null }
   return null
 }
 function cast() {
   const c = castSpot(); if (!c || fishing || !save.rod) return; if (me.hold === 'laptop') return hud.say('Put your laptop away first.')
   me.hold = 'rod'; me.yaw = Math.atan2(me.x - c.x, me.z - c.z); me.wave = 0; me.emote = null; const now = performance.now()
-  fishing = { ...c, biteAt: now + (6500 + Math.random() * 10000) * (sky.night > .5 ? .85 : 1), bite: 0 }; bobber ||= new Bobber(scene); bobber.show(c.x, Math.max(WATER_Y, snow.ground(c.x, c.z) + .03), c.z); audio.whoosh(); setTimeout(() => audio.splat(.22), 320)
+  fishing = { ...c, biteAt: now + (6500 + Math.random() * 10000) * (sky.night > .5 ? .85 : 1), bite: 0 }; bobber ||= new Bobber(scene); bobber.show(c.x, c.y ?? Math.max(WATER_Y, snow.ground(c.x, c.z) + .03), c.z); audio.whoosh(); setTimeout(() => audio.splat(.22), 320)
   if (!save.fishTold) { save.fishTold = 1; store.set(save); hud.say(`Wait for the float to dip, then ${coarse ? 'tap Use' : 'press E'} quickly. Catches pay on study breaks; other times you let them go.`) } else hud.say('You cast your line.')
 }
 const WATER_Y = .05
