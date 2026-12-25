@@ -95,3 +95,15 @@ export function plan(place) {
   for (const s of p.seats) { let best = null; for (let r = .5; r < 1.5 && !best; r += .1) for (let a = 0; a < 6.28; a += .4) { const q = { x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r }; if (p.solid.ok(q, MOVE + .03)) { best = q; break } } s.out = best }
   return p
 }
+
+// The holiday market in Bryant Park. What each stall sells. Warm things warm you now, food goes in your pocket for later, hand warmers keep the cold off.
+export const STALLS = [
+  { n: 'Skate rental', color: '#2f6fd0', items: [{ name: 'Skates for the day', what: 'Glide on the ice, and fast', price: 6, skates: true }] },
+  { n: 'Hot cider', color: '#c8202b', items: [{ name: 'Mulled apple cider', what: 'Hot, with cinnamon and orange', price: 4, warm: 240, cup: true }, { name: 'Spiced hot chocolate', what: 'With a cloud of cream', price: 4, warm: 240, cup: true }] },
+  { n: 'Roasted chestnuts', color: '#7a4f2e', items: [{ name: 'Bag of chestnuts', what: 'Hot from the brazier. For later', price: 3, food: 1 }] },
+  { n: 'Hand warmers', color: '#d9a51f', items: [{ name: 'Pair of hand warmers', what: 'No cold outside for 10 minutes', price: 5, warmers: 600 }] },
+  { n: 'Knitted hats', color: '#3f8f7b', items: [{ name: 'Wool hat', what: 'The cold gets to you a third slower. Yours to keep', price: 25, hat: true }] },
+  { n: 'Gingerbread', color: '#b5653f', items: [{ name: 'Gingerbread house', what: 'Two pieces, for later', price: 5, food: 2 }, { name: 'Soft pretzel', what: 'Warm and salty, for later', price: 3, food: 1 }] },
+  { n: 'Ornaments', color: '#b0266e', items: [{ name: 'Glass ornament', what: 'Hang it on the big tree here. It stays there for you', price: 6, ornament: true }] },
+  { n: 'Dumplings', color: '#3a4a5e', items: [{ name: 'Hot dumplings', what: 'Warms you right through', price: 6, warm: 150 }] },
+]

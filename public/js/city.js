@@ -4,6 +4,14 @@ import { HALF, MAP, N, K, EDGE, CLEAR } from './config.js'
 import { Solid, walk } from './solid.js'
 
 const PX = MAP / (HALF * 2)
+export const RINK = 'Bryant Park rink'
+// Bryant Park's lawn becomes a skating rink in winter, as the real one does. It joins the map's areas once, before the
+// ground is painted, so the ice shows and counts as ice underfoot.
+export function addRink(d) {
+  if (d.areas.some(a => a.n === RINK)) return; const b = d.areas.find(a => a.n === 'Bryant Park'); if (!b) return
+  const xs = b.p.filter((_, i) => i % 2 === 0), zs = b.p.filter((_, i) => i % 2), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), x = x0 + (x1 - x0) * .52, z = (z0 + z1) / 2
+  d.areas.push({ k: 'ice', n: RINK, p: [x - 28, z - 15, x + 28, z - 15, x + 28, z + 15, x - 28, z + 15] })
+}
 
 const surface = () => { if (typeof OffscreenCanvas !== 'undefined' && typeof document === 'undefined') return new OffscreenCanvas(MAP, MAP); const c = document.createElement('canvas'); c.width = c.height = MAP; return c }
 const canvas = () => { const g = surface().getContext('2d', { willReadFrequently: true }); g.setTransform(PX, 0, 0, PX, MAP / 2, MAP / 2); return g }
@@ -37,7 +45,7 @@ export function distance(mask, want) {
 export class City {
   // `baked` holds the arrays raster() makes, when a worker has already made them. That worker passes false and calls the steps itself.
   constructor(d, baked) {
-    this.d = d; this.streets = d.streets
+    addRink(d); this.d = d; this.streets = d.streets
     for (const s of this.streets) { s.short = s.n.replace('Street', 'St').replace('Avenue', 'Av') }
     this.findCrossings(); if (baked) Object.assign(this, { kind: baked.kind, mask: baked.mask, sdf: baked.sdf }); else if (baked === false) return; else this.raster(); this.makeSegments(); this.solid = new Solid(HALF); this.push = this.push.bind(this); this.ok = this.ok.bind(this)
   }

@@ -1,14 +1,14 @@
 import * as THREE from 'three'
 import { Post, drawOrder } from './post.js'
 import { Tuner, breathe, pause, power } from './pace.js'
-import { COLORS, DAY, GEAR, SONG, UNIT, angle, clamp, lerp, smooth } from './config.js'
+import { COLORS, DAY, GEAR, K, SONG, UNIT, angle, clamp, lerp, smooth } from './config.js'
 import { City } from './city.js'
 import { again, loadWorld, signFont } from './world.js'
 import { SnowGrid } from './snow.js'
 import { Ground, LightMap, U, maskTexture, noiseTexture, shadeAll, snowTexture, survive } from './materials.js'
 import { makeBuildings } from './buildings.js'
 import { cull, drawSheets, makeProps, put } from './props.js'
-import { BOOKS, DRINKS, GOODS, KINDS, MOVE, SPECIALS, STAMPS, effect, menu, orders } from './places.js'
+import { BOOKS, DRINKS, GOODS, KINDS, MOVE, SPECIALS, STALLS, STAMPS, effect, menu, orders } from './places.js'
 import { indoor, indoorBody, prepare, room, sampler } from './inside.js'
 import { Sky, weatherAt } from './sky.js'
 import { Traffic, amber, avenueGreen } from './traffic.js'
@@ -32,7 +32,7 @@ const gpu = (() => { try { const g = document.createElement('canvas').getContext
 const quality = save.quality ?? (coarse || /SwiftShader|llvmpipe|Basic Render/i.test(gpu) ? 0 : /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Arc|Apple M/i.test(gpu) ? 2 : 1)
 const num = (v, lo, hi, d = 0) => typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : d, str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n) : ''
 const r2 = (v) => Math.round(v * 100) / 100
-save.tried = Array.isArray(save.tried) ? save.tried.filter(n => [...DRINKS, ...SPECIALS].some(k => k.name === n)) : []; save.stamps = num(save.stamps, 0, STAMPS - 1) | 0; save.shifts = num(save.shifts, 0, 1e6) | 0
+save.tried = Array.isArray(save.tried) ? save.tried.filter(n => [...DRINKS, ...SPECIALS].some(k => k.name === n)) : []; save.stamps = num(save.stamps, 0, STAMPS - 1) | 0; save.shifts = num(save.shifts, 0, 1e6) | 0; save.hat = !!save.hat; save.ornaments = num(save.ornaments, 0, 60) | 0; save.goal = str(save.goal || '', 40); save.skates = typeof save.skates === 'string' ? save.skates.slice(0, 10) : ''
 
 // ---- Start screen --------------------------------------------------------------------------------------------
 const cap = new SnowCap($('card'), { max: 38, grow: 1.6, seed: 2, live: true }); let playing = false, last = performance.now()
@@ -49,6 +49,7 @@ const account = { on: false, user: null, ok: true }, signedIn = fetch('/auth/me'
   if (!account.ok) { $('play').hidden = $('study-go').hidden = true; $('signin').hidden = false }
   if (new URLSearchParams(location.search).has('signin')) { history.replaceState(null, '', location.pathname); if (!account.ok) status('Discord sign-in did not go through. Try again.') }
 })
+$('goalform').addEventListener('submit', (e) => { e.preventDefault(); save.goal = str($('goal').value, 40); store.set(save); $('d-goal').close(); playersAt = 0; hud.say(save.goal ? `Working on: ${save.goal}` : 'No goal for now.') })
 $('signout').onclick = async () => { await fetch('/auth/logout', { method: 'POST', redirect: 'manual' }).catch(() => {}); location.reload() }
 
 // ---- World ---------------------------------------------------------------------------------------------------
@@ -75,7 +76,7 @@ async function boot() {
   for (const g of city.segs) wearSeg(g)
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
   const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); U.tLight.value = light.texture(); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
-  map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
+  props.park.hang?.(save.ornaments); map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onstatus = () => { playersAt = 0; if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
   status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(!account.ok ? 'Sign in with Discord to go out. The city is open to Discord accounts only.' : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the snow off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : status(m) })
 }
@@ -103,20 +104,21 @@ function control(dt) {
   const k = input.keys, on = (...c) => c.some(x => k.has(x)); let f = (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0) - input.stick[1], s = (on('KeyA', 'ArrowLeft') ? 1 : 0) - (on('KeyD', 'ArrowRight') ? 1 : 0) - input.stick[0]; f = clamp(f, -1, 1); s = clamp(s, -1, 1); if (busy) f = s = 0
   if (me.frozen > 0) { me.frozen -= dt; if (me.frozen <= 0) { me.frozen = 0; me.chill = 0; puffs.burst(me.x, me.y + 1, me.z, 40, 5, .5); audio.splat(.5) } f = s = 0 } else me.chill = Math.max(0, me.chill - dt * .16)
   me.wave = Math.max(0, me.wave - dt); me.quick = Math.max(0, me.quick - dt); warmth(dt); if (me.seat) { if (Math.abs(f) + Math.abs(s) > .3 || on('Space')) standUp(); else { me.speed = 0; me.vx = me.vz = 0; return } }
-  const run = on('ShiftLeft', 'ShiftRight') || Math.hypot(...input.stick) > .95 ? 1.7 : 1, d = inn ? 0 : snow.depth(me.x, me.z), v = (inn ? 2.9 : 4.3) * (inn ? Math.min(run, 1.35) : run) * (1 - clamp((d - 25) / 110, 0, .5) * GEAR.boots.val[save.gear.boots]) * (.78 + .22 * smooth(0, .3, me.warm)) * (me.quick ? 1.12 : 1), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), l = Math.max(1, Math.hypot(f, s)), q = Math.min(1, dt * 10)
-  me.vx += ((-sy * f - cy * s) / l * v - me.vx) * q; me.vz += ((-cy * f + sy * s) / l * v - me.vz) * q; const x = me.x, z = me.z
+  const run = on('ShiftLeft', 'ShiftRight') || Math.hypot(...input.stick) > .95 ? 1.7 : 1, d = inn ? 0 : snow.depth(me.x, me.z), v = (inn ? 2.9 : 4.3) * (inn ? Math.min(run, 1.35) : run) * (1 - clamp((d - 25) / 110, 0, .5) * GEAR.boots.val[save.gear.boots]) * (.78 + .22 * smooth(0, .3, me.warm)) * (me.quick ? 1.12 : 1), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), l = Math.max(1, Math.hypot(f, s)), ice = !inn && city.kindAt(me.x, me.z) === K.ICE, skates = ice && save.skates === dayKey(), g = ice ? skates ? 1.55 : .7 : 1, q = Math.min(1, dt * (ice ? skates ? 2.2 : 1.2 : 10))
+  if (ice !== !!me.onIce) { me.onIce = ice; if (ice && performance.now() > (me.iceSaid || 0)) { me.iceSaid = performance.now() + 60e3; hud.say(skates ? 'On the ice. Push off and glide.' : 'Slippery! Skates from the rental stall make it easy.') } }
+  me.vx += ((-sy * f - cy * s) / l * v * g - me.vx) * q; me.vz += ((-cy * f + sy * s) / l * v * g - me.vz) * q; const x = me.x, z = me.z
   if (inn) inn.plan.solid.move(me, me.vx * dt, me.vz * dt, MOVE); else { city.move(me, me.vx * dt, me.vz * dt, R); for (const t of traffic.cars) if (Math.abs(me.x - t.x) + Math.abs(me.z - t.z) < 5) outOfBox(me, R, t.x, t.z, t.dx, t.dz, 2.35, .95); for (const m of men) if (Math.abs(me.x - m.x) < 1 && Math.abs(me.z - m.z) < 1) outOfCircle(me, R + .45, m.x, m.z) }
   // Friends are soft: you can squeeze past, but not stand inside each other.
   for (const a of people.values()) if (a.s && a.s.place === me.place && !a.s.sit) { const dx = me.x - a.s.x, dz = me.z - a.s.z, m = Math.hypot(dx, dz); if (m < .6 && m > .01) (inn ? inn.plan.solid : city).move(me, dx / m * (.6 - m) * Math.min(1, dt * 9), dz / m * (.6 - m) * Math.min(1, dt * 9), inn ? MOVE : R) }
   me.speed = Math.hypot(me.x - x, me.z - z) / Math.max(dt, .001); me.vy -= 15 * dt; me.hop = Math.max(0, me.hop + me.vy * dt); if (!me.hop) me.vy = 0; if (on('Space') && !me.hop && !busy) me.vy = inn ? 3.2 : 4.6; const gy = inn ? .012 : snow.ground(me.x, me.z) - Math.min(d * UNIT * .5, .3); me.y += (gy + me.hop - me.y) * Math.min(1, dt * 18)
   const aim = input.aim > 0, want = aim ? cam.yaw : me.speed > .4 ? Math.atan2(-me.vx, -me.vz) : me.yaw; me.yaw += angle(want - me.yaw) * Math.min(1, dt * 12); me.shovel = input.shovel && !me.frozen && !inn
-  stepAt -= me.speed * dt; if (stepAt < 0 && !me.hop) { stepAt = inn ? .95 : 1.15; if (inn) audio.pop(320, 1.4, .06, .05, 'lowpass'); else { me.foot = -(me.foot || 1); const a = me.x + Math.cos(me.yaw) * .13 * me.foot, b = me.z - Math.sin(me.yaw) * .13 * me.foot; snow.press(a, b, .16, .42); if (d > 12) audio.step() } }
+  stepAt -= me.speed * dt; if (stepAt < 0 && !me.hop) { stepAt = inn ? .95 : 1.15; if (inn) audio.pop(320, 1.4, .06, .05, 'lowpass'); else if (!ice) { me.foot = -(me.foot || 1); const a = me.x + Math.cos(me.yaw) * .13 * me.foot, b = me.z - Math.sin(me.yaw) * .13 * me.foot; snow.press(a, b, .16, .42); if (d > 12) audio.step() } }
   if (me.shovel && (me.dig = (me.dig || 0) - dt) < 0) { me.dig = .42; const a = snow.shovel(me.x, me.z, me.yaw, GEAR.shovel.val[save.gear.shovel]); if (a > 0) { earn(a * .2); audio.pop(1700, 1, .2, .16); puffs.burst(me.x - Math.sin(me.yaw) * 1.4, .5, me.z - Math.cos(me.yaw) * 1.4, 10, 3, .28) } }
   if (input.aim > 0) input.aim = Math.min(1, input.aim + dt * 1.5)
 }
 // Winter is cold, but it only ever slows you a little. A warm room, a fire or a hot drink puts it right.
 function warmth(dt) {
-  me.hot = Math.max(0, me.hot - dt); if (!me.hot && me.hold === 'cup') me.hold = ''; const was = me.warm; me.warm = clamp(me.warm + dt * (inn ? me.seat ? .16 : .08 : me.hot ? .05 : -(1 + sky.weather.storm * 1.6) / 330), 0, 1); if (was >= .25 && me.warm < .25) hud.say('You are getting cold. Step inside somewhere to warm up.')
+  me.hot = Math.max(0, me.hot - dt); if (!me.hot && me.hold === 'cup') me.hold = ''; const was = me.warm; me.warm = clamp(me.warm + dt * (inn ? me.seat ? .16 : .08 : me.hot ? .05 : -(1 + sky.weather.storm * 1.6) / 330 * (save.hat ? .67 : 1)), 0, 1); if (was >= .25 && me.warm < .25) hud.say('You are getting cold. Step inside somewhere to warm up.')
 }
 // ---- Going in and out ----------------------------------------------------------------------------------------
 const fade = (on) => { $('fade').classList.toggle('on', on); return new Promise(r => setTimeout(r, calm ? 0 : 190)) }
@@ -130,13 +132,36 @@ async function goOut() {
 }
 const taken = (i) => inn.plan.taken.has(i) || [...people.values()].some(a => a.s?.place === me.place && a.s.sit && Math.hypot(a.s.x - inn.plan.seats[i].x, a.s.z - inn.plan.seats[i].z) < .4)
 function sitDown(i) { const q = inn.plan.seats[i]; me.seat = q; me.x = q.x; me.z = q.z; me.yaw = q.yaw; me.y = q.y; me.hop = 0; me.vx = me.vz = 0; if (me.hold === 'book') { save.read++; hud.say(`You settle in with ${me.book}.`) } else if (q.fire) hud.say('The fire is lovely.') }
+// Park benches: sit outside, watch the city, and study if you like. Getting cold is the price of the view.
+const benchTaken = (b) => [...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - b.x, a.s.z - b.z) < .5)
+function sitBench(b) { me.seat = { x: b.x, z: b.z, y: .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = .55; me.hop = 0; me.vx = me.vz = 0; hud.say(me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. Cold, though: a hot drink or hand warmers help.`) }
+const benchDesk = () => me.seat?.bench ? { n: me.seat.bench.park, x: me.seat.out.x, z: me.seat.out.z, i: -1 } : null
+// The holiday market in Bryant Park.
+function stall(s) {
+  const st = STALLS[s.k], have = (name, what, label) => ({ name, what, label, off: true, do: () => {} })
+  show(st.n, `You have $${Math.floor(save.cash)}.${st.items.some(o => o.ornament) ? ` Ornaments of yours on the tree: ${save.ornaments}.` : ''}`, st.items.map(o => o.skates && save.skates === dayKey() ? have(o.name, 'You have skates for today', 'Got them') : o.hat && save.hat ? have(o.name, 'You have one. Warm ears', 'Yours') : o.ornament && save.ornaments >= 60 ? have(o.name, 'The tree is full of yours', 'Full') : affords(o, () => buy(o))))
+}
+function buy(o) {
+  if (o.skates) { save.skates = dayKey(); hud.say('Skates on for today. Step onto the ice and glide.') }
+  else if (o.warm) { me.warm = Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, o.warm); if (o.cup) me.hold = 'cup'; audio.sip(); hud.say(`${o.name}. Warm for ${Math.round(o.warm / 60)} minutes.`) }
+  else if (o.food) { save.snacks += o.food; hud.say(`${o.name}, for later. ${coarse ? 'Tap Eat' : 'Press Q'} when you are cold.`) }
+  else if (o.warmers) { me.hot = Math.max(me.hot, o.warmers); me.warm = Math.min(1, me.warm + .3); hud.say('Hand warmers on. Ten minutes without the cold.') }
+  else if (o.hat) { save.hat = true; hud.say('A wool hat. The cold gets to you a third slower now.') }
+  else if (o.ornament) { save.ornaments++; props.park.hang?.(save.ornaments); hud.say(`You hang a glass ornament on the big tree. ${save.ornaments} of yours there now.`) }
+  store.set(save)
+}
 function standUp() { const q = me.seat; me.seat = null; if (q.out) { me.x = q.out.x; me.z = q.out.z } me.y = 0 }
 
 // ---- What is within reach ------------------------------------------------------------------------------------
 // Fills in `near`: what E does now, and the words for it.
 function reach() {
   near = null; if (!playing || me.frozen || busy) return
-  if (!inn) { let d = 2.1; for (const p of places) { const e = Math.hypot(p.x - me.x, p.z - me.z); if (e < d) { d = e; near = { say: `Go into ${p.n}`, do: () => goIn(p) } } } return }
+  if (!inn) {
+    if (me.seat) { near = { say: F.phase === 'idle' ? 'Focus here' : 'Timer and music', do: studyMenu }; return }
+    let d = 2.1; for (const p of places) { const e = Math.hypot(p.x - me.x, p.z - me.z); if (e < d) { d = e; near = { say: `Go into ${p.n}`, do: () => goIn(p) } } } if (near) return
+    const pk = props.park; d = 1.6; for (const s of pk.stalls) { const e = Math.hypot(s.at.x - me.x, s.at.z - me.z); if (e < d) { d = e; near = { say: `${STALLS[s.k].n}: have a look`, do: () => stall(s) } } } if (near) return
+    d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: 'Sit on the bench', do: () => sitBench(b) } } } return
+  }
   if (me.seat) { near = STUDY.has(inn.place.kind) ? { say: F.phase === 'idle' ? 'Focus here' : 'Timer and music', do: studyMenu } : { say: 'Stand up', do: standUp }; return } let d = 1.15; for (const s of inn.plan.spots) { const e = Math.hypot(s.x - me.x, s.z - me.z); if (e < d) { const a = at(s); if (a) { d = e; near = a } } }
   if (!near) { d = .95; inn.plan.seats.forEach((q, i) => { const e = Math.hypot(q.x - me.x, q.z - me.z); if (e < d && !taken(i)) { d = e; near = { say: me.hold === 'book' ? 'Sit down and read' : 'Sit down', do: () => sitDown(i) } } }) }
 }
@@ -188,41 +213,53 @@ function use() { reach(); if (near) near.do() }
 const STUDY = new Set(['cafe', 'books']), music = new Lofi()
 music.mix = { fire: 0, wind: 0, street: 0, cafe: 0 }; music.vol = .55
 { const f = save.focus && typeof save.focus === 'object' ? save.focus : {}; save.focus = { total: num(f.total, 0, 1e7) | 0, days: f.days && typeof f.days === 'object' ? f.days : {} }; if (!STYLES[save.style] && save.style !== 'off') save.style = 'beats' }
-let desk = null, aired = false, wasUp = false
+let desk = null, aired = false, parked = false, wasUp = false
 const F = new Focus(null, {
   minute() { const d = dayKey(); save.focus.days[d] = (save.focus.days[d] || 0) + 1; save.focus.total++; earn(1) },
   done(kind, min, rest) {
-    music.chime(kind); if (kind === 'focus') { aired = false; hud.big(`${min} ${min === 1 ? 'minute' : 'minutes'} focused`, `That paid $${min}. Now a ${rest} minute break: go for a walk outside.`) }
+    music.chime(kind); if (kind === 'focus') { aired = parked = false; hud.big(`${min} ${min === 1 ? 'minute' : 'minutes'} focused`, `That paid $${min}. Now a ${rest} minute break: go for a walk outside.`) }
     else { hud.big('Break is over', `Head back to ${desk ? desk.n : 'a café or library'} and sit down.`); if (desk && me.place !== desk.i) way = desk }
     store.set(save)
   },
 })
 { const t = save.timer; if (t && typeof t === 'object') F.preset(num(t.f, 1, 180, 25) | 0, num(t.b, 1, 60, 5) | 0, !!t.open) }
-const radioOn = () => $('r-own').classList.contains('on'), seated = () => !!(inn && me.seat && STUDY.has(inn.place.kind))
+const radioOn = () => $('r-own').classList.contains('on'), seated = () => !!(inn ? me.seat && STUDY.has(inn.place.kind) : me.seat?.bench)
 const today = () => save.focus.days[dayKey()] || 0
 function studyMenu() {
-  const p = inn?.place, idle = F.phase === 'idle', song = save.style === 'off' ? 'No music' : STYLES[save.style].name
+  const p = inn?.place || benchDesk(), idle = F.phase === 'idle', song = save.style === 'off' ? 'No music' : STYLES[save.style].name
   const tune = { name: `Music: ${song}`, what: music.playing ? music.title || 'Playing' : 'Plays while you study', label: 'Change', do: () => { const k = [...Object.keys(STYLES), 'off'], n = k[(k.indexOf(save.style) + 1) % k.length]; save.style = n; store.set(save); if (!idle) tunes(); studyMenu() } }
   const head = `Today: ${today()} min. Streak: ${streak(save.focus.days)} ${streak(save.focus.days) === 1 ? 'day' : 'days'}. Studying pays $1 a minute.`
   if (idle) return show(p ? `Focus at ${p.n}` : 'Focus', `${head} The clock runs while you sit, and waits if you get up.`, [
     ...[[25, 5], [50, 10], [90, 20]].map(([f, b]) => ({ name: `${f} minutes`, what: `Then a ${b} minute break outside`, label: 'Start', do: () => go(f, b, false) })),
-    { name: 'No timer', what: 'Count up until you finish. The break fits how long you worked', label: 'Start', do: () => go(F.f, F.b, true) }, tune,
+    { name: 'No timer', what: 'Count up until you finish. The break fits how long you worked', label: 'Start', do: () => go(F.f, F.b, true) }, goalRow(), tune, weekRow(),
     ...(me.seat ? [{ name: 'Stand up', what: 'Or just walk off', label: 'Stand', do: standUp }] : [])])
   const rest = F.phase === 'break'
   show(rest ? 'On a break' : F.running ? `Focusing at ${p?.n || desk?.n}` : 'Paused', `${head} ${rest ? 'Walk outside for a bit.' : F.running ? 'Standing up pauses the clock.' : 'Sit down in any café or library to carry on.'}`, [
     rest ? { name: 'Skip the break', what: 'Start the next round now', label: 'Skip', do: () => F.skip(Date.now()) } : { name: 'Finish this round', what: 'The minutes so far still count. Then take a break', label: 'Finish', do: () => F.skip(Date.now()) },
-    tune, ...(music.playing ? [{ name: 'Next song', what: '', label: 'Next', do: () => music.next() }] : []),
+    goalRow(), tune, ...(music.playing ? [{ name: 'Next song', what: '', label: 'Next', do: () => music.next() }] : []), weekRow(),
     { name: 'Stop studying', what: `You did ${today()} minutes today`, label: 'Stop', do: () => { F.stop(Date.now()); tunes(); hud.say('Done for now. Well studied.') } }])
 }
-function go(f, b, open) { F.preset(f, b, open); desk = inn?.place || null; F.start(Date.now()); save.timer = { f, b, open }; store.set(save); tunes(); hud.say(open ? 'Focusing. Press E when you are done.' : `Focusing for ${f} minutes. Standing up pauses the clock.`) }
+// What you are working on: in the clock at the top, and next to your name for friends while you focus.
+const goalRow = () => ({ name: save.goal ? `Working on: ${save.goal}` : 'What are you working on?', what: 'Friends in your city see it next to your name while you focus', label: save.goal ? 'Change' : 'Set', do: askGoal })
+function askGoal() { open('d-goal'); $('goal').value = save.goal; setTimeout(() => $('goal').select(), 30) }
+// The last seven days, as bars.
+const weekRow = () => { let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - i); n += save.focus.days[dayKey(d)] || 0 } return { name: 'Your week', what: `${n} minutes in the last 7 days`, label: 'Open', do: showWeek } }
+function showWeek() {
+  const days = []; let top = 1, tot = 0; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - i); const m = save.focus.days[dayKey(d)] || 0; days.push([d, m]); top = Math.max(top, m); tot += m }
+  $('weeknote').textContent = `${tot} minutes in the last 7 days. Streak: ${streak(save.focus.days)} ${streak(save.focus.days) === 1 ? 'day' : 'days'}. All together: ${Math.round(save.focus.total || 0)} minutes.`
+  $('weekbars').replaceChildren(...days.map(([d, m], i) => { const li = document.createElement('li'), a = document.createElement('span'), bar = document.createElement('i'), b = document.createElement('b'); a.textContent = i === 6 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }); bar.style.width = `${m / top * 100}%`; b.textContent = m ? `${m} min` : '–'; li.append(a, bar, b); return li }))
+  open('d-week')
+}
+function go(f, b, open) { F.preset(f, b, open); desk = inn?.place || benchDesk(); F.start(Date.now()); save.timer = { f, b, open }; store.set(save); tunes(); hud.say(open ? 'Focusing. Press E when you are done.' : `Focusing for ${f} minutes. Standing up pauses the clock.`) }
 // The study music plays through a whole session, breaks too, and the radio waits.
 function tunes() { const on = F.phase !== 'idle' && save.style !== 'off'; if (on && (!music.playing || music.style !== save.style)) music.play(save.style); else if (!on && music.playing) music.stop(); audio.setMusic(!on && radioOn()) }
 // Runs a dozen times a second: the clock, the music, the pill at the top of the screen.
 function study() {
   const now = Date.now(), sit = seated(); music.pump(); F.tick(now)
-  if (F.phase === 'focus') { if (F.running && !sit) { const shown = F.spent > 2000; F.pause(now); if (shown) hud.say('Paused while you are up. Sit down anywhere to carry on.') } else if (!F.running && sit) { F.start(now); if (inn) desk = inn.place; if (wasUp) hud.say('Back to it.') } wasUp = !sit }
+  if (F.phase === 'focus') { if (F.running && !sit) { const shown = F.spent > 2000; F.pause(now); if (shown) hud.say('Paused while you are up. Sit down anywhere to carry on.') } else if (!F.running && sit) { F.start(now); desk = inn ? inn.place : benchDesk() || desk; if (wasUp) hud.say('Back to it.') } wasUp = !sit }
   if (F.phase === 'break' && F.running && !inn && !aired) { aired = true; earn(3); audio.cash(); hud.say('Fresh air. $3 for taking a real break.') }
-  hud.clock(F.phase === 'idle' ? null : { face: mmss(F.face(now), F.counting), what: F.phase === 'break' ? 'Break: walk outside' : F.running ? (desk ? `Focusing at ${desk.n}` : 'Focusing') : 'Paused: sit down to carry on', rest: F.phase === 'break' })
+  if (F.phase === 'break' && F.running && !inn && aired && !parked && [K.PARK, K.ICE].includes(city.kindAt(me.x, me.z))) { parked = true; earn(2); audio.cash(); hud.say('A walk in the park. $2 more.') }
+  hud.clock(F.phase === 'idle' ? null : { face: mmss(F.face(now), F.counting), what: F.phase === 'break' ? 'Break: walk outside' : F.running ? `Focusing${save.goal ? ` on ${save.goal}` : ''}${desk ? ` at ${desk.n}` : ''}` : 'Paused: sit down to carry on', rest: F.phase === 'break' })
 }
 // Start studying, on the first screen: into the nearest café, onto a free seat (by the fire if one is free), and the timer.
 async function studyNow() {
@@ -294,7 +331,7 @@ let mine = null
 function publish(now) {
   // With nobody else here, one word every second and a half is enough for whoever comes next.
   if (now < sendAt) return; sendAt = now + (net.peers.size ? 66 : 1500); const fl = (me.frozen ? 2 : 0) | (me.shovel ? 4 : 0) | (input.aim ? 8 : 0) | (me.seat ? 16 : 0) | (me.wave ? 32 : 0) | Math.max(0, ['', 'cup', 'book', 'bag'].indexOf(holding())) << 6, p = [r2(me.x), r2(me.z), r2(me.y), r2(me.yaw), r2(me.speed), me.place, fl, 0], key = p.join(); if (key === mine && now < (me.beat || 0)) return; mine = key; me.beat = now + 1500; me.seq = (me.seq + 1) % 1e6; const patch = { p: [...p, me.seq] }
-  const add = (k, v) => { const j = JSON.stringify(v); if ((publish.last ||= {})[k] !== j) { publish.last[k] = j; patch[k] = v } }; add('w', save.gear.shovel); add('k', Math.floor(save.cash / 5) * 5); net.set(patch)
+  const add = (k, v) => { const j = JSON.stringify(v); if ((publish.last ||= {})[k] !== j) { publish.last[k] = j; patch[k] = v } }; add('w', save.gear.shovel); add('k', Math.floor(save.cash / 5) * 5); add('g', F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]); net.set(patch)
 }
 
 // ---- Camera --------------------------------------------------------------------------------------------------
@@ -349,11 +386,11 @@ function play(dt, now, t) {
   errand(jobs.update(dt, me)); const j = jobs.job, w = sky.weather, to = target(); if (w.soon && !warned) { warned = 1; hud.say('Blizzard warning. A good time to be indoors.') } if (w.storm > .5) warned = 0
   beacon.visible = !!to && !inn && Math.hypot(to.x - me.x, to.z - me.z) > 4; if (beacon.visible) { beacon.position.set(to.x, 0, to.z); beacon.material.uniforms.near.value = clamp((Math.hypot(to.x - camera.position.x, to.z - camera.position.z) - 6) / 40, .16, 1) } marks.visible = !!(inn && to); if (marks.visible) { marks.position.set(to.x, to.y + (calm ? 0 : Math.sin(t * 3) * .06), to.z); marks.rotation.y = t * 1.5 } if (props.star) props.star.rotation.y = t
   point(to); const ox = inn ? me.sx : me.x, oz = inn ? me.sz : me.z; if (now > whereAt) { whereAt = now + 300; me.where = city.where(ox, oz) }
-  if (now > slowAt) { slowAt = now + 80; study(); reach(); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : 0); const e = me.seat ? STUDY.has(inn.place.kind) ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nW  Stand up` : 'E  Stand up' : inn ? 'E  Use what is near\nM  Map' : 'Click  Throw\nF  Shovel\nB  Snowman', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
+  if (now > slowAt) { slowAt = now + 80; study(); reach(); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : 0); const e = me.seat ? seated() ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nW  Stand up` : 'E  Stand up' : inn ? 'E  Use what is near\nM  Map' : 'Click  Throw\nF  Shovel\nB  Snowman', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
     hud.frame({ warm: me.warm, feel: me.hot ? 'Warm from your drink' : me.warm > .7 ? 'Warm' : me.warm > .4 ? 'A little chilly' : me.warm > .25 ? 'Cold' : 'Freezing', weather: w.soon ? `Blizzard in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: e + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
     // The map changes slowly, so it is drawn a few times a second and not at all while something covers it.
     if (turn++ % 2 === 0) { const dots = [...people.values()].filter(a => a.s).map(a => { const p = places[a.s.place - 1] || a.s; return { x: p.x, z: p.z, c: a.actor.color } }), goal = inn ? null : to; map.mx = map.mz = undefined; map.draw($('mini'), ox, oz, me.yaw, 300, dots, goal); if ($('d-map').open) { map.mx = ox; map.mz = oz; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, goal) } } hud.caps[0].tick(.08) }
-  if (now > playersAt) { playersAt = now + 1000; const l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), me: true }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)) }))].sort((a, b) => b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
+  if (now > playersAt) { playersAt = now + 1000; const note = (g) => Array.isArray(g) && g[0] === 2 ? (g[1] ? `studying: ${str(g[1], 40)}` : 'studying') : g === 1 ? 'on a break' : '', l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), me: true, note: note(F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]) }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)), note: note(net.peers.get(id)?.s.g) }))].sort((a, b) => b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
 }
 let saves = 0
 function point(j) { const e = $('point'); if (!j) { e.style.opacity = 0; return } T.set(j.x, j.y ?? 3, j.z).project(camera); const back = T.z > 1; let x = T.x, y = T.y; if (back) { x = -x; y = -1 } const off = back || Math.abs(x) > .9 || Math.abs(y) > .85; if (!off) { e.style.opacity = 0; return } const m = Math.max(Math.abs(x) / .86, Math.abs(y) / .7); x /= m; y /= m; e.style.opacity = 1; e.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) rotate(${Math.atan2(x * innerWidth, y * innerHeight)}rad)` }
@@ -364,6 +401,16 @@ function open(id) { release(); if (id === 'd-places') list(); $(id).showModal() 
 // Every place you can walk into, nearest first.
 function list() {
   const x = inn ? me.sx : me.x, z = inn ? me.sz : me.z; $('placelist').replaceChildren(...Object.entries(KINDS).flatMap(([k, K]) => { const h = document.createElement('h3'), u = document.createElement('ul'); h.textContent = K.many; h.style.setProperty('--c', K.color); u.append(...places.filter(p => p.kind === k).map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) })).sort((a, b) => a.d - b.d).slice(0, 5).map(({ p, d }) => { const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), b = document.createElement('button'), w = city.where(p.x, p.z); n.textContent = p.n; m.textContent = me.place === p.i ? 'You are here' : `${Math.round(d)} m, ${w.main}`; b.textContent = 'Show the way'; b.disabled = me.place === p.i; b.onclick = () => { way = p; $('d-places').close(); hud.say(`Follow the light to ${p.n}.`) }; a.append(n, m); li.append(a, b); return li })); return [h, u] }))
+  parkList(x, z)
+}
+// Parks in the Places list too: the rink and market, then every other park with benches, nearest first.
+function parkList(x, z) {
+  const pk = props.park, spots = [], seen = new Set(['Bryant Park'])
+  if (pk.rink) spots.push({ n: 'Bryant Park rink and market', what: 'Skates, cider, hand warmers, benches', x: pk.rink.x, z: pk.rink.z + pk.rink.hd + 4 })
+  for (const b of pk.benches) if (!seen.has(b.park)) { seen.add(b.park); spots.push({ n: b.park === 'the plaza' ? 'A plaza with benches' : b.park, what: 'Benches to sit and study on', x: b.x, z: b.z }) }
+  const h = document.createElement('h3'), u = document.createElement('ul'); h.textContent = 'Parks'; h.style.setProperty('--c', '#6fae6a')
+  u.append(...spots.map(s => ({ s, d: Math.hypot(s.x - x, s.z - z) })).sort((a, b) => a.d - b.d).slice(0, 5).map(({ s, d }) => { const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), b = document.createElement('button'); n.textContent = s.n; m.textContent = `${Math.round(d)} m. ${s.what}`; b.textContent = 'Show the way'; b.onclick = () => { way = { n: s.n, x: s.x, z: s.z, i: -1 }; $('d-places').close(); hud.say(`Follow the light to ${s.n}.`) }; a.append(n, m); li.append(a, b); return li }))
+  $('placelist').append(h, u)
 }
 function act(down) { if (inn) { if (down) hud.say(inn.place.kind === 'books' ? 'No snowballs in here, please.' : 'Not indoors.'); return } if (down) { if (!me.frozen && !busy) input.aim = .05 } else throwBall() }
 function station(k) { for (const b of ['own', 'yt', 'off']) $('r-' + b).classList.toggle('on', b === k); audio.setMusic(k === 'own'); const y = $('yt'); y.replaceChildren(); if (k !== 'yt') return

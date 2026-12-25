@@ -4,6 +4,7 @@ import { K, hash, EDGE, HALF } from './config.js'
 import { dress, LINEAR, pictured, redraw, U } from './materials.js'
 import { Kit, bareTree, sedan, van, walker } from './shapes.js'
 import { KINDS, findPlaces, kindOf } from './places.js'
+import { planParks, makeParks } from './parks.js'
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0)
 export const put = (mesh, i, x, y, z, yaw = 0, s = 1) => mesh.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, yaw), S.setScalar(s)))
@@ -13,10 +14,10 @@ const FONT = '"Overpass", "Highway Gothic", "Arial Narrow", Arial, sans-serif'
 // Repeated objects: one draw call for each kind, holding only the ones in view. Things that cast shadows also stay
 // in while they are close, because a tree behind you still throws its shadow into the picture.
 const kinds = [], view = new THREE.Frustum(), PV = new THREE.Matrix4(), eye = { x: 0, z: 0, d: new THREE.Vector3(), a: 0, b: 0, stale: true, set: false }, REACH = 120, CLOSE = 135, SLACK = 1.5, TURN = .053
-function instanced(scene, geo, mat, list, { shadow = true, far = 330, paint } = {}) {
+export function instanced(scene, geo, mat, list, { shadow = true, far = 330, paint, near = 0, exact = false } = {}) {
   const n = list.length; if (!n) return; const m = new THREE.InstancedMesh(geo, mat, n), col = new THREE.Color(), at = new Float32Array(n * 4); geo.computeBoundingSphere(); const b = geo.boundingSphere, r = b.center.length() + b.radius
   list.forEach((l, i) => { put(m, i, l[0], l[1], l[2], l[3] || 0, l[4] || 1); at.set([l[0], l[1], l[2], r * (l[4] || 1)], i * 4); if (paint) m.setColorAt(i, col.set(l.p)) }); m.castShadow = m.receiveShadow = shadow; m.frustumCulled = false; m.matrixAutoUpdate = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m)
-  kinds.push({ m, at, far: far + REACH, shadow, all: m.instanceMatrix.array.slice(), tint: m.instanceColor?.array.slice() })
+  kinds.push({ m, at, far: exact ? far : far + REACH, near, shadow, all: m.instanceMatrix.array.slice(), tint: m.instanceColor?.array.slice() })
 }
 // How much further than the edge of the picture something may be and still count as seen. It covers a step and a small turn of the head,
 // so the lists only have to be made again after that.
@@ -30,10 +31,10 @@ export function cull(cam) {
   cam.updateMatrixWorld(); const p = cam.projectionMatrix.elements, w = cam.matrixWorld.elements, x = w[12], y = w[13], z = w[14], D = eye.d
   if (!eye.stale && p[0] === eye.a && p[5] === eye.b && (x - eye.x) ** 2 + (z - eye.z) ** 2 + (y - eye.y) ** 2 < SLACK * SLACK && D.x * w[8] + D.y * w[9] + D.z * w[10] > 1 - TURN * TURN / 2.2) return
   eye.x = x; eye.y = y; eye.z = z; D.set(w[8], w[9], w[10]); eye.a = p[0]; eye.b = p[5]; eye.stale = false; eye.set = true; const f = view.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).planes
-  for (const { m, at, far, shadow, all, tint } of kinds) {
+  for (const { m, at, far, near = 0, shadow, all, tint } of kinds) {
     const out = m.instanceMatrix.array, tone = m.instanceColor?.array; let n = 0
     for (let i = 0, j = 0; i < at.length; i += 4, j++) {
-      const px = at[i], py = at[i + 1], pz = at[i + 2], d = (px - x) ** 2 + (pz - z) ** 2; if (d > far * far) continue
+      const px = at[i], py = at[i + 1], pz = at[i + 2], d = (px - x) ** 2 + (pz - z) ** 2; if (d > far * far || d < near * near) continue
       if (!(shadow && d < CLOSE * CLOSE)) { const r = at[i + 3] + slack(Math.sqrt(d)); let inside = true; for (let k = 0; k < 5 && inside; k++) { const { normal: q, constant: c } = f[k]; if (q.x * px + q.y * py + q.z * pz + c < -r) inside = false } if (!inside) continue }
       for (let k = 0, o = j * 16, t = n * 16; k < 16; k++) out[t + k] = all[o + k]; if (tone) { tone[n * 3] = tint[j * 3]; tone[n * 3 + 1] = tint[j * 3 + 1]; tone[n * 3 + 2] = tint[j * 3 + 2] } n++
     }
@@ -53,7 +54,7 @@ export function atlas(w, h, cols, rows, draw) {
   redraw.push(paint); paint(); return t
 }
 // Flat panels sharing one texture atlas. Each: [x, y, z, yaw, w, h, cell]
-function panels(scene, list, cols, rows, mat) {
+export function panels(scene, list, cols, rows, mat) {
   const pos = [], uv = [], nor = [], idx = [], id = []
   list.forEach(([x, y, z, yaw, w, h, cell], i) => { const c = Math.cos(yaw), s = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), a = cell % cols, b = Math.floor(cell / cols); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(x + (u - .5) * w * c, y + (v - .5) * h, z + (u - .5) * w * s); uv.push((a + u) / cols, 1 - (b + 1 - v) / rows); nor.push(nx, 0, nz); id.push(i) } const o = i * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3) })
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('pid', new THREE.Float32BufferAttribute(id, 1)); g.setIndex(idx); const m = new THREE.Mesh(g, mat); scene.add(m); return m
@@ -67,7 +68,7 @@ export function drawSheets(d) {
   return { names, streets, ads: tex }
 }
 export function makeProps(scene, city, light, quality, sheets) {
-  const glow = [], lamps = [], out = { glow }, free = (x, z, r = .6) => city.kindAt(x, z) !== K.ROAD && city.wall(x, z) > r && Math.abs(x) < 508 && Math.abs(z) < 508
+  const glow = [], lamps = [], park = planParks(city), out = { glow, park }, free = (x, z, r = .6) => city.kindAt(x, z) !== K.ROAD && city.wall(x, z) > r && Math.abs(x) < 508 && Math.abs(z) < 508
   // Street lamps, staggered on both kerbs.
   for (const s of city.streets) for (let a = -486, i = 0; a < 490; a += 17, i++) {
     const side = i % 2 ? 1 : -1, [x, z] = city.at(s, a), o = side * (s.w / 2 + .9), px = x + (s.ax ? o : 0), pz = z + (s.ax ? 0 : o); if (!free(px, pz, .4) || city.kindAt(x, z) !== K.ROAD || lamps.some(l => Math.abs(l[0] - px) + Math.abs(l[2] - pz) < 9)) continue
@@ -76,8 +77,8 @@ export function makeProps(scene, city, light, quality, sheets) {
   const pole = new Kit().cyl(.06, .11, 7.6, '#24272a', 0, 3.8, 0, 0, 0, 0, 7).cyl(.16, .2, .8, '#1d2023', 0, .4, 0, 0, 0, 0, 8).cyl(.045, .05, 2.1, '#24272a', 0, 7.75, -1, Math.PI / 2 + .08, 0, 0, 6).box(.3, .12, .62, '#24272a', 0, 7.82, -2).build()
   instanced(scene, pole, dress(std(), { cap: .95 }), lamps, { shadow: false }); instanced(scene, new Kit().box(.22, .05, .46, '#ffd9a6', 0, 7.74, -2).build(), new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' }), lamps, { shadow: false })
   // Trees stand where the city's trees stand.
-  const trees = [[], [], []], td = city.d.trees; for (let i = 0; i < td.length; i += 2) { const x = td[i], z = td[i + 1]; if (!free(x, z, 1)) continue; const h = hash(i); trees[i / 2 % 3].push([x, .1, z, h * 6.3, .8 + h * .45]); city.solid.circle(x, z, .24); if (h > .45) for (let k = 0; k < 9; k++) { const a = k * 2.4, r = .5 + hash(i * 31 + k) * 1.8; glow.push([x + Math.cos(a) * r, 3 + hash(i * 17 + k) * 2.6, z + Math.sin(a) * r, h > .75 ? BULBS[k % 5] : k % 5 ? '#ffce85' : '#fff1d8', .34]) } if (h > .45) light.add(x, z, 6, '#ffb765', .28) }
-  const bark = dress(std({ roughness: .95 }), { cap: 1, low: .4 }); trees.forEach((l, i) => instanced(scene, bareTree(i + 2), bark, l, { far: 260 }))
+  const trees = [[], [], []], td = city.d.trees; for (let i = 0; i < td.length; i += 2) { const x = td[i], z = td[i + 1]; if (!free(x, z, 1) || park.blocks(x, z)) continue; const h = hash(i); trees[i / 2 % 3].push([x, .1, z, h * 6.3, .8 + h * .45]); city.solid.circle(x, z, .24); if (h > .45) for (let k = 0; k < 9; k++) { const a = k * 2.4, r = .5 + hash(i * 31 + k) * 1.8; glow.push([x + Math.cos(a) * r, 3 + hash(i * 17 + k) * 2.6, z + Math.sin(a) * r, h > .75 ? BULBS[k % 5] : k % 5 ? '#ffce85' : '#fff1d8', .34]) } if (h > .45) light.add(x, z, 6, '#ffb765', .28) }
+  const bark = dress(std({ roughness: .95 }), { cap: 1, low: .4 }); trees.forEach((l, i) => { instanced(scene, bareTree(i + 2), bark, l, { far: TWIGS, exact: true }); instanced(scene, bareTree(i + 2, 3), bark, l, { near: TWIGS, far: BOUGHS, exact: true }); instanced(scene, bareTree(i + 2, 2), bark, l, { near: BOUGHS, far: 260, shadow: false }) })
   // Signals and street-name signs at every crossing.
   const sig = [], sw = [], { names } = sheets, signs = []; out.bulbs = []
   for (const c of city.cross) {
@@ -98,14 +99,17 @@ export function makeProps(scene, city, light, quality, sheets) {
   shops.length = Math.min(shops.length, 192); const SR = 48
   panels(scene, shops.map((s, i) => [s.wx + s.nx * .12, 4.32, s.wz + s.nz * .12, Math.atan2(s.nx, s.nz), 4.4, .69, i]), 4, SR, pictured(new THREE.MeshBasicMaterial({ map: atlas(2048, 48 * SR, 4, SR, (g, w, h) => shops.forEach((s, i) => { const x = i % 4 * w, y = Math.floor(i / 4) * h, c = [['#7d1f18', '#ffe9c9'], ['#17362f', '#f6e7c4'], ['#1c1c20', '#ffd08a'], ['#efe6d2', '#33241a'], ['#23365a', '#fff']][i % 5]; g.fillStyle = c[0]; g.fillRect(x, y, w, h); g.fillStyle = c[1]; g.font = `700 30px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.n, x + w / 2, y + h / 2 + 3, w - 24) })) })))
   for (const s of shops) light.add(s.x, s.z, 8, '#ffc07a', .34); out.places = findPlaces(city); doors(scene, out.places, light, glow)
-  parked(scene, city, out); billboards(scene, city, light, sheets.ads); rock(scene, city, light, glow, out); christmas(scene, city, glow, lamps, out); crowd(scene, city, out, quality)
+  parked(scene, city, out); billboards(scene, city, light, sheets.ads); rock(scene, city, light, glow, out); christmas(scene, city, glow, lamps, out); makeParks(scene, city, light, glow, park); crowd(scene, city, out, quality)
   out.glowU = glows(scene, glow, quality); return out
 }
 
 // ---- Christmas ------------------------------------------------------------------------------------------------
 // Lights strung across the side streets and along shop fronts, a wreath on every lamp post and door you can open,
 // and a decorated tree on each side of those doors. The lights are glows, so thousands of them cost one draw call.
-const BULBS = ['#ff4a3a', '#ffcf5a', '#4fd27a', '#5aa8ff', '#ff7ad0', '#fff1d8']
+// Thin things vanish into less than a pixel with distance, so further off they are drawn simpler: a tree's twigs go
+// beyond TWIGS metres and its smaller boughs beyond BOUGHS; a parked car becomes a box with a box on top beyond CARS.
+const TWIGS = 45, BOUGHS = 130, CARS = 90
+export const BULBS = ['#ff4a3a', '#ffcf5a', '#4fd27a', '#5aa8ff', '#ff7ad0', '#fff1d8']
 // Berries, baubles and bulbs are tiny, so one plain shared ball of 36 triangles does for all of them.
 const BEAD = new THREE.SphereGeometry(1, 6, 4)
 export const bead = (k, r, color, x, y, z) => k.put(BEAD, color, x, y, z, 0, 0, 0, r, r, r)
@@ -160,9 +164,10 @@ export function icon(g, kind) {
 function parked(scene, city, out) {
   const cars = [], vans = [], paints = ['#8d9197', '#23262b', '#e6e6e4', '#5d1f22', '#24384f', '#6d6a60', '#3d4a3f']
   for (const s of city.streets) { if (s.w > 12 || s.n === 'Broadway') continue; for (let a = -470; a < 476; a += 6.4) { const h = hash(Math.round(a * 10) + s.p[1] * 7 | 0); if (h < .42 || s.cuts.some(c => Math.abs(c.v - a) < c.o.w / 2 + 13)) continue; const [x, z] = city.at(s, a), pz = z + s.w / 2 - 1.05; if (city.kindAt(x, z) !== K.ROAD || city.wall(x, pz) < 1.3) continue; const l = [x, .1, pz, (s.d > 0 ? -1 : 1) * Math.PI / 2 + (h - .7) * .12, 1]; l.p = paints[h * 7919 % 7 | 0]; (h > .92 ? vans : cars).push(l); city.solid.box(x, pz, h > .92 ? 2.72 : 2.3, h > .92 ? 1 : .92, l[3]) } }
-  const mat = dress(std({ roughness: .45 }), { cap: 1 }); for (const [l, g] of [[cars, sedan()], [vans, van()]]) instanced(scene, g, mat, l, { paint: true, far: 240 })
+  const mat = dress(std({ roughness: .45 }), { cap: 1 }); for (const [l, g] of [[cars, sedan()], [vans, van()]]) instanced(scene, g, mat, l, l === cars ? { paint: true, far: CARS, exact: true } : { paint: true, far: 240 })
+  instanced(scene, new Kit().box(2.1, .78, 4.55, '#ffffff', 0, .5, 0).box(1.78, .6, 2.1, '#30353d', 0, 1.18, .3).build(), mat, cars, { paint: true, near: CARS, far: 240 })
   // A thick slab of snow on every parked car.
-  const cap = new Kit().soft(1.5, .26, 1.5, .1, '#eef2f8', 0, 1.58, .35).soft(1.55, .2, 1.1, .08, '#eef2f8', 0, 1.03, -1.55).soft(1.5, .2, .55, .08, '#eef2f8', 0, 1.06, 1.95).build(); instanced(scene, cap, dress(std({ roughness: .95 }), { cap: 1 }), cars, { shadow: false, far: 240 })
+  const cap = new Kit().soft(1.5, .26, 1.5, .1, '#eef2f8', 0, 1.58, .35).soft(1.55, .2, 1.1, .08, '#eef2f8', 0, 1.03, -1.55).soft(1.5, .2, .55, .08, '#eef2f8', 0, 1.06, 1.95).build(); const snowy = dress(std({ roughness: .95 }), { cap: 1 }); instanced(scene, cap, snowy, cars, { shadow: false, far: CARS, exact: true }); instanced(scene, new Kit().box(1.5, .2, 1.9, '#eef2f8', 0, 1.56, .3).box(1.55, .14, 1.2, '#eef2f8', 0, .96, -1.6).build(), snowy, cars, { shadow: false, near: CARS, far: 240 })
 }
 
 function billboards(scene, city, light, tex) {
@@ -182,7 +187,7 @@ function billboards(scene, city, light, tex) {
 // Rockefeller Center: the big tree above the rink, and skaters.
 function rock(scene, city, light, glow, out) {
   const ice = city.d.areas.find(a => a.k === 'ice'); if (!ice) return; let x = 0, z = 0; const n = ice.p.length / 2; for (let i = 0; i < n; i++) { x += ice.p[i * 2] / n; z += ice.p[i * 2 + 1] / n }
-  let tx = x - 26, tz = z; while (city.wall(tx, tz) < 5.5 && tx < x - 8) tx += 1; out.tree = { x: tx, z: tz }; out.rink = { x, z }
+  let tx = x - 26, tz = z; while (city.wall(tx, tz) < 5.5 && tx < x - 8) tx += 1; out.tree = { x: tx, z: tz }; out.rink = { x, z }; out.rinks = [{ x, z, rx: 9, rz: 15, n: 14 }]; const b = out.park.rink; if (b) out.rinks.push({ x: b.x, z: b.z, rx: b.hw * .92, rz: b.hd * .9, n: 22 })
   const k = new Kit(), H = 24; k.cyl(.55, .7, 3, '#4b3426', 0, 1.5, 0); for (let i = 0; i < 9; i++) { const t = i / 9, r = (1 - t) * 6 + .7; const g = new THREE.ConeGeometry(r, 4.4, 26, 1, true), p = g.attributes.position; for (let j = 0; j < p.count; j++) if (p.getY(j) < 0) { const a = Math.atan2(p.getZ(j), p.getX(j)); const m = 1 + Math.sin(a * 13 + i) * .07; p.setX(j, p.getX(j) * m); p.setZ(j, p.getZ(j) * m); p.setY(j, p.getY(j) - Math.abs(Math.sin(a * 6.5 + i)) * .5) } g.computeVertexNormals(); k.add(g, i % 2 ? '#1c4030' : '#17372a', 0, 3.6 + t * (H - 5), 0) }
   const m = new THREE.Mesh(k.build(), dress(std({ roughness: .95, side: THREE.DoubleSide }), { cap: .28 })); m.position.set(tx, .1, tz); m.castShadow = true; scene.add(m); city.solid.circle(tx, tz, 3.4)
   for (let i = 0; i < 900; i++) { const t = i / 900, a = i * 2.39996, h = 2.6 + t * (H - 3.4), r = (1 - t) * 6.05 + .25; glow.push([tx + Math.cos(a) * r, h, tz + Math.sin(a) * r, ['#ff5a3c', '#ffd27a', '#6fd0ff', '#7dff9a', '#ff8ad0'][i % 5], .42]) }
@@ -197,10 +202,10 @@ function crowd(scene, city, out, quality) {
       ph = uTime * 6.2 + instanceMatrix[3].x * 3. + instanceMatrix[3].z * 3.;
     #endif
     if (position.y < .8 && abs(position.x) < .2) { float k = (.8 - position.y) * sin(ph) * .75 * sign(position.x); transformed.z += k; } if (abs(position.x) > .215 && position.y > .75) transformed.z -= (1.35 - position.y) * sin(ph) * .5 * sign(position.x); transformed.y += abs(sin(ph)) * .03;` })
-  const m = out.people = new THREE.InstancedMesh(walker(), mat, N0 + 14), col = new THREE.Color(), coats = ['#2c2e35', '#6b2c2a', '#3a4a5e', '#8a6a48', '#d9d2c4', '#4d5a43', '#b5653f', '#5a4a6b']; m.castShadow = quality > 0; m.frustumCulled = false; scene.add(m)
-  out.paths = paths; out.walkers = Array.from({ length: N0 }, (_, i) => ({ p: paths[Math.floor(hash(i * 7 + 1) * paths.length)], v: .9 + hash(i * 3) * .7, o: hash(i * 11) * 500, c: new THREE.Color(coats[i * 5 % 8]), d: (hash(i * 5) - .5) * 1.6 })); for (let i = 0; i < N0 + 14; i++) m.setColorAt(i, col.set(coats[i * 5 % 8]))
+  const m = out.people = new THREE.InstancedMesh(walker(), mat, N0 + 36), col = new THREE.Color(), coats = ['#2c2e35', '#6b2c2a', '#3a4a5e', '#8a6a48', '#d9d2c4', '#4d5a43', '#b5653f', '#5a4a6b']; m.castShadow = quality > 0; m.frustumCulled = false; scene.add(m)
+  out.paths = paths; out.walkers = Array.from({ length: N0 }, (_, i) => ({ p: paths[Math.floor(hash(i * 7 + 1) * paths.length)], v: .9 + hash(i * 3) * .7, o: hash(i * 11) * 500, c: new THREE.Color(coats[i * 5 % 8]), d: (hash(i * 5) - .5) * 1.6 })); for (let i = 0; i < N0 + 36; i++) m.setColorAt(i, col.set(coats[i * 5 % 8]))
   out.walk = (t, snow, cx, cz) => { let i = 0
     for (const w of out.walkers) { const { p, q, l } = w.p, s = (t * w.v + w.o) % (2 * l), f = s < l ? s / l : 2 - s / l, dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l; let x = p[0] + (q[0] - p[0]) * f - dz * w.d, z = p[1] + (q[1] - p[1]) * f + dx * w.d; const e = s < l ? 1 : -1; const ex = x - cx, ez = z - cz, near = Math.abs(ex) + Math.abs(ez); if (near > 190) { w.s = 0; continue } if (near > 12 && !seen(x, z, 9)) { w.x = x; w.z = z; w.s = 0; continue } const off = ex * -dz + ez * dx, room = near < 4 && Math.abs(off) < 1 ? (off < 0 ? -1 : 1) * (1 - Math.abs(off)) * Math.max(0, 1 - Math.abs(ex * dx + ez * dz) / 2.6) : 0; w.s = (w.s || 0) + (room - (w.s || 0)) * .12; x -= dz * w.s; z += dx * w.s; w.x = x; w.z = z; m.setColorAt(i, w.c); put(m, i++, x, snow.ground(x, z) - .16, z, Math.atan2(-dx * e, -dz * e)) }
-    if (out.rink && Math.hypot(out.rink.x - cx, out.rink.z - cz) < 200) for (let k = 0; k < 14; k++) { const a = t * (.32 + hash(k) * .18) + k * .9, r = .45 + hash(k * 3) * .5; put(m, i++, out.rink.x + Math.cos(a) * 9 * r, .12, out.rink.z + Math.sin(a) * 15 * r, -a + Math.PI) }
+    for (const rk of out.rinks || []) if (Math.hypot(rk.x - cx, rk.z - cz) < 200) for (let k = 0; k < rk.n; k++) { const a = t * (.32 + hash(k) * .18) * (rk.n > 14 ? .6 : 1) + k * .9, r = .45 + hash(k * 3) * .5; put(m, i++, rk.x + Math.cos(a) * rk.rx * r, .12, rk.z + Math.sin(a) * rk.rz * r, -a + Math.PI) }
     m.count = i; m.visible = i > 0; for (const [a, n] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, i * n); a.needsUpdate = true } }
 }

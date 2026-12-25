@@ -78,8 +78,9 @@ export const HELD = {
 }
 // One mesh per pedestrian for the crowd; the legs swing in the vertex shader.
 export function walker() { const k = new Kit(); k.add(new THREE.CapsuleGeometry(.23, .42, 2, 7), '#fff', 0, 1.1, 0); k.cyl(.27, .32, .4, '#fff', 0, .86, 0, 0, 0, 0, 9); k.add(new THREE.SphereGeometry(.15, 7, 5), '#cf9c7a', 0, 1.62, 0); k.add(new THREE.SphereGeometry(.165, 7, 4, 0, 6.3, 0, 1.6), '#fff', 0, 1.66, 0); k.add(new THREE.TorusGeometry(.14, .05, 4, 8), '#ddd', 0, 1.44, 0, Math.PI / 2); for (const x of [-.1, .1]) k.cyl(.085, .07, .76, '#2b2d35', x, .38, 0, 0, 0, 0, 6); for (const x of [-.29, .29]) k.cyl(.07, .06, .55, '#fff', x, 1.08, 0, 0, 0, 0, 6); return k.build() }
-export function bareTree(seed) {
+// keep: how many levels of branches to draw. They all grow either way, so a tree with fewer is the same tree.
+export function bareTree(seed, keep = 4) {
   const k = new Kit(); let s = seed * 9301 + 7; const R = () => { s = (s * 9301 + 49297) % 233280; return s / 233280 }, q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
-  const grow = (p, dir, len, r, d) => { const e = p.clone().addScaledVector(dir, len), g = new THREE.CylinderGeometry(r * .62, r, len, d > 1 ? 3 : 5, 1, true); g.applyQuaternion(q.setFromUnitVectors(up, dir)); const m = p.clone().lerp(e, .5); k.add(g, '#6d5848', m.x, m.y, m.z); if (d < 3) { const n = d ? 3 : 4; for (let i = 0; i < n; i++) { const a = R() * 6.283, t = .35 + R() * .5; grow(e, dir.clone().multiplyScalar(1.1).add(new THREE.Vector3(Math.cos(a) * t, .2 + R() * .25, Math.sin(a) * t)).normalize(), len * (.62 + R() * .2), r * .6, d + 1) } } }
+  const grow = (p, dir, len, r, d) => { const e = p.clone().addScaledVector(dir, len), g = new THREE.CylinderGeometry(r * .62, r, len, d > 1 ? 3 : 5, 1, true); g.applyQuaternion(q.setFromUnitVectors(up, dir)); const m = p.clone().lerp(e, .5); if (d < keep) k.add(g, '#6d5848', m.x, m.y, m.z); if (d < 3) { const n = d ? 3 : 4; for (let i = 0; i < n; i++) { const a = R() * 6.283, t = .35 + R() * .5; grow(e, dir.clone().multiplyScalar(1.1).add(new THREE.Vector3(Math.cos(a) * t, .2 + R() * .25, Math.sin(a) * t)).normalize(), len * (.62 + R() * .2), r * .6, d + 1) } } }
   grow(new THREE.Vector3(0, 0, 0), up.clone(), 2.3, .115, 0); return k.build()
 }

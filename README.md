@@ -58,6 +58,20 @@ Study music plays while you work. The clock runs only while you sit, and every f
 go for a walk outside (a real break pays $3), and when it ends the light shows the way back to your seat. Press Start studying on the first screen to go straight to a seat in a café, or Study at
 the top to start, or to see how far the nearest place to sit is. The old address, `/study`, now brings you here.
 
+## Parks
+
+Every park big enough to sit in has benches along its edges, park lamps and snowy bushes. Sit on a bench with E, and
+press E again to study there, as in a café; it is colder, so bring a hot drink or hand warmers. A walk through a park on
+a break pays $2 more.
+
+Bryant Park's lawn is a skating rink, as it is every winter. On the ice you slide; skates from the rental stall make
+you glide, and fast. Eight market stalls sell skates for the day, hot cider and cocoa, chestnuts, hand warmers, a wool
+hat (the cold gets to you a third slower, for good), gingerbread and pretzels, dumplings, and glass ornaments that stay
+on the big tree for you. Benches face the ice, and the fountain at the Sixth Avenue end is frozen.
+
+When you study you can say what you are working on. It shows in the clock at the top and, while you focus, next to your
+name in your friends' list. "Your week" shows the last seven days as bars, with your streak.
+
 ## Christmas
 
 The city is dressed for it: lights strung across the side streets and along the shop fronts, a wreath on every lamp post
