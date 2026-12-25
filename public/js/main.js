@@ -408,7 +408,7 @@ function flyBalls(dt) {
   balls.count = shots.length; shots.forEach((b, i) => put(balls, i, b.x, b.y, b.z)); balls.instanceMatrix.needsUpdate = true
 }
 let myMen = []
-function buildMan() { if (inn || me.frozen) return; const x = r2(me.x - Math.sin(me.yaw) * 1.5), z = r2(me.z - Math.cos(me.yaw) * 1.5); if (city.wall(x, z) < .6) return; if (snow.depth(x, z) < 25) { hud.say('Not enough leaves here for a pile. Try somewhere leafier.'); return } myMen = [...myMen.slice(-5), [x, z, r2(me.yaw + Math.PI)]]; net.set({ sm: myMen }); snow.press(x, z, 1.3, .3); puffs.burst(x, .8, z, 30, 3, .4); audio.splat(.4); refreshMen() }
+function buildMan() { if (inn || me.frozen) return; const x = r2(me.x - Math.sin(me.yaw) * 1.5), z = r2(me.z - Math.cos(me.yaw) * 1.5); if (city.wall(x, z) < .6) return; if (snow.depth(x, z) < 16) { hud.say('Not enough leaves here for a pile. Try somewhere leafier.'); return } myMen = [...myMen.slice(-5), [x, z, r2(me.yaw + Math.PI)]]; net.set({ sm: myMen }); snow.press(x, z, 1.3, .3); puffs.burst(x, .8, z, 30, 3, .4); audio.splat(.4); refreshMen() }
 function refreshMen() { men.length = 0; if (!menMesh) return; const add = (l) => { if (Array.isArray(l)) for (const m of l.slice(0, 6)) if (Array.isArray(m) && men.length < 80) { const x = num(m[0], -500, 500), z = num(m[1], -500, 500); men.push({ x, z, y: snow.ground(x, z) - .1, yaw: num(m[2], -9, 9) }) } }; add(myMen); for (const p of net.peers.values()) add(p.s.sm); menMesh.count = men.length; men.forEach((m, i) => put(menMesh, i, m.x, m.y, m.z, m.yaw)); menMesh.instanceMatrix.needsUpdate = true }
 
 // ---- Other players -------------------------------------------------------------------------------------------
