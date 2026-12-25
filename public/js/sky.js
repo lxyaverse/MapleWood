@@ -23,9 +23,9 @@ export const ROUND = 900
 const WHITE = new THREE.Color('#f2f4f8')
 export function weatherAt(sec) {
   const t = (sec % ROUND) / ROUND, win = (a, b) => smooth(a, a + .03, t) * (1 - smooth(b - .03, b, t))
-  const calm = Math.max(win(.3, .45), smooth(.88, .91, t)), bloom = win(.45, .6), storm = sec < ROUND ? 0 : win(.6, .72), snow = win(.72, .88), rain = win(.08, .26)
+  const calm = Math.max(win(.3, .45), smooth(.88, .91, t)), bloom = win(.45, .6), storm = sec < ROUND ? 0 : win(.6, .72), snow = win(.72, .88), rain = win(.08, .26), bow = smooth(.245, .26, t) * (1 - smooth(.29, .31, t))
   const fall = lerp(lerp(lerp(lerp(.75, .04, calm), 1.15, bloom), 2.4, storm), 1.3, snow) * (1 - rain * .7)
-  return { fall, storm, calm, bloom, snow, rain, name: storm > .4 ? 'Gusty wind' : snow > .5 ? 'Light snow' : bloom > .5 ? 'Cherry blossom shower' : calm > .5 ? 'Clear skies' : rain > .5 ? 'Soft rain' : 'Falling leaves', soon: sec >= ROUND && t > .52 && t < .6 ? Math.ceil((.6 - t) * ROUND) : 0 }
+  return { fall, storm, calm, bloom, snow, rain, bow, name: storm > .4 ? 'Gusty wind' : snow > .5 ? 'Light snow' : bloom > .5 ? 'Cherry blossom shower' : calm > .5 ? 'Clear skies' : rain > .5 ? 'Soft rain' : 'Falling leaves', soon: sec >= ROUND && t > .52 && t < .6 ? Math.ceil((.6 - t) * ROUND) : 0 }
 }
 
 export class Sky {
@@ -33,10 +33,10 @@ export class Sky {
     this.scene = scene; this.fog = scene.fog = new THREE.FogExp2('#fff', .003)
     this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.castShadow = quality > 0; const s = this.sun.shadow; s.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); Object.assign(s.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 10, far: 620 }); s.bias = -.0006; s.normalBias = .35
     this.fill = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(this.sun, this.sun.target, this.fill)
-    this.u = { top: { value: C('#000') }, low: { value: C('#000') }, sunC: { value: C('#000') }, dir: { value: new THREE.Vector3() }, storm: { value: 0 }, shoot: { value: new THREE.Vector4(0, 0, 1, -99) }, night: U.uNight, time: U.uTime, tNoise: U.tNoise }
+    this.u = { top: { value: C('#000') }, low: { value: C('#000') }, sunC: { value: C('#000') }, dir: { value: new THREE.Vector3() }, storm: { value: 0 }, bow: { value: 0 }, shoot: { value: new THREE.Vector4(0, 0, 1, -99) }, night: U.uNight, time: U.uTime, tNoise: U.tNoise }
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
       vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 top, low, sunC, dir; uniform vec4 shoot; uniform float storm, night, time; uniform sampler2D tNoise;
+      fragmentShader: `varying vec3 d; uniform vec3 top, low, sunC, dir; uniform vec4 shoot; uniform float storm, bow, night, time; uniform sampler2D tNoise;
         void main(){ vec3 v = normalize(d); float y = max(v.y, 0.); vec3 c = mix(low, top, pow(smoothstep(0., .75, y), .62));
           float s = max(dot(v, normalize(dir)), 0.); vec3 sd = normalize(dir), st = normalize(cross(sd, vec3(0., 1., 0.)) + vec3(1e-4)), sb = cross(st, sd); vec2 sq = abs(vec2(dot(v, st), dot(v, sb))); float disk = step(max(sq.x, sq.y), .045) * step(0., dot(v, sd)); c += sunC * (pow(s, 7.) * .28 + disk * 1.3) * (1. - night * .75);
           // By night the same square is a blocky moon with a few darker patches.
@@ -46,6 +46,9 @@ export class Sky {
           float ph = (time - shoot.w) / 1.3; if (ph > 0. && ph < 1.) { vec2 a = vec2(atan(v.z, v.x), asin(clamp(v.y, -1., 1.))), dr = normalize(vec2(shoot.z, -.55)), ab = dr * .15, q = a - shoot.xy - dr * ph * .5 + ab; q.x = mod(q.x + 3.14159, 6.28318) - 3.14159; float ca = cos(a.y); q.x *= ca; ab.x *= ca; float tt = clamp(dot(q, ab) / dot(ab, ab), 0., 1.);
             c += vec3(1., .94, .82) * smoothstep(.003, .0, length(q - ab * tt)) * tt * tt * sin(ph * 3.14159) * 2. * smoothstep(.6, .9, night) * (1. - step(.56, cl) * .55); }
           c += step(.9975, fract(sin(dot(floor(v.xz / (v.y + .4) * 190.), vec2(12.9, 78.2))) * 43758.5)) * smoothstep(.8, 1., night) * smoothstep(.5, .35, cl) * y;
+          // After the rain, a rainbow away from the sun, in blocky bands: red outside, violet inside. Drawn as if the sun were low, so it always arcs high.
+          if (bow > .01) { vec3 ah = normalize(vec3(-dir.x, 0., -dir.z) + vec3(1e-4, 0., 0.)), ap = normalize(ah * .966 - vec3(0., .259, 0.)); float an = degrees(acos(clamp(dot(v, ap), -1., 1.))), rq = (an - 40.2) / 2.6;
+            if (rq > 0. && rq < 1.) { float hb = (1. - (floor(rq * 6.) + .5) / 6.) * .8; vec3 rb = clamp(abs(mod(hb * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); c += rb * sin(rq * 3.14159) * bow * (1. - smoothstep(.3, .6, night)) * smoothstep(0., .1, y) * .42; } }
           gl_FragColor = vec4(mix(c, low, storm * .8), 1.);
 #include <tonemapping_fragment>
           #include <colorspace_fragment> }` })); this.dome.material.userData.first = 9; this.dome.frustumCulled = false; scene.add(this.dome)
@@ -85,7 +88,7 @@ export class Sky {
   update(dt, sec, cam, focus, height, weather) {
     const t = (sec % DAY) / DAY; let i = 0; while (KEYS[i + 1][0] < t) i++; const a = KEYS[i], b = KEYS[i + 1], k = smooth(a[0], b[0], t), w = this.weather = weather || weatherAt(sec), u = this.u
     const mix = (o, n) => o.copy(a[n]).lerp(b[n], k)
-    mix(u.top.value, 1); mix(u.low.value, 2); mix(u.sunC.value, 3); const night = U.uNight.value = lerp(a[8], b[8], k), rain = U.uRain.value = w.rain || 0, grey = Math.max(w.storm, rain * .6); u.storm.value = grey
+    mix(u.top.value, 1); mix(u.low.value, 2); mix(u.sunC.value, 3); const night = U.uNight.value = lerp(a[8], b[8], k), rain = U.uRain.value = w.rain || 0, grey = Math.max(w.storm, rain * .6); u.storm.value = grey; u.bow.value = w.bow || 0
     u.top.value.lerp(u.low.value, grey * .7); u.dir.value.set(...a[9].map((v, n) => lerp(v, b[9][n], k))).normalize()
     this.sun.color.copy(u.sunC.value); this.sun.intensity = lerp(a[4], b[4], k) * (1 - grey * .7); mix(this.fill.color, 5); mix(this.fill.groundColor, 6); this.fill.intensity = lerp(a[7], b[7], k) * 1.35
     this.fog.color.copy(u.low.value).lerp(u.top.value, .12); this.fog.density = (lerp(.0026, .0195, w.storm) + (w.fall > .5 ? .0007 : 0)) * (1 - (w.calm || 0) * .45) + (w.snow || 0) * .002 + rain * .0035; if (w.snow) this.fog.color.lerp(WHITE, w.snow * .3); this.fu.snowy.value = w.snow || 0; this.fu.bloom.value = w.bloom || 0; U.uSky.value.copy(u.low.value).lerp(u.top.value, .45)

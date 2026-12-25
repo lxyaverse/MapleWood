@@ -76,6 +76,11 @@ export function person(coat, scarf = '#efe9dd', mat = person.mat, deco = 0) {
   const m = new THREE.SkinnedMesh(figure(coat, scarf, deco), mat), bones = JOINTS.map(j => { const b = new THREE.Bone(); b.position.set(...j); m.add(b); return b }); m.castShadow = true; m.boundingSphere = REACH
   m.bind(new THREE.Skeleton(bones, REST), HERE); const [, l, r, al, ar, head] = bones; m.userData = { l, r, al, ar, head }; m.customDepthMaterial = shade(m); return m
 }
+// An umbrella, upright, with the hand at the origin. Blocky: a stepped canopy with dark tips at the corners.
+export const umbrella = (color, kit = new Kit()) => { const k = kit.box(.03, .12, .03, '#3a2c24', 0, -.05, 0).box(.09, .03, .03, '#3a2c24', .03, -.11, 0).cyl(.013, .013, 1.3, '#3a2c24', 0, .6, 0)
+  k.box(1.16, .07, 1.16, color, 0, 1.24, 0).box(.86, .1, .86, color, 0, 1.32, 0).box(.54, .1, .54, color, 0, 1.41, 0).box(.2, .08, .2, color, 0, 1.49, 0).box(.04, .1, .04, '#3a2c24', 0, 1.56, 0)
+  for (const x of [-.56, .56]) for (const z of [-.56, .56]) k.box(.06, .06, .06, '#2a2420', x, 1.19, z); return k.build() }
+export const UMBRELLAS = ['#d9473a', '#e8b23a', '#4f9a86', '#4a72b0', '#a05a92', '#f1e9da', '#e0763a']
 // What people carry in their right hand.
 export const HELD = {
   shovel: () => new Kit().cyl(.018, .018, 1.35, '#b08a5c', 0, -.5, -.55, 1.15).box(.5, .05, .06, '#6b6b6b', 0, -.86, -1.22, .1).box(.04, .04, .14, '#6b6b6b', -.21, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', -.07, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', .07, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', .21, -.88, -1.27, .1).build(),

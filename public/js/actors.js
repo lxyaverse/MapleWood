@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { COLORS, angle, clamp, lerp } from './config.js'
 import { dress, shade } from './materials.js'
-import { HELD, person, snowman } from './shapes.js'
+import { HELD, UMBRELLAS, person, snowman, umbrella } from './shapes.js'
 
 // Bodies have bones and the things they hold do not. Each kind has a material of its own, because switching one back and forth is slow.
 const cloth = () => dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), { cap: .25 }), plain = cloth(); person.mat = cloth()
@@ -12,6 +12,8 @@ export const petFloor = { f: null, scene: null }
 const label = (text, color) => { const c = document.createElement('canvas'); c.width = 384; c.height = 80; const g = c.getContext('2d'); g.font = '700 38px Overpass, Arial, sans-serif'; const w = Math.min(360, g.measureText(text).width + 56); g.fillStyle = 'rgba(24,23,22,.82)'; g.beginPath(); g.roundRect(192 - w / 2, 10, w, 60, 30); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(192 - w / 2 + 26, 40, 8, 0, 7); g.fill(); g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 202, 43, 320); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, toneMapped: false })); s.scale.set(1.9, .4, 1); s.renderOrder = 9; return s }
 
 export class Actor {
+  // How hard it is raining outdoors, 0 to 1. Set by the game every frame.
+  static rain = 0
   constructor(scene, name, color, tag, deco = 0) { this.scene = scene; this.deco = deco; this.mat = person.mat; this.stuff = plain; this.root = new THREE.Group(); scene.add(this.root); this.color = COLORS[color] || COLORS[0]; this.name = name; this.phase = 0; this.throwT = 0; this.sitting = 0; this.dress(); this.man = new THREE.Mesh(geo('man', snowman), plain); this.man.castShadow = true; this.man.customDepthMaterial = shade(this.man); this.man.visible = false; this.root.add(this.man); if (tag) { this.tag = label(name, this.color); this.root.add(this.tag) } }
   dress() { if (this.body) { this.root.remove(this.body); this.body.skeleton.dispose() } this.body = person(this.color, undefined, undefined, this.deco); this.root.add(this.body); this.held = null; this.holding = ''; this.wear() }
   wear() { this.body.material = this.mat; if (this.man) this.man.material = this.stuff; if (this.held) this.held.material = this.stuff }
@@ -26,7 +28,14 @@ export class Actor {
     u.l.rotation.x = k * .85 + q * 1.5; u.r.rotation.x = -k * .85 + q * 1.5; u.al.rotation.x = -k * .8 + q * .7; u.ar.rotation.x = k * .8 + q * .7; u.ar.rotation.z = 0; b.position.y = Math.abs(Math.cos(this.phase)) * .05 * a - q * .66; b.rotation.x = -a * .1
     if (this.holding === 'laptop') { this.held.visible = q > .6; u.al.rotation.x = u.ar.rotation.x = .7 + q * .5 + Math.sin(t * 13) * .04 } else if (this.holding === 'cup' || this.holding === 'book') u.ar.rotation.x = 1.05 + k * .1 + (this.holding === 'cup' && Math.sin(t * .8 + s.x) > .93 ? .6 : 0); if (s.shovel) { u.al.rotation.x = u.ar.rotation.x = .75 + Math.sin(t * 9) * .4; b.rotation.x = -.3 }
     if (s.wave) { u.ar.rotation.x = 2.9; u.ar.rotation.z = Math.sin(t * 11) * .45 } if (this.throwT > 0) u.ar.rotation.x = this.throwT > .6 ? lerp(3.1, 2.4, (1 - this.throwT) / .4) : 1.1 * this.throwT / .6; else if (s.aim) u.ar.rotation.x = 2.9
-    this.pose(s, t, b, u); const f = this.fx; if (f?.parent) { f.userData.t -= dt; f.position.y = 2.9 - this.sitting * .45 + (2.4 - f.userData.t) * .28; f.material.opacity = Math.min(1, f.userData.t * 1.5); if (f.userData.t <= 0) f.removeFromParent() }
+    this.pose(s, t, b, u); this.shelter(s, u); const f = this.fx; if (f?.parent) { f.userData.t -= dt; f.position.y = 2.9 - this.sitting * .45 + (2.4 - f.userData.t) * .28; f.material.opacity = Math.min(1, f.userData.t * 1.5); if (f.userData.t <= 0) f.removeFromParent() }
+  }
+  // In the rain, outdoors and on your feet, an umbrella goes up in your left hand: one colour for each name, held upright as you walk.
+  shelter(s, u) {
+    const want = Actor.rain > .35 && this.mat === person.mat && !s.sit && !s.frozen && !s.emote && !['laptop', 'shovel', 'rod'].includes(this.holding)
+    if (want && !this.brolly) { let h = 0; for (const ch of this.name || '') h = h * 31 + ch.charCodeAt(0) | 0; const c = UMBRELLAS[Math.abs(h) % UMBRELLAS.length]; this.brolly = new THREE.Mesh(geo('umbrella' + c, () => umbrella(c)), this.stuff); this.brolly.position.set(0, -.54, 0); this.brolly.castShadow = true }
+    if (!this.brolly) return; if (want !== !!this.brolly.parent) want ? u.al.add(this.brolly) : this.brolly.removeFromParent(); if (!want) return
+    this.brolly.material = this.stuff; u.al.rotation.x = .62; u.al.rotation.z = .3; this.brolly.rotation.order = 'ZYX'; this.brolly.rotation.set(-.62 - this.body.rotation.x, 0, -.3)
   }
   // Holding a fishing rod, and the emotes: cheer, dance, clap and sleepy.
   pose(s, t, b, u) {
