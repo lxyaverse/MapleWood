@@ -88,3 +88,4 @@ h1{text-shadow:4px 4px 0 #6b3d1f,8px 8px 0 rgba(20,15,11,.55);letter-spacing:.01
 #logo{display:block;width:clamp(56px,9vw,96px);height:auto;margin:0 auto 18px;image-rendering:pixelated;box-shadow:0 0 0 3px #140f0b,6px 6px 0 rgba(20,15,11,.55)}
 #here-row #leave{display:none!important}
 #b-admin{background:#c99a2e!important;color:#1b1a19!important}.ad-btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}#d-admin label{display:grid;gap:6px}.ad-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}.ad-row span{flex:1}
+#b-github{display:none!important}
