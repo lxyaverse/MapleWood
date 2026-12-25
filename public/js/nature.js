@@ -38,7 +38,7 @@ export class Nature {
     this.embers.frustumCulled = false; this.scene.add(this.embers)
   }
   update(dt, t, at, night, w, px) {
-    const glow = Math.max(0, night - .45) / .55 * (1 - w.storm) * (1 - (w.snow || 0) * .7)
+    const glow = Math.max(0, night - .45) / .55 * (1 - w.storm) * (1 - (w.snow || 0) * .7) * (1 - (w.rain || 0) * .8)
     this.u.glow.value += (glow - this.u.glow.value) * Math.min(1, dt * .8); this.flies.visible = this.u.glow.value > .02
     this.u.time.value = t; this.u.center.value.set(at.x, 0, at.z); this.u.px.value = px
     if (this.flames) { let near = 0; for (let i = 0; i < this.fires.length; i++) { const f = this.fires[i], d = Math.hypot(f.x - at.x, f.z - at.z), g = this.flames[i]; near = Math.max(near, 1 - d / 12); g.visible = d < 160; if (!g.visible) continue

@@ -27,8 +27,8 @@ export const indoorBody = new THREE.ShaderMaterial({ vertexColors: true, uniform
 const poster = (map) => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; uniform sampler2D map; void main(){ vec3 c = texture2D(map, v).rgb; gl_FragColor = vec4(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), 1.); }' })
 const glow = (r, g, b) => new THREE.MeshBasicMaterial({ vertexColors: false, color: new THREE.Color(r, g, b), fog: false })
 // The forest seen through the glass: sky, three rows of blocky autumn trees, a leafy ground and falling leaves.
-const outside = new THREE.ShaderMaterial({ uniforms: { sky: light.sky, night: U.uNight, time: U.uTime }, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; void main(){ w = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }', fragmentShader: `
-  varying vec3 w; uniform vec3 sky; uniform float night, time; float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+const outside = new THREE.ShaderMaterial({ uniforms: { sky: light.sky, night: U.uNight, time: U.uTime, rain: U.uRain }, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; void main(){ w = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }', fragmentShader: `
+  varying vec3 w; uniform vec3 sky; uniform float night, time, rain; float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec3 leaf(float g){ return g < .3 ? vec3(.86, .6, .16) : g < .52 ? vec3(.8, .4, .11) : g < .7 ? vec3(.62, .17, .08) : vec3(.92, .62, .72); }
   void main(){ vec3 v = normalize(w - cameraPosition); float dim = .3 + .7 * (1. - night); vec3 c = sky * .95; vec2 look = v.xy / max(abs(v.z), .2);
     for (int k = 0; k < 3; k++) { float fk = float(k), sc = 1.8 - fk * .4; vec2 q = (w.xy + look * (34. - fk * 12.)) * sc; q.x += fk * 17.3; float cw = 5.5, b = floor(q.x / cw), r = h(vec2(b, fk * 3. + 1.)); if (r < .06) continue;
@@ -36,7 +36,12 @@ const outside = new THREE.ShaderMaterial({ uniforms: { sky: light.sky, night: U.
       bool can = y > 0. && y < ch && dx < wid, trunk = pq.y > 0. && pq.y < th + .3 && dx < .36; if (!can && !trunk) continue;
       vec3 col = can ? leaf(h(vec2(b, 11. + fk))) * (.78 + .3 * h(floor(q * 2.) + b)) * (1. - .18 * step(cx, pq.x)) : vec3(.3, .19, .11); c = mix(col * dim * 1.08, sky * .8, (2. - fk) * .09); }
     vec2 g = w.xy + look * 8.; if (g.y < .45) c = leaf(h(floor(g * 2.))) * dim * (.7 + .25 * h(floor(g * 2.) + 3.));
-    for (int k = 0; k < 3; k++) { float s = 1.5 + float(k) * 1.4; vec2 f = vec2(w.x + v.x * s + sin(time * .4 + float(k)) * .5, w.y + v.y * s + time * (.55 - float(k) * .1)) * s, i = floor(f); vec2 o = vec2(h(i + float(k) * 7.), h(i + 31.)) * .7 + .15, e = abs(fract(f) - o); c = mix(c, leaf(h(i + 2.)) * dim, step(max(e.x, e.y), .05) * step(.5, h(i + 5.))); }
+    for (int k = 0; k < 3; k++) { float s = 1.5 + float(k) * 1.4; vec2 f = vec2(w.x + v.x * s + sin(time * .4 + float(k)) * .5, w.y + v.y * s + time * (.55 - float(k) * .1)) * s, i = floor(f); vec2 o = vec2(h(i + float(k) * 7.), h(i + 31.)) * .7 + .15, e = abs(fract(f) - o); c = mix(c, leaf(h(i + 2.)) * dim, step(max(e.x, e.y), .05) * step(.5, h(i + 5.)) * (1. - rain * .8)); }
+    // Rain: the view goes grey and soft, and drops run down the glass.
+    if (rain > .01) { c = mix(c, vec3(dot(c, vec3(.3, .4, .3))) * .92 + sky * .06, rain * .35);
+      for (int k = 0; k < 2; k++) { float fk = float(k), sc = 7. + fk * 4.; float col = floor(w.x * sc), r = h(vec2(col, fk * 5. + 3.)), x = abs(fract(w.x * sc) - .5 - (r - .5) * .5), m = w.y * (.45 + r * .2) + time * (.35 + r * .5) + r * 9., y = fract(m);
+        float on = step(.45, h(vec2(col, floor(m) + fk * 13.))) * step(x, .06) * step(y, .14); c = mix(c, vec3(.86, .9, .95) * dim + .06, on * rain * (.35 + (1. - y / .14) * .4)); }
+      vec2 dp = floor(w.xy * 18.); c = mix(c, vec3(.88, .92, .96) * dim + .05, step(.985, h(dp + floor(time * .2))) * rain * .5); }
     gl_FragColor = vec4(c, 1.);
 #include <tonemapping_fragment>
     #include <colorspace_fragment>

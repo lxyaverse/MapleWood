@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { HALF, MAP, N, UNIT } from './config.js'
 
-export const U = { tSnow: { value: null }, tMask: { value: null }, tLight: { value: null }, tNoise: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uFlurry: { value: 0 } }
+export const U = { tSnow: { value: null }, tMask: { value: null }, tLight: { value: null }, tNoise: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uFlurry: { value: 0 }, uRain: { value: 0 } }
 
 export const LIB = /* glsl */`
   uniform sampler2D tSnow, tMask, tLight, tNoise; uniform float uNight, uTime, uFlurry; uniform vec3 uSky;
