@@ -42,14 +42,49 @@ $('name').value = save.name; $('code').value = str(new URLSearchParams(location.
 const cityOf = (v) => str(v, 24).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), signinLink = () => { const c = cityOf($('code').value); $('signin').href = '/auth/discord' + (c ? '?city=' + c : '') }
 signinLink(); $('code').addEventListener('input', () => { signinLink(); pickedCity() })
 // The cities open right now, from the server, as buttons under the city code: tap one to go there. Refreshed while you are on this screen.
+// Your cities, like a list of worlds: every city you made or went out in, newest first, kept in this browser.
+save.cities = (Array.isArray(save.cities) ? save.cities : []).filter(x => x && typeof x.c === 'string' && cityOf(x.c) === x.c).map(x => ({ c: x.c, t: num(x.t, 0, 9e15), m: !!x.m })).slice(0, 30)
+const keepCity = (c, made) => { save.cities = [{ c, t: Date.now(), m: !!made || !!save.cities.find(x => x.c === c)?.m }, ...save.cities.filter(x => x.c !== c)].slice(0, 30) }
+const ago = (t) => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : 'a while ago' }
+const WORDS = [['frosty', 'snowy', 'cozy', 'quiet', 'amber', 'silver', 'starlit', 'velvet', 'maple', 'misty', 'golden', 'northern'], ['lantern', 'library', 'corner', 'harbor', 'garden', 'attic', 'chestnut', 'cocoa', 'ember', 'avenue', 'rooftop', 'bakery']]
+let openNow = []
+// Joining a city from the list goes straight there, the way a world opens in a game: signed out, through Discord first.
+const joinCity = (c) => {
+  $('code').value = c; $('code').dispatchEvent(new Event('input')); $('d-cities').close()
+  if (!account.ok) { if (account.on) location.href = $('signin').href; return } if ($('play').disabled) return status(`Still loading the city. Then go out into ${c}.`); $('card').requestSubmit()
+}
+function cityDialog() {
+  const box = $('citylist'), mine = new Map(save.cities.map(x => [x.c, x])), open = new Map(openNow.map(x => [x.c ?? x.code, x])), here = (c) => { const o = open.get(c), n = num(o?.here, 0, 99), k = num(o?.studying, 0, 99); return n ? `${n} here now${k ? `, ${k} studying` : ''}` : 'Nobody here right now' }
+  const row = (c, note, forget) => {
+    const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), btns = document.createElement('span'), go = document.createElement('button')
+    n.textContent = c; m.textContent = note; go.textContent = 'Join'; go.onclick = () => joinCity(c); btns.append(go)
+    if (forget) { const f = document.createElement('button'); f.className = 'forget'; f.textContent = 'Remove'; f.title = `Take ${c} off your list. The city itself stays open to anyone with the code.`; f.onclick = () => { save.cities = save.cities.filter(x => x.c !== c); store.set(save); cityDialog(); openCities() }; btns.append(f) }
+    a.append(n, m); li.append(a, btns); return li
+  }
+  const part = (title, rows, empty) => { const h = document.createElement('h3'); h.textContent = title; if (!rows.length) { const p = document.createElement('p'); p.textContent = empty; return [h, p] } const u = document.createElement('ul'); u.append(...rows); return [h, u] }
+  box.replaceChildren(
+    ...part('Open now', openNow.filter(o => o.here > 0).map(o => row(o.code, here(o.code) + (mine.has(o.code) ? '. One of yours' : ''))), 'Nobody is out right now. Midtown is always open, or make a city of your own.'),
+    ...part('Your cities', save.cities.map(x => row(x.c, `${x.m ? 'Made by you' : 'Visited'} ${ago(x.t)}. ${here(x.c)}`, x.c !== 'midtown')), 'Cities you make or go out in show up here.'),
+    ...(mine.has('midtown') || open.get('midtown')?.here ? [] : part('Everyone starts in', [row('midtown', here('midtown'))], '')))
+}
+$('cities-all').onclick = () => { cityDialog(); $('d-cities').showModal(); openCities() }
+$('city-new').onclick = () => {
+  const taken = new Set([...save.cities.map(x => x.c), ...openNow.map(o => o.code)]), pick = () => `${WORDS[0][Math.random() * 12 | 0]}-${WORDS[1][Math.random() * 12 | 0]}-${10 + Math.random() * 90 | 0}`
+  let c = pick(); for (let i = 0; i < 20 && taken.has(c); i++) c = pick()
+  keepCity(c, true); store.set(save); $('code').value = c; $('code').dispatchEvent(new Event('input')); cityDialog(); $('d-cities').close(); openCities()
+  status(`Your new city is ${c}. ${account.ok ? 'Go out into the snow' : 'Sign in with Discord'}, then send friends the code.`)
+}
 const pickedCity = () => { const c = cityOf($('code').value) || 'midtown'; for (const b of $('city-list').children) b.setAttribute('aria-pressed', b.dataset.code === c) }
 const openCities = async () => {
   if (playing || document.hidden) return; const r = await fetch('/cities', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (!Array.isArray(r?.cities) || playing) return
-  $('city-list').replaceChildren(...r.cities.filter(c => cityOf(c.code) === c.code).slice(0, 12).map(c => {
+  openNow = r.cities.filter(c => c && typeof c.code === 'string' && cityOf(c.code) === c.code).slice(0, 12); if ($('d-cities').open) cityDialog()
+  // The buttons: cities with people in them, then your own latest few.
+  const yours = save.cities.filter(x => !openNow.some(o => o.code === x.c)).slice(0, 3).map(x => ({ code: x.c, here: 0, yours: true }))
+  $('city-list').replaceChildren(...[...openNow, ...yours].map(c => {
     const b = document.createElement('button'), s = document.createElement('small'), n = num(c.here, 0, 99), k = num(c.studying, 0, 99); b.type = 'button'; b.dataset.code = c.code
-    s.textContent = n ? `${n} here` : 'empty'; b.append(c.code, s); b.title = n ? `${n} ${n === 1 ? 'person' : 'people'} in ${c.code}${k ? `, ${k} studying` : ''}` : `Nobody in ${c.code} yet`
+    s.textContent = n ? `${n} here` : c.yours ? 'yours' : 'empty'; b.append(c.code, s); b.title = n ? `${n} ${n === 1 ? 'person' : 'people'} in ${c.code}${k ? `, ${k} studying` : ''}` : `Nobody in ${c.code} right now`
     b.onclick = () => { $('code').value = c.code; $('code').dispatchEvent(new Event('input')) }; return b
-  })); pickedCity(); $('cities').hidden = !$('city-list').children.length
+  })); pickedCity()
 }
 openCities(); setInterval(openCities, 15e3)
 const status = (t) => { $('load').textContent = t }
@@ -101,10 +136,10 @@ const clock = () => (Date.now() - born) / 1000, dayTime = () => clock() + DAY * 
 
 // ---- Joining and leaving -------------------------------------------------------------------------------------
 function begin() {
-  if (playing) return; save.name = str($('name').value, 16) || 'Snow walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'midtown'; save.code = code; store.set(save)
+  if (playing) return; save.name = str($('name').value, 16) || 'Snow walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'midtown'; save.code = code; keepCity(code); store.set(save)
   born = Date.now(); playing = true; document.body.classList.remove('menu'); audio.start(); $('view').focus()
   const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, false)
-  cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Midtown', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run'); jobs.wait = 5
+  cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Midtown', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run, ? for every key'); jobs.wait = 5
   net.set({ n: save.name, c: save.color, t0: born }); net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
 }
 function adoptClock(t0) { if (typeof t0 === 'number' && t0 < born && t0 > Date.now() - 12 * 36e5) { born = t0; net.set({ t0: born }) } }
@@ -411,7 +446,15 @@ function point(j) { const e = $('point'); if (!j) { e.style.opacity = 0; return 
 
 // ---- Input ---------------------------------------------------------------------------------------------------
 function release() { if (document.pointerLockElement) document.exitPointerLock(); input.keys.clear(); input.aim = 0 }
-function open(id) { release(); if (id === 'd-places') list(); $(id).showModal() }
+function open(id) { release(); if (id === 'd-places') list(); if (id === 'd-help') { $('here-row').hidden = !playing; $('here-code').textContent = save.code || 'midtown'; leaveArmed = false; $('leave').textContent = 'Leave city' } $(id).showModal() }
+// Every key in one place: ? or Ctrl + / opens the guide at its key list, in the city or on the first screen.
+function keysHelp() { open('d-help'); const go = () => { const d = $('d-help'); d.scrollTop += $('h-keys').getBoundingClientRect().top - d.getBoundingClientRect().top - 12 }; go(); requestAnimationFrame(go) }
+// Leaving the city goes back to the first screen, where All cities has every city to join or make. Asked twice, so a stray tap does not end a focus session.
+let leaveArmed = false
+function leaveCity() {
+  if (!leaveArmed) { leaveArmed = true; $('leave').textContent = F.running ? 'Your timer stops. Leave?' : 'Sure? Tap again'; setTimeout(() => { if (leaveArmed && $('d-help').open) { leaveArmed = false; $('leave').textContent = 'Leave city' } }, 4000); return }
+  if (F.running) F.stop(Date.now()); store.set(save); location.href = '/?city=' + encodeURIComponent(save.code || 'midtown')
+}
 // Every place you can walk into, nearest first.
 function list() {
   const x = inn ? me.sx : me.x, z = inn ? me.sz : me.z; $('placelist').replaceChildren(...Object.entries(KINDS).flatMap(([k, K]) => { const h = document.createElement('h3'), u = document.createElement('ul'); h.textContent = K.many; h.style.setProperty('--c', K.color); u.append(...places.filter(p => p.kind === k).map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) })).sort((a, b) => a.d - b.d).slice(0, 5).map(({ p, d }) => { const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), b = document.createElement('button'), w = city.where(p.x, p.z); n.textContent = p.n; m.textContent = me.place === p.i ? 'You are here' : `${Math.round(d)} m, ${w.main}`; b.textContent = 'Show the way'; b.disabled = me.place === p.i; b.onclick = () => { way = p; $('d-places').close(); hud.say(`Follow the light to ${p.n}.`) }; a.append(n, m); li.append(a, b); return li })); return [h, u] }))
@@ -432,7 +475,9 @@ function station(k) { for (const b of ['own', 'yt', 'off']) $('r-' + b).classLis
 function newJob() { const x = inn ? { x: me.sx, z: me.sz } : me; if (jobs.job?.i > 0) hud.say('Finish this errand first.'); else if (jobs.next(x)) errand({ fresh: jobs.job }) }
 function wire() {
   const view = $('view'), typing = () => !playing || document.activeElement === $('msg') || document.querySelector('dialog[open]')
+  $('leave').onclick = leaveCity
   addEventListener('keydown', (e) => {
+    if (((e.ctrlKey || e.metaKey) && (e.code === 'Slash' || e.key === '/')) || (e.key === '?' && !typing())) { e.preventDefault(); return keysHelp() }
     if (typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (/^(Arrow|Space|Tab)/.test(c)) e.preventDefault(); if (e.repeat) return; input.keys.add(c)
     if (c === 'KeyE') use(); else if (c === 'KeyF') input.shovel = true; else if (c === 'KeyB') buildMan(); else if (c === 'KeyH') wave(); else if (c === 'KeyQ') eat(); else if (c === 'KeyN') newJob(); else if (c === 'KeyP') open('d-places'); else if (c === 'KeyM') open('d-map'); else if (c === 'KeyR') open('d-radio'); else if (c === 'KeyT' || c === 'Enter') { e.preventDefault(); release(); $('chat').hidden = false; $('msg').focus() } else if (c === 'KeyX') act(true)
   })
