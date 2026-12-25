@@ -42,6 +42,7 @@ export class Actor {
     const tx = s.x + Math.sin(s.yaw) * back + Math.cos(s.yaw) * side, tz = s.z + Math.cos(s.yaw) * back - Math.sin(s.yaw) * side, dx = tx - p.position.x, dz = tz - p.position.z, d = Math.hypot(dx, dz)
     if (u.snap || d > 9) { p.position.set(tx, s.y > .3 && !s.sit ? s.y : 0, tz); p.rotation.y = s.yaw; u.snap = false; return }
     const go = d > .25 ? Math.min(d, Math.max(2.2, d * 3.2) * dt) : 0; if (go) { p.position.x += dx / d * go; p.position.z += dz / d * go; p.rotation.y += angle(Math.atan2(-dx, -dz) - p.rotation.y) * Math.min(1, dt * 10) } else p.rotation.y += angle(s.yaw - p.rotation.y) * Math.min(1, dt * 3)
+    u.idle = go ? 0 : (u.idle || 0) + dt; const rest = s.sit && u.idle > 1.5; u.lie = (u.lie || 0) + ((rest ? 1 : 0) - (u.lie || 0)) * Math.min(1, dt * 3); p.scale.set(1.7, 1.7 * (1 - u.lie * .4), 1.7 * (1 + u.lie * .12)); if (!go && !rest && u.idle > 2) p.rotation.y += Math.sin(u.idle * .9) * dt * .6;
     u.hop += go ? dt * (this.petKind === 'bunny' ? 9 : 14) : 0; p.position.y = (s.y > .3 && !s.sit ? s.y : 0) + (go ? Math.abs(Math.sin(u.hop)) * (this.petKind === 'bunny' ? .14 : .04) : 0)
   }
   remove() { this.pet?.removeFromParent(); this.scene.remove(this.root); this.body.skeleton.dispose(); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose() } }

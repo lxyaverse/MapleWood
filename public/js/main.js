@@ -325,7 +325,7 @@ function study() {
   if (F.phase === 'focus') { if (F.running && !sit) { const shown = F.spent > 2000; F.pause(now); if (shown) hud.say('Paused while you are up. Sit down anywhere to carry on.') } else if (!F.running && sit) { F.start(now); desk = inn ? inn.place : benchDesk() || desk; if (wasUp) hud.say('Back to it.') } wasUp = !sit }
   if (F.phase === 'break' && F.running && !inn && !aired) { aired = true; earn(3); audio.cash(); hud.say('Fresh air. $3 for taking a real break.') }
   if (F.phase === 'break' && F.running && !inn && aired && !parked && [K.PARK, K.ICE].includes(city.kindAt(me.x, me.z))) { parked = true; earn(2); audio.cash(); hud.say('A walk in the park. $2 more.') }
-  hud.clock(F.phase === 'idle' ? null : { face: mmss(F.face(now), F.counting), what: F.phase === 'break' ? 'Break: walk outside' : F.running ? `Focusing${save.goal ? ` on ${save.goal}` : ''}${desk ? ` at ${desk.n}` : ''}` : 'Paused: sit down to carry on', rest: F.phase === 'break' })
+  hud.clock(F.phase === 'idle' ? null : { face: mmss(F.face(now), F.counting), what: F.phase === 'break' ? `Break: walk outside${mates.length ? ` with ${mates.length > 2 ? `${mates.length} friends` : mates.join(' and ')}` : ''}` : F.running ? `Focusing${save.goal ? ` on ${save.goal}` : ''}${mates.length ? ` with ${mates.length > 2 ? `${mates.length} friends` : mates.join(' and ')}` : desk ? ` at ${desk.n}` : ''}` : 'Paused: sit down to carry on', rest: F.phase === 'break' })
 }
 // Start studying, on the first screen: into the nearest café, onto a free seat (by the fire if one is free), and the timer.
 async function studyNow() {
@@ -404,7 +404,7 @@ function others(dt, t) {
     a.s = q; const here = q.place === me.place; a.actor.root.visible = here; if (here) { inn ? a.actor.moveTo(inn.scene, indoorBody, indoor) : a.actor.moveTo(scene); a.actor.update(dt, q, t) } const d = here ? Math.hypot(q.x - me.x, q.z - me.z) : 999; a.actor.tag.material.opacity = clamp(1.6 - d / 320, 0, 1); a.actor.tag.scale.set(inn ? .95 : 1.9, inn ? .2 : .4, 1)
     const ev = (k, f) => { const v = s[k]; if (!Array.isArray(v)) return; if (a.seen[k] !== v) { const old = a.seen[k]; a.seen[k] = v; if (!a.first) f(v, Array.isArray(old) ? old : null) } }
     ev('b', (v) => { for (const b of v.slice(-4)) if (Array.isArray(b) && b.length === 7 && b.every(Number.isFinite) && b[0] > (a.ball || 0)) { a.ball = b[0]; if (!q.place && Math.hypot(b[1] - q.x, b[3] - q.z) < 14 && Math.hypot(b[4], b[5], b[6]) < 34) { launch(b, id); a.actor.throwT = 1 } } })
-    if (s.ft !== a.ft) { const was = a.ft; a.ft = s.ft; if (Array.isArray(s.ft) && s.ft[0] === 1 && !(Array.isArray(was) && was[0] === 1) && !a.first && F.phase === 'idle') hud.say(`started a ${num(s.ft[2], 1, 180) | 0} minute focus. Sit down and press E to join in.`, a.actor.name, a.actor.color) }
+    if (s.ft !== a.ft) { const was = a.ft; a.ft = s.ft; if (Array.isArray(s.ft) && s.ft[0] === 1 && !(Array.isArray(was) && was[0] === 1) && F.phase === 'idle') { const left = Math.round((num(s.ft[1], 0, 9e15) - Date.now()) / 60e3); if (left >= 2) hud.say(was === undefined ? `is focusing, ${left} minutes left. Sit down and press E to join in.` : `started a ${num(s.ft[2], 1, 180) | 0} minute focus. Sit down and press E to join in.`, a.actor.name, a.actor.color) } }
     ev('m', (v) => { const m = str(v[1], 100); if (m) { hud.say(m, a.actor.name, a.actor.color); a.actor.say(m) } }); ev('hb', (v) => { if (v[1] === net.id) { save.hits++; earn(v[2] ? 10 : 2); hud.say(v[2] ? `You buried ${a.actor.name} in leaves. $10` : `Hit ${a.actor.name}. $2`); audio.cash() } }); if (q.wave && !a.waved && d < 40) audio.hello(); a.waved = q.wave
     a.first = false
   }
@@ -599,8 +599,14 @@ function setPet(k) { save.pet = k; me.actor.setPet(k); net.set({ pt: PETS.findIn
 
 // ---- Studying together ----------------------------------------------------------------------------------------
 // Your timer goes to everyone in the city, so a friend can fall in step with it: same minutes, same break.
-let sharedFt = ''
-function shareTimer() { const ft = F.phase === 'idle' || F.counting || !F.running ? 0 : [F.phase === 'focus' ? 1 : 2, Math.round(F.endsAt), F.f, F.b], k = JSON.stringify(ft); if (k !== sharedFt) { sharedFt = k; net.set({ ft }) } }
+let sharedFt = '', mates = []
+function findMates() {
+  const now = [], on = F.phase !== 'idle' && !F.counting && F.running
+  if (on) for (const [id, a] of people) { const ft = net.peers.get(id)?.s.ft; if (Array.isArray(ft) && ft[0] === (F.phase === 'focus' ? 1 : 2) && Math.abs(ft[1] - F.endsAt) < 4000) now.push(a.actor.name) }
+  for (const n of now) if (!mates.includes(n) && F.phase === 'focus') { hud.say(`is studying with you now.`, n); audio.cash?.() }
+  mates = now
+}
+function shareTimer() { findMates(); const ft = F.phase === 'idle' || F.counting || !F.running ? 0 : [F.phase === 'focus' ? 1 : 2, Math.round(F.endsAt), F.f, F.b], k = JSON.stringify(ft); if (k !== sharedFt) { sharedFt = k; net.set({ ft }) } }
 function together() {
   const now = Date.now(), rows = []
   for (const [id, a] of people) { const ft = net.peers.get(id)?.s.ft; if (!Array.isArray(ft) || ft[0] !== 1) continue; const ends = num(ft[1], now, now + 3 * 3600e3), f = num(ft[2], 1, 180) | 0, b = num(ft[3], 1, 60) | 0, left = Math.round((ends - now) / 60e3); if (left < 1) continue
