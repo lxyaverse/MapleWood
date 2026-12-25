@@ -135,14 +135,16 @@ export class Room {
   // ---- What only one kind of room has ----
   hang(x, y, z, h, r, color) { this.k.cyl(.008, .008, h - y - .1, '#1c1c20', x, (h + y + .1) / 2, z, 0, 0, 0, 5); this.k.add(new THREE.CylinderGeometry(.05, r, r * .75, 22, 1, true), color, x, y + r * .4, z).add(inner(new THREE.CylinderGeometry(.048, r * .98, r * .74, 22, 1, true)), color, x, y + r * .4, z); this.lit.ball(r * .36, '#fff', x, y + .02, z) }
   cafe(p, l) {
-    const { k } = this, z = -p.d / 2; for (const [x, y, z] of p.lamps.slice(0, 6)) this.hang(x, y, z, p.h, .2, l.seat)
-    for (let r = 0; r < 2; r++) { k.box(4, .05, .3, l.wood, -3.7, 1.55 + r * .5, z + .17); for (let n = 0; n < 14; n++) k.cyl(.045, .04, .1, ['#f1efe9', '#d8cbb2', l.seat][n % 3], -5.5 + n * .28, 1.63 + r * .5, z + .17) } k.box(p.w / 2 + 2.4, .9, .5, l.low, -1.8, .45, z + .27); k.box(.85, .55, .45, '#b9bcc0', -3.4, 1.2, z + .3); k.box(.7, .1, .3, '#22252a', -3.4, 1.0, z + .5); k.cyl(.12, .12, .4, '#22252a', -2.4, 1.12, z + .3)
-    this.sign(this.place.n, 3.9, 2.75, z + .04, 0, 3.4, l.low, '#fff4e2'); board(this.place).forEach((t, n) => this.sign(t, .3, 2.75 - n * .42, z + .04, 0, 2.5, '#23211f', '#f4f1ea', .4)); k.box(2.7, 1.8, .03, l.dark, .3, 2.33, z + .015); for (let n = 0; n < 3; n++) { k.box(.9, .7, .04, l.dark, 3 + n * 1.1, 1.75, z + .03); k.box(.78, .58, .05, ['#c9795f', '#5f8a8a', '#d8b36a'][n], 3 + n * 1.1, 1.75, z + .035) } k.cyl(1.7, 1.7, .012, l.seat, 4, .008, -.9, 0, 0, 0, 40); k.cyl(1.5, 1.5, .016, '#d8cbb2', 4, .008, -.9, 0, 0, 0, 40)
-  }
-  *books(p, l) {
-    const { k, bits } = this, H = p.h; for (const s of [-1, 1]) for (let r = 0; r < 8; r++) { const y = .1 + r * .5; k.box(.36, .04, 13.4, l.wood, s * (p.w / 2 - .18), y, -.9); if (r < 7 || s) books(bits, s * (p.w / 2 - .18), -.9, 13.2, y + .02, -s * Math.PI / 2, r * 7 + s * 3 + 900, .24); yield } for (const s of [-1, 1]) for (let z = -7.6; z < 6; z += 2.23) k.box(.4, 4.2, .07, l.wood, s * (p.w / 2 - .2), 2.1, z)
-    for (let x = -8.25; x < 9; x += 2.75) k.box(.24, .22, p.d, l.dark, x, H - .11, 0); for (const [x, y, z] of p.lamps.slice(4)) { k.cyl(.02, .02, H - y, '#a8823a', x, (H + y) / 2, z); k.add(new THREE.TorusGeometry(.8, .035, 8, 40), '#a8823a', x, y, z, Math.PI / 2); for (let n = 0; n < 8; n++) { const a = n * Math.PI / 4; this.lit.ball(.08, '#fff', x + Math.cos(a) * .8, y + .1, z + Math.sin(a) * .8) } } k.box(2.5, .014, 13, l.seat, 0, .008, .6); k.box(2.2, .018, 12.7, l.floor[0], 0, .008, .6); k.box(2, .022, 12.5, l.seat, 0, .008, .6)
-    this.sign(this.place.n, 0, 6.32, -p.d / 2 + .05, 0, 6, l.dark, '#ffe9c9', .72); this.sign('Quiet, please', 0, 1.35, -p.d / 2 + .05, 0, 1.7, l.dark, '#ffe9c9')
+    const { k } = this, z = -p.d / 2, dark = l.dark
+    // A shade over every table, two over the counter and one over each window bar.
+    for (const i of p.items) if (i.t === 'table') this.hang(i.x, 2.4, i.z, p.h, .2, l.seat); else if (i.t === 'bar') this.hang(i.x, 2.7, i.z - .6, p.h, .2, l.seat)
+    for (const x of [-7, -3]) this.hang(x, 2.6, -4.2, p.h, .2, l.seat)
+    for (let r = 0; r < 2; r++) { k.box(4, .05, .3, l.wood, -6.7, 1.55 + r * .5, z + .17); for (let n = 0; n < 14; n++) k.cyl(.045, .04, .1, ['#f1efe9', '#d8cbb2', l.seat][n % 3], -8.5 + n * .28, 1.63 + r * .5, z + .17) } k.box(8.4, .9, .5, l.low, -4.8, .45, z + .27); k.box(.85, .55, .45, '#b9bcc0', -6.4, 1.2, z + .3); k.box(.7, .1, .3, '#22252a', -6.4, 1.0, z + .5); k.cyl(.12, .12, .4, '#22252a', -5.4, 1.12, z + .3)
+    this.sign(this.place.n, 4, 2.75, z + .04, 0, 3.4, l.low, '#fff4e2'); board(this.place).forEach((t, n) => this.sign(t, -2.7, 2.75 - n * .42, z + .04, 0, 2.5, '#23211f', '#f4f1ea', .4)); k.box(2.7, 1.8, .03, dark, -2.7, 2.33, z + .015)
+    const art = ['#c9795f', '#5f8a8a', '#d8b36a', '#8a6a9a', '#6f8f5a']; for (let n = 0; n < 3; n++) { k.box(.9, .7, .04, dark, 2.9 + n * 1.1, 1.75, z + .03); k.box(.78, .58, .05, art[n], 2.9 + n * 1.1, 1.75, z + .035) }
+    // More pictures down the long left wall, over the tables.
+    for (const [n, q] of [-1.2, .6, 2.4].entries()) { k.box(.04, .8, 1, dark, -p.w / 2 + .03, 1.95, q); k.box(.05, .66, .86, art[(n + 3) % 5], -p.w / 2 + .035, 1.95, q) }
+    k.cyl(1.7, 1.7, .012, l.seat, 7, .008, -1.2, 0, 0, 0, 40); k.cyl(1.5, 1.5, .016, '#d8cbb2', 7, .008, -1.2, 0, 0, 0, 40)
   }
   market(p, l) { for (const [x, , z] of p.lamps) { this.lit.box(2.2, .05, .2, '#ffffff', x, p.h - .06, z); this.k.box(2.3, .06, .3, '#b9bcc0', x, p.h - .02, z) } this.sign(this.place.n, 0, 3.4, -p.d / 2 + .04, 0, 5, l.low, '#fff', .85); for (let n = 0; n < 5; n++) { const x = -8.3 + n * .02, y = .2 + n * .07; this.k.box(.42, .05, .3, '#a8452f', x, y, 3.2).box(.42, .16, .02, '#c9552f', x, y + .08, 3.05).box(.42, .16, .02, '#c9552f', x, y + .08, 3.35) } }
   // Called when you walk in, and every frame while you stay.
