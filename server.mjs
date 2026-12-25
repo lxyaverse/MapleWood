@@ -9,7 +9,7 @@ import { Files } from './files.mjs'
 import { makeAuth } from './auth.mjs'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
-const PORT = Number(process.env.PORT || 8790), MAX_PLAYERS = 24, MAX_MSG = 4096, TICK = 50
+const PORT = Number(process.env.PORT || 8790), MAX_PLAYERS = 24, MAX_MSG = 8192, TICK = 50
 const files = new Files(ROOT), auth = makeAuth()
 
 const server = http.createServer((req, res) => {
@@ -57,7 +57,7 @@ function cityAdmin(req, res) {
 }
 const shout = (r, m) => { const s = JSON.stringify(m); for (const p of r.peers.values()) if (p.ws.readyState === 1) p.ws.send(s) }
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
-const KEY = /^[a-z][a-z0-9]{0,7}$/i
+const KEY = /^[a-z][a-z0-9]{0,7}$/i, KEPT = 24
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG })
 
 wss.on('connection', (ws, req) => {
@@ -69,12 +69,14 @@ wss.on('connection', (ws, req) => {
   const given = new URL(req.url, 'http://x').searchParams.get('pass'), user = given ? auth.check(given) : auth.user(req), from = req.headers.origin, host = (() => { try { return new URL(from).host } catch { return '' } })()
   if (auth.on && (!user || (!given && from && host !== req.headers.host))) return ws.close(4401, 'sign in')
   let room = rooms.get(code)
-  if (!room) rooms.set(code, room = { peers: new Map(), dirty: new Map(), left: [], memo: null })
+  if (!room) rooms.set(code, room = { peers: new Map(), dirty: new Map(), left: [], memo: null, kept: new Map() })
   clearTimeout(room.reap)
   if (room.peers.size >= MAX_PLAYERS) return ws.close(4001, 'room full')
   const id = crypto.randomBytes(6).toString('hex'), admin = isAdmin(user), me = { ws, state: { ...(user ? { n: user.n } : {}), ...(admin ? { ad: 1 } : {}) }, tokens: 60, last: Date.now(), alive: true, user, admin }
   const memo = room.peers.size === 0 && room.memo && Date.now() - room.memo.at < 10 * 60e3 ? room.memo : null
-  ws.send(JSON.stringify({ t: 'hi', id, peers: Object.fromEntries([...room.peers].map(([k, p]) => [k, p.state])), memo: memo && { sg: memo.sg, t0: memo.t0 }, admin }))
+  // Builds stay in a city after their builders leave, for as long as the server is awake. Yours come back to you, so you can carry on.
+  const who = user ? 'u' + user.id : '', yours = who && room.kept.get(who); if (yours) { room.kept.delete(who); shout(room, { t: 'kept', k: who, bk: null }) }
+  ws.send(JSON.stringify({ t: 'hi', id, peers: Object.fromEntries([...room.peers].map(([k, p]) => [k, p.state])), memo: memo && { sg: memo.sg, t0: memo.t0 }, admin, kept: Object.fromEntries(room.kept), yours: yours ? yours.bk : null }))
   room.peers.set(id, me); room.dirty.set(id, { ...me.state })
   ws.on('pong', () => { me.alive = true })
   ws.on('message', (raw) => {
@@ -96,12 +98,14 @@ wss.on('connection', (ws, req) => {
   function command(m) {
     const text = typeof m.text === 'string' ? m.text.trim().slice(0, 140) : '', from = me.state.n || 'Admin'
     if (m.x === 'say' && text) for (const r of m.all ? rooms.values() : [room]) shout(r, { t: 'admin', say: text, from })
+    if (m.x === 'unbuild') { room.kept.clear(); shout(room, { t: 'kept', k: '', bk: null }) }
     if (m.x === 'kick') { const p = room.peers.get(String(m.who)); if (p && !p.admin) p.ws.close(4003, 'removed') }
   }
   ws.on('error', () => {})
   ws.on('close', () => {
     room.peers.delete(id); room.dirty.delete(id); room.left.push(id)
-    if (!room.peers.size) room.reap = setTimeout(() => { if (!room.peers.size) rooms.delete(code) }, 10 * 60e3).unref()
+    const bk = me.state.bk, k = who || 'n' + id; if (typeof bk === 'string' && bk.length >= 5 && bk.length <= 2000) { room.kept.delete(k); room.kept.set(k, { bk, n: String(me.state.n || '').slice(0, 16) }); while (room.kept.size > KEPT) room.kept.delete(room.kept.keys().next().value); shout(room, { t: 'kept', k, bk, n: room.kept.get(k).n }) }
+    if (!room.peers.size) room.reap = setTimeout(() => { if (!room.peers.size) rooms.delete(code) }, (room.kept.size ? 12 * 60 : 10) * 60e3).unref()
   })
 })
 setInterval(() => {
