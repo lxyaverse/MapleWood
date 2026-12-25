@@ -150,7 +150,7 @@ const clock = () => (Date.now() - born) / 1000, dayTime = () => clock() + DAY * 
 function begin() {
   if (playing) return; save.name = str($('name').value, 16) || 'Leaf walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); save.deco = Number(document.querySelector('[name=deco]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'welcome'; save.code = code; keepCity(code); store.set(save)
   born = Date.now(); playing = true; document.body.classList.remove('menu'); audio.start(); station(save.station || 'yt'); $('view').focus()
-  const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, true)
+  const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, true); me.actor.setPet(save.pet || ''); net.set({ pt: ['', 'cat', 'fox', 'bunny'].indexOf(save.pet || '') })
   cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Maplewood', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run, ? for every key'); jobs.wait = 5
   net.set({ n: save.name, c: save.color, d: save.deco || 0, t0: born }); net.pass = discordPass; net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
 }
@@ -297,7 +297,7 @@ function studyMenu() {
   const head = `Today: ${today()} min. Streak: ${streak(save.focus.days)} ${streak(save.focus.days) === 1 ? 'day' : 'days'}. Studying pays ${me.hold === 'laptop' ? '$1.50 a minute with your laptop out' : '$1 a minute, $1.50 with your laptop out (I)'}.`
   if (idle) return show(p ? `Focus at ${p.n}` : 'Focus', `${head} The clock runs while you sit, and waits if you get up.`, [
     ...[[25, 5], [50, 10], [90, 20]].map(([f, b]) => ({ name: `${f} minutes`, what: `Then a ${b} minute break outside`, label: 'Start', do: () => go(f, b, false) })),
-    { name: 'No timer', what: 'Count up until you finish. The break fits how long you worked', label: 'Start', do: () => go(F.f, F.b, true) }, goalRow(), tune, weekRow(),
+    ...together(), { name: 'No timer', what: 'Count up until you finish. The break fits how long you worked', label: 'Start', do: () => go(F.f, F.b, true) }, goalRow(), tune, weekRow(),
     ...(me.seat ? [{ name: 'Stand up', what: 'Or just walk off', label: 'Stand', do: standUp }] : [])])
   const rest = F.phase === 'break'
   show(rest ? 'On a break' : F.running ? `Focusing at ${p?.n || desk?.n}` : 'Paused', `${head} ${rest ? 'Walk outside for a bit.' : F.running ? 'Standing up pauses the clock.' : 'Sit down in any café or library to carry on.'}`, [
@@ -347,6 +347,7 @@ function bag() {
     { name: `Coffee to go${b.coffee ? ` (${b.coffee})` : ''}`, what: b.coffee ? 'Still hot. Cozy for four minutes, and a little quicker on your feet' : 'None left. Any café sells coffee to go', label: 'Drink', off: !b.coffee, do: sip },
     ...(b.cups || []).map((c, i) => ({ name: c.n, what: `Bought earlier. Cozy for ${Math.max(1, Math.round(c.warm / 60))} minutes${c.quick ? ', and quicker on your feet' : ''}`, label: 'Drink', do: () => { drinkCup(i); bag() } })),
     ...(b.warmers ? [{ name: `Hand warmers (${b.warmers})`, what: 'Ten cozy minutes', label: 'Use', do: () => { warmers(); bag() } }] : []),
+    { name: save.pet ? `Your ${PETS.find(p => p?.k === save.pet).n.toLowerCase()}` : 'A pet', what: save.pet ? 'Trots after you everywhere. Others see it too' : 'Adopt a cat, a fox or a bunny that follows you around', label: save.pet ? 'Change' : 'Adopt', do: petShop },
     ...(save.hat ? [{ name: 'Wool hat', what: 'You are wearing it. The chill gets to you a third slower', label: 'Worn', off: true, do: () => {} }] : []),
     ...(save.snacks ? [{ name: `Snacks (${save.snacks})`, what: 'From the cafés and stalls. Warms you a little', label: 'Eat', do: () => { eat(); bag() } }] : []),
   ])
@@ -394,7 +395,7 @@ function refreshMen() { men.length = 0; if (!menMesh) return; const add = (l) =>
 // ---- Other players -------------------------------------------------------------------------------------------
 function others(dt, t) {
   for (const [id, a] of people) {
-    const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook((s.ad ? '★ ' : '') + (str(s.n, 16) || 'Guest'), num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
+    const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook((s.ad ? '★ ' : '') + (str(s.n, 16) || 'Guest'), num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); a.actor.setPet(PETS[s.pt]?.k || ''); if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
     if (Array.isArray(s.p) && s.p.length >= 9 && s.p.every(Number.isFinite)) a.track.push(s.p.map((v, i) => i < 2 ? clamp(v, -500, 500) : i === 2 ? clamp(v, -1, 60) : i === 4 ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, places.length) : v))
     if (a.sm !== s.sm) { a.sm = s.sm; refreshMen() }
     const q = a.track.get(); if (!q) { a.actor.root.visible = false; a.first = false; continue } const fl = num(s.p[6], 0, 1023) | 0; q.frozen = !!(fl & 2); q.shovel = !!(fl & 4); q.aim = !!(fl & 8); q.sit = !!(fl & 16); q.wave = !!(fl & 32); q.hold = ['', 'cup', 'book', 'bag', 'laptop'][fl >> 6 & 7] || ''; q.wide = GEAR.shovel.val[num(s.w, 0, 2) | 0]
@@ -403,6 +404,7 @@ function others(dt, t) {
     a.s = q; const here = q.place === me.place; a.actor.root.visible = here; if (here) { inn ? a.actor.moveTo(inn.scene, indoorBody, indoor) : a.actor.moveTo(scene); a.actor.update(dt, q, t) } const d = here ? Math.hypot(q.x - me.x, q.z - me.z) : 999; a.actor.tag.material.opacity = clamp(1.6 - d / 320, 0, 1); a.actor.tag.scale.set(inn ? .95 : 1.9, inn ? .2 : .4, 1)
     const ev = (k, f) => { const v = s[k]; if (!Array.isArray(v)) return; if (a.seen[k] !== v) { const old = a.seen[k]; a.seen[k] = v; if (!a.first) f(v, Array.isArray(old) ? old : null) } }
     ev('b', (v) => { for (const b of v.slice(-4)) if (Array.isArray(b) && b.length === 7 && b.every(Number.isFinite) && b[0] > (a.ball || 0)) { a.ball = b[0]; if (!q.place && Math.hypot(b[1] - q.x, b[3] - q.z) < 14 && Math.hypot(b[4], b[5], b[6]) < 34) { launch(b, id); a.actor.throwT = 1 } } })
+    if (s.ft !== a.ft) { const was = a.ft; a.ft = s.ft; if (Array.isArray(s.ft) && s.ft[0] === 1 && !(Array.isArray(was) && was[0] === 1) && !a.first && F.phase === 'idle') hud.say(`started a ${num(s.ft[2], 1, 180) | 0} minute focus. Sit down and press E to join in.`, a.actor.name, a.actor.color) }
     ev('m', (v) => { const m = str(v[1], 100); if (m) { hud.say(m, a.actor.name, a.actor.color); a.actor.say(m) } }); ev('hb', (v) => { if (v[1] === net.id) { save.hits++; earn(v[2] ? 10 : 2); hud.say(v[2] ? `You buried ${a.actor.name} in leaves. $10` : `Hit ${a.actor.name}. $2`); audio.cash() } }); if (q.wave && !a.waved && d < 40) audio.hello(); a.waved = q.wave
     a.first = false
   }
@@ -472,7 +474,7 @@ function play(dt, now, t) {
     hud.frame({ warm: me.warm, feel: me.hot ? 'Cozy from your drink' : me.warm > .7 ? 'Cozy' : me.warm > .4 ? 'Comfy' : me.warm > .25 ? 'A bit chilly' : 'Chilly', weather: w.soon ? `Wind in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: e + '\nI  Bag' + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
     // The map changes slowly, so it is drawn a few times a second and not at all while something covers it.
     if (turn++ % 2 === 0) { const dots = [...people.values()].filter(a => a.s).map(a => { const p = places[a.s.place - 1] || a.s; return { x: p.x, z: p.z, c: a.actor.color } }), goal = inn ? null : to; map.mx = map.mz = undefined; map.draw($('mini'), ox, oz, me.yaw, 300, dots, goal); if ($('d-map').open) { map.mx = ox; map.mz = oz; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, goal) } } hud.caps[0].tick(.08) }
-  if (now > playersAt) { playersAt = now + 1000; const today = save.focus.days[dayKey()] || 0, note = (g) => Array.isArray(g) && g[0] === 2 ? (g[1] ? `studying: ${str(g[1], 40)}` : 'studying') : g === 1 ? 'on a break' : '', l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), mins: today, me: true, note: note(F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]) }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)), mins: num(net.peers.get(id)?.s.mt, 0, 1440) | 0, note: note(net.peers.get(id)?.s.g) }))].sort((a, b) => b.mins - a.mins || b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
+  if (now > playersAt) { playersAt = now + 1000; shareTimer(); const today = save.focus.days[dayKey()] || 0, note = (g) => Array.isArray(g) && g[0] === 2 ? (g[1] ? `studying: ${str(g[1], 40)}` : 'studying') : g === 1 ? 'on a break' : '', l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), mins: today, me: true, note: note(F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]) }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)), mins: num(net.peers.get(id)?.s.mt, 0, 1440) | 0, note: note(net.peers.get(id)?.s.g) }))].sort((a, b) => b.mins - a.mins || b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
 }
 let saves = 0
 function point(j) { const e = $('point'); if (!j) { e.style.opacity = 0; return } T.set(j.x, j.y ?? 3, j.z).project(camera); const back = T.z > 1; let x = T.x, y = T.y; if (back) { x = -x; y = -1 } const off = back || Math.abs(x) > .9 || Math.abs(y) > .85; if (!off) { e.style.opacity = 0; return } const m = Math.max(Math.abs(x) / .86, Math.abs(y) / .7); x /= m; y /= m; e.style.opacity = 1; e.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) rotate(${Math.atan2(x * innerWidth, y * innerHeight)}rad)` }
@@ -582,4 +584,26 @@ function goalsDialog() {
   $('goal-top').replaceChildren(...top.map((p, i) => { const li = document.createElement('li'); li.textContent = `${i + 1}. ${p.name}: ${p.mins} min`; return li }))
   $('todo-list').replaceChildren(...save.todo.map((x, i) => { const li = document.createElement('li'), c = document.createElement('input'), l = document.createElement('label'), x2 = document.createElement('button'); c.type = 'checkbox'; c.checked = !!x.d; c.id = 'todo-' + i; l.htmlFor = c.id; l.textContent = x.t; c.onchange = () => { x.d = c.checked ? 1 : 0; if (c.checked) audio.pop(1100, 1, .08, .12); store.set(save); goalsDialog() }; x2.type = 'button'; x2.className = 'forget'; x2.textContent = 'Remove'; x2.onclick = () => { save.todo.splice(i, 1); store.set(save); goalsDialog() }; li.className = x.d ? 'done' : ''; li.append(c, l, x2); return li }))
   $('todo-count').textContent = save.todo.length ? `${save.todo.filter(x => x.d).length} of ${save.todo.length} done` : 'Nothing yet. Add what you want to get done today.'
+}
+
+// ---- Pets ---------------------------------------------------------------------------------------------------------
+const PETS = [null, { k: 'cat', n: 'Cat', price: 50, what: 'Ginger, curious, naps while you study' }, { k: 'fox', n: 'Fox', price: 70, what: 'A little red fox with a white-tipped tail' }, { k: 'bunny', n: 'Bunny', price: 40, what: 'Hops after you, ears up' }]
+function petShop() {
+  if (!Array.isArray(save.pets)) save.pets = []
+  show('Pets', `You have $${Math.floor(save.cash)}. A pet follows you through the forest and into cafés, and everyone in your city sees it. Adopt once, keep it for good.`, [
+    ...PETS.slice(1).map((p, i) => { const own = save.pets.includes(p.k), on = save.pet === p.k; return own ? { name: p.n, what: on ? 'With you now' : p.what, label: on ? 'With you' : 'Bring', off: on, do: () => setPet(p.k) } : { name: p.n, what: p.what, label: `$${p.price}`, off: save.cash < p.price, do: () => { if (spend(p.price)) { save.pets.push(p.k); setPet(p.k); hud.big(`You adopted a ${p.n.toLowerCase()}`, 'It follows you everywhere now.') } } } }),
+    ...(save.pet ? [{ name: 'Leave your pet at home', what: 'It waits for you. Bring it back any time', label: 'Home', do: () => setPet('') }] : []),
+  ])
+}
+function setPet(k) { save.pet = k; me.actor.setPet(k); net.set({ pt: PETS.findIndex(p => p?.k === k) }); store.set(save); if ($('d-offer').open) petShop() }
+
+// ---- Studying together ----------------------------------------------------------------------------------------
+// Your timer goes to everyone in the city, so a friend can fall in step with it: same minutes, same break.
+let sharedFt = ''
+function shareTimer() { const ft = F.phase === 'idle' || F.counting || !F.running ? 0 : [F.phase === 'focus' ? 1 : 2, Math.round(F.endsAt), F.f, F.b], k = JSON.stringify(ft); if (k !== sharedFt) { sharedFt = k; net.set({ ft }) } }
+function together() {
+  const now = Date.now(), rows = []
+  for (const [id, a] of people) { const ft = net.peers.get(id)?.s.ft; if (!Array.isArray(ft) || ft[0] !== 1) continue; const ends = num(ft[1], now, now + 3 * 3600e3), f = num(ft[2], 1, 180) | 0, b = num(ft[3], 1, 60) | 0, left = Math.round((ends - now) / 60e3); if (left < 1) continue
+    rows.push({ name: `Study with ${a.actor.name}`, what: `${left} of ${f} minutes left, then a ${b} minute break together`, label: 'Join', do: () => { F.join('focus', ends, f, b, Date.now()); desk = inn?.place || benchDesk(); tunes(); hud.say(`In step with ${a.actor.name}. ${left} minutes to go.`); studyMenu() } }) }
+  return rows.slice(0, 3)
 }

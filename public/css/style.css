@@ -96,3 +96,4 @@ h1{text-shadow:4px 4px 0 #6b3d1f,8px 8px 0 rgba(20,15,11,.55);letter-spacing:.01
 #signins{grid-template-columns:repeat(auto-fit,96px);gap:12px}#signin,#signin-g{border-radius:20px;font-size:14px;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.3)}#signin svg,#signin-g svg{width:30px;height:30px}
 #start #signins a#signin,#start #signins a#signin-g{border-radius:20px!important}
 #signins{grid-template-columns:1fr 1fr;justify-content:stretch;gap:10px}#signins:has(a[hidden]){grid-template-columns:1fr}#start #signins a#signin,#start #signins a#signin-g{flex-direction:row;aspect-ratio:auto;min-height:54px;gap:10px;font-size:16px;border-radius:12px!important}#signin svg,#signin-g svg{width:22px;height:22px}
+#focus{top:78px}
