@@ -1,5 +1,7 @@
 # Maplewood
 
+![Maplewood: a calm, blocky autumn study town](docs/banner.png)
+
 **Play: https://maplewood.onrender.com**
 
 A calm, blocky multiplayer study town in a golden autumn forest, laid out on the real map of Midtown Manhattan,
