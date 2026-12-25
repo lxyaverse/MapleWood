@@ -452,7 +452,7 @@ function look(dt, t) {
 function street(dt, t, sec) {
   flyBalls(dt); look(dt, t); cull(camera); const f = playing ? me : { x: camera.position.x, z: camera.position.z - 25 }, block = []; block.x = f.x; block.z = f.z; if (playing) block.push([me.x, me.z]); for (const a of people.values()) if (a.s && !a.s.place) block.push([a.s.x, a.s.z])
   traffic.update(t, dt, .36, block, snow); traffic.tracks(f.x, f.z, snow, dt); props.walk(t, snow, f.x, f.z); props.setSignals(avenueGreen(t), amber(t)); wear(dt)
-  snow.fall(dt, sky.weather.fall, f.x, f.z); snow.upload(renderer, tSnow); sky.update(dt, dayTime(), camera, f, sky.px || 700, weatherAt(sec)); ground.follow(f.x, f.z); puffs.u.col.value.copy(sky.fill.color).lerp(sky.sun.color, .3).multiplyScalar(lerp(1.15, .75, sky.night)); puffs.update(dt); nature.update(dt, t, f, sky.night, sky.weather, sky.px || 700); if (playing) wild.update(dt, t, me, me.speed > 5.2, sky.night); if (build.doorList.length) build.doors(dt, [me, ...[...people.values()].map(p => p.actor.root.position)]); build.fire(dt, me, sky.px || 700); build.tick(dt)
+  snow.fall(dt, sky.weather.fall, f.x, f.z); snow.upload(renderer, tSnow); sky.update(dt, dayTime(), camera, f, sky.px || 700, weatherAt(sec)); ground.follow(f.x, f.z); puffs.u.col.value.copy(sky.fill.color).lerp(sky.sun.color, .3).multiplyScalar(lerp(1.15, .75, sky.night)); puffs.update(dt); nature.update(dt, t, f, sky.night, sky.weather, sky.px || 700); if (playing) wild.update(dt, t, me, me.speed > 5.2, sky.night); if (build.doorList.length) build.doors(dt, [me, ...[...people.values()].map(p => p.actor.root.position)]); build.fire(dt, me, sky.px || 700); build.tick(dt); if (build.count && (build.version !== flatV || t > flatAt)) flattenBuilds(t)
   if (frames++ % (lean ? 16 : [9, 4, 2][quality]) === 0) renderer.shadowMap.needsUpdate = true; approach()
 }
 // A few steps from a door the room behind it is made ready, a little each frame, so going in does not stop the picture.
@@ -868,17 +868,17 @@ function lanterns(light) {
 function blockSeat() {
   if (!build?.count || inn) return null; const cx = Math.floor(me.x), cz = Math.floor(me.z), fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw); let best = null, score = -2
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]) for (let y = Math.floor(me.y + .1); y >= Math.floor(me.y) - 1 && y >= 0; y--) {
-    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || BLOCKS[b.t].door || BLOCKS[b.t].table || BLOCKS[b.t].water || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
+    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || BLOCKS[b.t].door || BLOCKS[b.t].table || BLOCKS[b.t].water || BLOCKS[b.t].hot || BLOCKS[b.t].deco || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
     // A chair: sit in the middle of it, facing the way it faces.
     const chair = BLOCKS[b.t].rot, top = y + heightOf(b.t); if ((!dx && !dz && chair === undefined) || top < me.y + (chair !== undefined ? -.15 : .3) || top > me.y + 1.25) continue; const sx = chair !== undefined ? x + .5 : x + .5 - dx * .3, sz = chair !== undefined ? z + .5 : z + .5 - dz * .3, d = Math.hypot(sx - me.x, sz - me.z); if (d > 1.6) continue
-    const k = (chair !== undefined ? 1.5 : dx * fx + dz * fz) - d * .3; if (k > score && ![...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - sx, a.s.z - sz) < .5)) { score = k; best = { x: sx, z: sz, y: top, yaw: chair !== undefined ? chair * Math.PI / 2 : Math.atan2(dx, dz), d, chair: chair !== undefined } }
+    const k = (chair !== undefined ? 1.5 : dx * fx + dz * fz) - d * .3; if (k > score && ![...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - sx, a.s.z - sz) < .5)) { score = k; best = { x: sx, z: sz, y: top, yaw: chair !== undefined ? chair * Math.PI / 2 : Math.atan2(dx, dz), d, chair: chair !== undefined, n: BLOCKS[b.t].n.toLowerCase() } }
   }
   return best
 }
 function sitBlock(s) {
   if (building) toggleBuild(false); const own = build.at(Math.floor(s.x), Math.ceil(s.y) - 1, Math.floor(s.z))?.o === 'me', bench = { x: s.x, z: s.z, yaw: s.yaw, park: own ? 'your build' : 'a build' }
   me.seat = { x: s.x, z: s.z, y: s.y, yaw: s.yaw, bench, out: { x: me.x, z: me.z, y: me.y } }; me.x = s.x; me.z = s.z; me.yaw = s.yaw; me.y = s.y; me.hop = 0; me.vx = me.vz = 0; me.gy = undefined
-  hud.say(s.chair ? `Sitting on ${own ? 'your' : 'a'} chair. Press E to study here.` : own ? 'Sitting on your build. Press E to study here.' : 'Sitting on the edge. Press E to study here.')
+  hud.say(s.chair ? `Sitting on ${own ? 'your' : 'a'} ${s.n || 'chair'}. Press E to study here.` : own ? 'Sitting on your build. Press E to study here.' : 'Sitting on the edge. Press E to study here.')
 }
 // A sapling becomes a little maple: a birch trunk and a crown of leaves, all blocks you can change. It waits if there is no room.
 const LEAF = ['gold', 'rust', 'bloom'].map(k => BLOCKS.findIndex(b => b.k === k)), LOG = BLOCKS.findIndex(b => b.k === 'birch')
@@ -940,3 +940,12 @@ function openGift(gf) {
 // A pasted build turned a quarter round k times, then moved back so its corner is at 0, 0.
 let planTurn = 0
 function turnPlan(list, k) { if (!k) return list; let out = list.map(([x, y, z, t]) => { for (let i = 0; i < k; i++) [x, z] = [z, -x]; return [x, y, z, turned(t, k)] }); let x0 = 1e9, z0 = 1e9; for (const b of out) { x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[2]) } return out.map(([x, y, z, t]) => [x - x0, y, z - z0, t]) }
+// Leaves never pile up on or under what people build: every block on the ground keeps its patch pressed flat, as footsteps do,
+// so low things (log benches, campfires, slabs) are not buried. Leaves keep settling, so it is gone over again every few seconds.
+let flatV = -1, flatAt = 0
+function flattenBuilds(t) {
+  flatV = build.version; flatAt = t + 4; const H = snow.H, seen = new Set()
+  for (const list of build.owners.values()) for (const b of list) { if (b[1] !== 0) continue; const k = b[0] * 4096 + b[2]; if (seen.has(k)) continue; seen.add(k); let changed = false
+    for (let u = -.125; u < 1.2; u += .25) for (let v = -.125; v < 1.2; v += .25) { const i = snow.i(b[0] + u, b[2] + v); if (i >= 0 && H[i] > 4) { H[i] = i * 7 & 3; changed = true } }
+    if (changed) snow.touch(b[0] + .5, b[2] + .5, 1) }
+}
