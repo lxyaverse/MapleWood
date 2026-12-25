@@ -32,7 +32,7 @@ try {
     const x = await player('busy'), y = await player('busy'), z = await player('quiet'); x.send({ n: 'Secret name', g: [2, 'notes'] }); y.send({ g: 1 }); await wait(200)
     const r = await get('/cities'), l = JSON.parse(r.body.toString()).cities, at = (c) => l.findIndex(e => e.code === c); assert.equal(r.h['cache-control'], 'no-store')
     assert.deepEqual(l[at('busy')], { code: 'busy', here: 2, studying: 1 }); assert.deepEqual(l[at('quiet')], { code: 'quiet', here: 1, studying: 0 }); assert.ok(at('busy') < at('quiet'))
-    assert.ok(at('midtown') >= 0, 'midtown is always offered'); assert.ok(!r.body.toString().includes('Secret')); assert.ok(l.every(e => e.here > 0 || e.code === 'midtown'), 'only cities with people in them')
+    assert.ok(at('welcome') >= 0, 'welcome is always offered'); assert.ok(!r.body.toString().includes('Secret')); assert.ok(l.every(e => e.here > 0 || e.code === 'welcome'), 'only cities with people in them')
     x.ws.close(); y.ws.close(); z.ws.close(); await wait(150); assert.ok(!JSON.parse((await get('/cities')).body.toString()).cities.some(e => e.code === 'busy'), 'an empty city leaves the list')
   })
   await test('big files arrive packed for browsers that can unpack them, plain for the rest', async () => { const raw = await get('/data/city.json'), br = await get('/data/city.json', { 'accept-encoding': 'gzip, deflate, br' }); assert.equal(raw.h['content-encoding'], undefined); assert.equal(br.h['content-encoding'], 'br'); assert.ok(br.body.length < raw.body.length / 3); assert.ok(zlib.brotliDecompressSync(br.body).equals(raw.body)); assert.notEqual(raw.h.etag, br.h.etag) })

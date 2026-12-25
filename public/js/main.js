@@ -26,7 +26,7 @@ import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
 
 const KEY = 'snowday.v1', store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch { } } }
-const saved = store.get(), save = { name: '', color: Math.random() * 7 | 0, cash: 20, hits: 0, jobs: 0, snacks: 0, read: 0, stamps: 0, tried: [], shifts: 0, quality: null, ...saved, gear: { boots: 0, shovel: 0, ...saved.gear }, bag: { laptop: 1, coffee: 1, ...saved.bag } }; delete save.up; delete save.sled; delete save.area
+const saved = store.get(); if (saved.code === 'midtown') saved.code = 'welcome'; const save = { name: '', color: Math.random() * 7 | 0, cash: 20, hits: 0, jobs: 0, snacks: 0, read: 0, stamps: 0, tried: [], shifts: 0, quality: null, ...saved, gear: { boots: 0, shovel: 0, ...saved.gear }, bag: { laptop: 1, coffee: 1, ...saved.bag } }; delete save.up; delete save.sled; delete save.area
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches
 // Laptops with built-in graphics start on Medium; a separate graphics card gets High.
 const gpu = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return n } catch { return '' } })()
@@ -65,8 +65,8 @@ function cityDialog() {
   const part = (title, rows, empty) => { const h = document.createElement('h3'); h.textContent = title; if (!rows.length) { const p = document.createElement('p'); p.textContent = empty; return [h, p] } const u = document.createElement('ul'); u.append(...rows); return [h, u] }
   box.replaceChildren(
     ...part('Open now', openNow.filter(o => o.here > 0).map(o => row(o.code, here(o.code) + (mine.has(o.code) ? '. One of yours' : ''))), 'Nobody is out right now. The town is always open, or make a city of your own.'),
-    ...part('Your cities', save.cities.map(x => row(x.c, `${x.m ? 'Made by you' : 'Visited'} ${ago(x.t)}. ${here(x.c)}`, x.c !== 'midtown')), 'Cities you make or go out in show up here.'),
-    ...(mine.has('midtown') || open.get('midtown')?.here ? [] : part('Everyone starts in', [row('midtown', here('midtown'))], '')))
+    ...part('Your cities', save.cities.map(x => row(x.c, `${x.m ? 'Made by you' : 'Visited'} ${ago(x.t)}. ${here(x.c)}`, x.c !== 'welcome')), 'Cities you make or go out in show up here.'),
+    ...(mine.has('welcome') || open.get('welcome')?.here ? [] : part('Everyone starts in', [row('welcome', here('welcome'))], '')))
 }
 $('cities-all').onclick = () => { cityDialog(); $('d-cities').showModal(); openCities() }
 $('city-new').onclick = () => {
@@ -75,7 +75,7 @@ $('city-new').onclick = () => {
   keepCity(c, true); store.set(save); $('code').value = c; $('code').dispatchEvent(new Event('input')); cityDialog(); $('d-cities').close(); openCities()
   status(`Your new city is ${c}. ${account.ok ? 'Go out into the forest' : 'Sign in with Discord'}, then send friends the code.`)
 }
-const pickedCity = () => { const c = cityOf($('code').value) || 'midtown'; for (const b of $('city-list').children) b.setAttribute('aria-pressed', b.dataset.code === c) }
+const pickedCity = () => { const c = cityOf($('code').value) || 'welcome'; for (const b of $('city-list').children) b.setAttribute('aria-pressed', b.dataset.code === c) }
 const openCities = async () => {
   if (playing || document.hidden) return; const r = await fetch('/cities', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (!Array.isArray(r?.cities) || playing) return
   openNow = r.cities.filter(c => c && typeof c.code === 'string' && cityOf(c.code) === c.code).slice(0, 12); if ($('d-cities').open) cityDialog()
@@ -131,7 +131,8 @@ async function boot() {
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
   const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); U.tLight.value = light.texture(); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
-  size(); wire(); net.onjoin = join; net.onleave = leave; net.onstatus = () => { playersAt = 0; if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
+  size(); wire(); net.onjoin = join; net.onleave = leave; net.onadmin = (m) => { if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
+net.onstatus = () => { playersAt = 0; if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
   status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Maplewood and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? 'Sign in with Discord to go out. The city is open to Discord accounts only.' : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : location.reload() })
 }
 function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.1, 1.6][quality]) * tuner.scale; renderer.setPixelRatio(d); renderer.setSize(w, h, false); post.setPixelRatio(d); post.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const f = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); if (props) props.glowU.px.value = f; puffs.u.px.value = f; sky.px = f }
@@ -141,9 +142,9 @@ const clock = () => (Date.now() - born) / 1000, dayTime = () => clock() + DAY * 
 
 // ---- Joining and leaving -------------------------------------------------------------------------------------
 function begin() {
-  if (playing) return; save.name = str($('name').value, 16) || 'Leaf walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); save.deco = Number(document.querySelector('[name=deco]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'midtown'; save.code = code; keepCity(code); store.set(save)
+  if (playing) return; save.name = str($('name').value, 16) || 'Leaf walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); save.deco = Number(document.querySelector('[name=deco]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'welcome'; save.code = code; keepCity(code); store.set(save)
   born = Date.now(); playing = true; document.body.classList.remove('menu'); audio.start(); station(save.station || 'yt'); $('view').focus()
-  const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, false)
+  const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, true)
   cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Maplewood', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run, ? for every key'); jobs.wait = 5
   net.set({ n: save.name, c: save.color, d: save.deco || 0, t0: born }); net.pass = discordPass; net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
 }
@@ -377,13 +378,13 @@ function refreshMen() { men.length = 0; if (!menMesh) return; const add = (l) =>
 // ---- Other players -------------------------------------------------------------------------------------------
 function others(dt, t) {
   for (const [id, a] of people) {
-    const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook(str(s.n, 16) || 'Guest', num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
+    const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook((s.ad ? '★ ' : '') + (str(s.n, 16) || 'Guest'), num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
     if (Array.isArray(s.p) && s.p.length >= 9 && s.p.every(Number.isFinite)) a.track.push(s.p.map((v, i) => i < 2 ? clamp(v, -500, 500) : i === 2 ? clamp(v, -1, 60) : i === 4 ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, places.length) : v))
     if (a.sm !== s.sm) { a.sm = s.sm; refreshMen() }
     const q = a.track.get(); if (!q) { a.actor.root.visible = false; a.first = false; continue } const fl = num(s.p[6], 0, 1023) | 0; q.frozen = !!(fl & 2); q.shovel = !!(fl & 4); q.aim = !!(fl & 8); q.sit = !!(fl & 16); q.wave = !!(fl & 32); q.hold = ['', 'cup', 'book', 'bag', 'laptop'][fl >> 6 & 7] || ''; q.wide = GEAR.shovel.val[num(s.w, 0, 2) | 0]
     // Their boots and shovel move the same snow here that they move on their screen.
     const o = a.s; if (o && !q.place && !o.place) { const d = Math.hypot(q.x - o.x, q.z - o.z); if (d < 8 && (a.step = (a.step || 0) - d) < 0) { a.step = 1.1; snow.press(q.x, q.z, .17, .42) } } if (q.shovel && !q.place && (a.dig = (a.dig || 0) - dt) < 0) { a.dig = .42; snow.shovel(q.x, q.z, q.yaw, q.wide) }
-    a.s = q; const here = q.place === me.place; a.actor.root.visible = here; if (here) { inn ? a.actor.moveTo(inn.scene, indoorBody, indoor) : a.actor.moveTo(scene); a.actor.update(dt, q, t) } const d = here ? Math.hypot(q.x - me.x, q.z - me.z) : 999; a.actor.tag.material.opacity = clamp(1.4 - d / 170, 0, 1); a.actor.tag.scale.set(inn ? 1.7 : 3.4, inn ? .355 : .71, 1)
+    a.s = q; const here = q.place === me.place; a.actor.root.visible = here; if (here) { inn ? a.actor.moveTo(inn.scene, indoorBody, indoor) : a.actor.moveTo(scene); a.actor.update(dt, q, t) } const d = here ? Math.hypot(q.x - me.x, q.z - me.z) : 999; a.actor.tag.material.opacity = clamp(1.6 - d / 320, 0, 1); a.actor.tag.scale.set(inn ? 1.7 : 3.4, inn ? .355 : .71, 1)
     const ev = (k, f) => { const v = s[k]; if (!Array.isArray(v)) return; if (a.seen[k] !== v) { const old = a.seen[k]; a.seen[k] = v; if (!a.first) f(v, Array.isArray(old) ? old : null) } }
     ev('b', (v) => { for (const b of v.slice(-4)) if (Array.isArray(b) && b.length === 7 && b.every(Number.isFinite) && b[0] > (a.ball || 0)) { a.ball = b[0]; if (!q.place && Math.hypot(b[1] - q.x, b[3] - q.z) < 14 && Math.hypot(b[4], b[5], b[6]) < 34) { launch(b, id); a.actor.throwT = 1 } } })
     ev('m', (v) => { const m = str(v[1], 100); if (m) hud.say(m, a.actor.name, a.actor.color) }); ev('hb', (v) => { if (v[1] === net.id) { save.hits++; earn(v[2] ? 10 : 2); hud.say(v[2] ? `You buried ${a.actor.name} in leaves. $10` : `Hit ${a.actor.name}. $2`); audio.cash() } }); if (q.wave && !a.waved && d < 40) audio.hello(); a.waved = q.wave
@@ -435,7 +436,7 @@ const stats = { fps: 60, ms: 16, cpu: 5 }; let frames = 0, lean = false; const t
 function frame(now, once) {
   const dt = once ? .016 : clamp((now - last) / 1000, .001, .1); const raw = now - last; if (!once) { stats.ms += (raw - stats.ms) * .04; stats.fps = 1000 / stats.ms } last = now
   const t = Date.now() / 1000, sec = clock(); U.uTime.value = t % 3600; sky.weather = weatherAt(sec)
-  if (playing) { if (!once) control(dt); me.actor.update(dt, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, speed: me.speed, frozen: me.frozen > 0, shovel: me.shovel, aim: input.aim > 0, sit: !!me.seat, wave: me.wave > 0, hold: holding() }, t); }
+  if (playing) { if (!once) control(dt); me.actor.update(dt, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, speed: me.speed, frozen: me.frozen > 0, shovel: me.shovel, aim: input.aim > 0, sit: !!me.seat, wave: me.wave > 0, hold: holding() }, t); if (me.actor.tag) me.actor.tag.scale.set(inn ? 1.7 : 3.4, inn ? .355 : .71, 1); }
   others(dt, t); inn ? within(dt, t, sec) : street(dt, t, sec); if (playing) { play(dt, now, t); publish(now) } else cap.tick(dt); post.render()
   // Machines that cannot keep up get fewer pixels before they get a slideshow. If pixels were not the problem, they do without the glow.
   if (!once && playing && rest < 20 && tuner.feed(raw)) { if (tuner.scale < .7) post.enabled = false; size() } else if (!lean && tuner.done && tuner.scale > .7 && stats.cpu > 9) { lean = true; post.enabled = false }
@@ -462,7 +463,7 @@ function point(j) { const e = $('point'); if (!j) { e.style.opacity = 0; return 
 
 // ---- Input ---------------------------------------------------------------------------------------------------
 function release() { if (document.pointerLockElement) document.exitPointerLock(); input.keys.clear(); input.aim = 0 }
-function open(id) { release(); if (id === 'd-places') list(); if (id === 'd-help') { $('here-row').hidden = !playing; $('here-code').textContent = save.code || 'midtown'; leaveArmed = false; $('leave').textContent = 'Leave city' } $(id).showModal() }
+function open(id) { release(); if (id === 'd-places') list(); if (id === 'd-help') { $('here-row').hidden = !playing; $('here-code').textContent = save.code || 'welcome'; leaveArmed = false; $('leave').textContent = 'Leave city' } $(id).showModal() }
 // Every key in one place: ? or Ctrl + / opens the guide at its key list, in the city or on the first screen.
 function keysHelp() { open('d-help'); const go = () => { const d = $('d-help'); d.scrollTop += $('h-keys').getBoundingClientRect().top - d.getBoundingClientRect().top - 12 }; go(); requestAnimationFrame(go) }
 // Leaving the city goes back to the first screen, where All cities has every city to join or make. Asked twice, so a stray tap does not end a focus session.
@@ -470,7 +471,7 @@ let leaveArmed = false
 function leaveCity(e) {
   const b = e?.currentTarget || $('leave'), idle = b.id === 'b-leave' ? 'Leave' : 'Leave city'
   if (!leaveArmed) { leaveArmed = true; b.classList.add('armed'); b.textContent = F.running ? 'Timer stops. Leave?' : 'Sure? Tap again'; setTimeout(() => { if (leaveArmed) { leaveArmed = false; b.classList.remove('armed'); b.textContent = idle } }, 4000); return }
-  if (F.running) F.stop(Date.now()); store.set(save); const q = new URLSearchParams(location.search); q.delete('signin'); q.set('city', save.code || 'midtown'); location.href = location.pathname + '?' + q
+  if (F.running) F.stop(Date.now()); store.set(save); const q = new URLSearchParams(location.search); q.delete('signin'); q.set('city', save.code || 'welcome'); location.href = location.pathname + '?' + q
 }
 
 // Every place you can walk into, nearest first.
@@ -498,7 +499,7 @@ function wire() {
   if (inDiscord) {
     outsideLinks()
     setInterval(() => {
-      const where = inn?.place?.n, code = save.code || 'midtown', focusing = F.phase !== 'idle' && F.phase !== 'break'
+      const where = inn?.place?.n, code = save.code || 'welcome', focusing = F.phase !== 'idle' && F.phase !== 'break'
       const what = !playing ? 'Choosing a city' : focusing ? `Studying at ${desk?.n || where || 'a café'}` : F.phase === 'break' ? 'On a study break' : where ? `At ${where}` : me?.onIce ? 'Skating at Bryant Park' : 'Walking through the autumn forest'
       presence(what, playing ? `City: ${code}` : 'Maplewood', playing ? 1 + net.peers.size : 0, born || Date.now())
     }, 3000)
@@ -514,9 +515,16 @@ function wire() {
   view.addEventListener('pointerdown', (e) => { if (!playing) return; view.focus(); if (e.pointerType === 'mouse') { if (document.pointerLockElement !== view) { try { view.requestPointerLock()?.catch?.(() => {}) } catch { } drag = [e.clientX, e.clientY] } if (e.button === 0 && !inn) act(true) } else { drag = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId) } })
   addEventListener('pointermove', (e) => { if (!playing) return; if (document.pointerLockElement === view) turn(e.movementX, e.movementY, .0023); else if (drag) { turn(e.clientX - drag[0], e.clientY - drag[1], .0052); drag = [e.clientX, e.clientY] } }); addEventListener('pointerup', (e) => { drag = null; if (e.pointerType === 'mouse' && playing && input.aim) act(false) })
   view.addEventListener('contextmenu', e => e.preventDefault())
+  $('b-admin').onclick = (e) => { e.currentTarget.blur(); adminList(); open('d-admin') }; $('ad-here').onclick = () => announce(false); $('ad-all').onclick = () => announce(true)
   for (const k of ['places', 'map', 'radio', 'help']) $('b-' + k).onclick = (e) => { e.currentTarget.blur(); open('d-' + k) }; $('b-study').onclick = (e) => { e.currentTarget.blur(); studyHere() }; for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => view.focus())
   for (const k of ['own', 'yt', 'off']) $('r-' + k).onclick = () => station(k);  $('r-mute').onclick = (e) => { audio.mute(!audio.muted); const sa = document.querySelector('#yt audio'); if (sa) sa.muted = audio.muted; e.currentTarget.textContent = audio.muted ? 'Unmute' : 'Mute everything' }; $('quality').value = String(quality); $('quality').onchange = (e) => { save.quality = Number(e.target.value); store.set(save); location.reload() }
   const st = $('stick'), knob = st.firstElementChild, mv = (e) => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - 62) / 48, y = (e.clientY - r.top - 62) / 48; const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l; input.stick = [x, y]; knob.style.transform = `translate(${x * 40}px,${y * 40}px)` }; st.addEventListener('pointerdown', (e) => { st.setPointerCapture(e.pointerId); mv(e) }); st.addEventListener('pointermove', (e) => { if (st.hasPointerCapture(e.pointerId)) mv(e) }); for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, () => { input.stick = [0, 0]; knob.style.transform = '' })
   $('t-act').addEventListener('pointerdown', () => act(true)); for (const n of ['pointerup', 'pointercancel']) $('t-act').addEventListener(n, () => act(false)); $('t-use').onclick = use; $('t-eat').onclick = eat; $('t-bag').onclick = bag; $('t-dig').addEventListener('pointerdown', () => { input.shovel = true }); for (const n of ['pointerup', 'pointercancel']) $('t-dig').addEventListener(n, () => { input.shovel = false }); $('t-jump').addEventListener('pointerdown', () => { input.keys.add('Space'); setTimeout(() => input.keys.delete('Space'), 120) }); addEventListener('pagehide', () => { save.timer = { f: F.f, b: F.b, open: F.open }; store.set(save) })
 }
 boot().catch((e) => { console.error(e); status(/WebGL/i.test(String(e)) ? 'This browser could not start 3D graphics. Turn on hardware acceleration, or try another browser.' : 'The city could not load. Check your connection and refresh. ' + (e.message || '')) })
+
+// Admin tools: announcements, and a list of everyone here to go to or send out. The server checks every request.
+function announce(all) { const t = str($('ad-msg').value, 140).trim(); if (!t) return; net.command({ x: 'say', all, text: t }); $('ad-msg').value = ''; hud.say(all ? 'Sent to every city' : 'Sent to this city') }
+function adminList() { const l = $('ad-people'); l.replaceChildren(); if (!people.size) { const p = document.createElement('p'); p.textContent = 'Nobody else is in this city right now.'; l.append(p); return }
+  for (const [id, a] of people) { const r = document.createElement('div'); r.className = 'ad-row'; const n = document.createElement('span'); n.textContent = a.actor.name; const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Go to'; go.onclick = () => { const q = a.s; if (!q) return; if (inn || q.place) { hud.say('You can only go to people outside.'); return } me.x = q.x + 1.5; me.z = q.z; me.y = q.y; $('d-admin').close() }
+    const out = document.createElement('button'); out.type = 'button'; out.textContent = 'Send out'; out.onclick = () => { net.command({ x: 'kick', who: id }); r.remove() }; r.append(n, go, out); l.append(r) } }

@@ -17,11 +17,11 @@ const server = http.createServer((req, res) => {
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { res.writeHead(400).end(); return }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.peers.size, 0) })); return }
   // The cities open right now, busiest first, for the first screen to offer. Codes and head counts only, never names.
-  // Maplewood, the city everyone starts in, is always on the list.
+  // welcome, the city everyone starts in, is always on the list.
   if (p === '/cities') {
     const list = [...rooms].filter(([, r]) => r.peers.size).map(([code, r]) => ({ code, here: r.peers.size, studying: [...r.peers.values()].filter(q => Array.isArray(q.state.g) && q.state.g[0] === 2).length }))
-    if (!list.some(c => c.code === 'midtown')) list.push({ code: 'midtown', here: 0, studying: 0 })
-    list.sort((a, b) => b.here - a.here || (b.code === 'midtown') - (a.code === 'midtown') || a.code.localeCompare(b.code))
+    if (!list.some(c => c.code === 'welcome')) list.push({ code: 'welcome', here: 0, studying: 0 })
+    list.sort((a, b) => b.here - a.here || (b.code === 'welcome') - (a.code === 'welcome') || a.code.localeCompare(b.code))
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ cities: list.slice(0, 12) })); return
   }
   if (p.startsWith('/auth/')) { auth.handle(req, res, p).catch(() => { if (!res.headersSent) res.writeHead(500).end() }); return }
@@ -35,12 +35,16 @@ const server = http.createServer((req, res) => {
 // A room holds one presence object per player. Clients send patches; the server merges them and
 // rebroadcasts each tick. The last known street state is kept so a returning player finds the city as it was.
 const rooms = new Map()
+// Admins are Discord ids listed in ADMIN_DISCORD_IDS. Only the server decides who is one; a player cannot claim it.
+const ADMINS = new Set((process.env.ADMIN_DISCORD_IDS || '').split(',').map(s => s.trim()).filter(Boolean))
+const isAdmin = (user) => user ? ADMINS.has(String(user.id)) : !auth.on && process.env.ADMIN_LOCAL === '1'
+const shout = (r, m) => { const s = JSON.stringify(m); for (const p of r.peers.values()) if (p.ws.readyState === 1) p.ws.send(s) }
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
 const KEY = /^[a-z][a-z0-9]{0,7}$/i
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG })
 
 wss.on('connection', (ws, req) => {
-  const code = (new URL(req.url, 'http://x').searchParams.get('room') || 'midtown').toLowerCase()
+  const code = (new URL(req.url, 'http://x').searchParams.get('room') || 'welcome').toLowerCase()
   if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(code)) return ws.close(4000, 'bad room')
   // With sign-in on, only signed-in players get in, only from this site, and always under their Discord name.
   // Inside Discord the game is on Discord's own address and brings its pass by hand, so where it comes from does not matter there.
@@ -50,9 +54,9 @@ wss.on('connection', (ws, req) => {
   if (!room) rooms.set(code, room = { peers: new Map(), dirty: new Map(), left: [], memo: null })
   clearTimeout(room.reap)
   if (room.peers.size >= MAX_PLAYERS) return ws.close(4001, 'room full')
-  const id = crypto.randomBytes(6).toString('hex'), me = { ws, state: user ? { n: user.n } : {}, tokens: 60, last: Date.now(), alive: true, user }
+  const id = crypto.randomBytes(6).toString('hex'), admin = isAdmin(user), me = { ws, state: { ...(user ? { n: user.n } : {}), ...(admin ? { ad: 1 } : {}) }, tokens: 60, last: Date.now(), alive: true, user, admin }
   const memo = room.peers.size === 0 && room.memo && Date.now() - room.memo.at < 10 * 60e3 ? room.memo : null
-  ws.send(JSON.stringify({ t: 'hi', id, peers: Object.fromEntries([...room.peers].map(([k, p]) => [k, p.state])), memo: memo && { sg: memo.sg, t0: memo.t0 } }))
+  ws.send(JSON.stringify({ t: 'hi', id, peers: Object.fromEntries([...room.peers].map(([k, p]) => [k, p.state])), memo: memo && { sg: memo.sg, t0: memo.t0 }, admin }))
   room.peers.set(id, me); room.dirty.set(id, { ...me.state })
   ws.on('pong', () => { me.alive = true })
   ws.on('message', (raw) => {
@@ -60,6 +64,8 @@ wss.on('connection', (ws, req) => {
     if (me.tokens < 1) return; me.tokens--
     let m; try { m = JSON.parse(raw) } catch { return }
     if (!isObj(m)) return
+    if ('x' in m) { if (me.admin) command(m); return }
+    delete m.ad
     if (me.user && 'n' in m) m.n = me.user.n
     const next = { ...me.state }
     for (const [k, v] of Object.entries(m)) { if (!KEY.test(k)) return; if (v === null) delete next[k]; else next[k] = v }
@@ -68,6 +74,12 @@ wss.on('connection', (ws, req) => {
     room.dirty.set(id, { ...(room.dirty.get(id) || {}), ...m })
     if (typeof next.sg === 'string' || typeof next.t0 === 'number') room.memo = { sg: next.sg, t0: next.t0, at: now }
   })
+  // What an admin can do: speak to this city or to every city, and send someone out of a city.
+  function command(m) {
+    const text = typeof m.text === 'string' ? m.text.trim().slice(0, 140) : '', from = me.state.n || 'Admin'
+    if (m.x === 'say' && text) for (const r of m.all ? rooms.values() : [room]) shout(r, { t: 'admin', say: text, from })
+    if (m.x === 'kick') { const p = room.peers.get(String(m.who)); if (p && !p.admin) p.ws.close(4003, 'removed') }
+  }
   ws.on('error', () => {})
   ws.on('close', () => {
     room.peers.delete(id); room.dirty.delete(id); room.left.push(id)
