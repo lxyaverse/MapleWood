@@ -124,6 +124,8 @@ export const catOf = (t) => { const b = BLOCKS[t]; return b.plant || b.water || 
 export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot : isPlant(t) ? t - BLOCKS[t].stage : t
 // Turned for someone looking along yaw: a chair faces the way you look (put it in front of a desk and it faces the desk), stairs rise away from you.
 export const chairFor = (t, yaw) => BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot + ((Math.round((yaw + BLOCKS[t].turn) / (Math.PI / 2)) % 4) + 4) % 4 : t
+// A block turned a quarter round k times along with everything around it: chairs and stairs turn, doors swap sides.
+export const turned = (t, k) => { const b = BLOCKS[t]; if (!(k & 3) || !b) return t; if (b.rot !== undefined) return t - b.rot + (b.rot + k) % 4; if (b.door && k % 2) return b.door === 'x' ? t + 1 : t - 1; return t }
 // Which way each turn of stairs rises.
 const RISE = [[0, 1], [1, 0], [0, -1], [-1, 0]]
 const solid = (t) => !BLOCKS[t].plant && !BLOCKS[t].door && !BLOCKS[t].cross && !BLOCKS[t].water
