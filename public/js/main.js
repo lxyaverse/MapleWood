@@ -26,7 +26,7 @@ import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
 
 const KEY = 'snowday.v1', store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch { } } }
-const saved = store.get(); if (saved.code === 'midtown') saved.code = 'welcome'; const save = { name: '', color: Math.random() * 7 | 0, cash: 20, hits: 0, jobs: 0, snacks: 0, read: 0, stamps: 0, tried: [], shifts: 0, quality: null, ...saved, gear: { boots: 0, shovel: 0, ...saved.gear }, bag: { laptop: 1, coffee: 1, ...saved.bag } }; delete save.up; delete save.sled; delete save.area
+const saved = store.get(); if (saved.code === 'midtown') saved.code = 'welcome'; if (Array.isArray(saved.cities)) saved.cities = saved.cities.filter(x => x?.c !== 'midtown'); const save = { name: '', color: Math.random() * 7 | 0, cash: 20, hits: 0, jobs: 0, snacks: 0, read: 0, stamps: 0, tried: [], shifts: 0, quality: null, ...saved, gear: { boots: 0, shovel: 0, ...saved.gear }, bag: { laptop: 1, coffee: 1, ...saved.bag } }; delete save.up; delete save.sled; delete save.area
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches
 // Laptops with built-in graphics start on Medium; a separate graphics card gets High.
 const gpu = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return n } catch { return '' } })()

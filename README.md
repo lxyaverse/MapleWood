@@ -4,8 +4,7 @@
 
 **Play: https://maplewood.onrender.com**
 
-A calm, blocky multiplayer study town in a golden autumn forest, laid out on the real map of Midtown Manhattan,
-40th to 53rd Street and 8th to Madison Avenue. Every café, shop, bookshop and the library is a cabin at its real spot;
+A calm, blocky multiplayer study town in a golden autumn forest. Every café, shop, bookshop and the library is a cabin in the trees;
 the rest is a forest of maples and cherry blossoms with a winding river and cobble paths. Study in a café or the
 library, take your breaks walking the forest paths, and spend what you earn on drinks and sweets. Places, streets and
 shop names come from OpenStreetMap; `tools/forest.mjs` turns that street map into the forest.
