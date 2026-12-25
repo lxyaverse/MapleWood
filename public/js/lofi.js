@@ -9,11 +9,11 @@ export const STYLES = {
   waltz: { name: 'Snow waltz', what: 'Three-four time and music-box bells' },
   drift: { name: 'Drift', what: 'Held chords that barely move' },
 }
-export const SOUNDS = { fire: 'Fireplace', wind: 'Wind outside', street: 'Street below', cafe: 'Quiet café' }
+export const SOUNDS = { rain: 'Rain on the window', fire: 'Fireplace', cafe: 'Quiet café', river: 'River nearby', wind: 'Wind outside', street: 'Street below' }
 const title = () => { const p = ['46th Street', 'Sixth Avenue', 'Bryant Park', 'the corner table', 'West 44th', 'the last train', 'the reading room', 'a slow Tuesday', 'Madison']; return pick([() => `${pick(['Slow thaw', 'Radiator hum', 'Second cocoa', 'Lamplight', 'Boots by the door', 'Snow on the sill', 'Quiet hours'])}, ${pick(p)}`, () => `${pick(['Snowed in', 'Reading', 'Waiting', 'Still awake', 'Half asleep'])} near ${pick(p)}`])() }
 
 export class Lofi {
-  constructor() { this.style = 'beats'; this.playing = false; this.vol = .7; this.mix = { fire: .45, wind: .25, street: .15, cafe: 0 }; this.title = ''; this.onTitle = () => {} }
+  constructor() { this.style = 'beats'; this.playing = false; this.vol = .7; this.mix = { rain: 0, fire: .45, wind: .25, street: .15, cafe: 0, river: 0 }; this.title = ''; this.onTitle = () => {} }
   // Browsers only allow sound after a click, so everything is built on first use.
   wake() {
     if (this.c) { if (this.c.state === 'suspended') this.c.resume().catch(() => {}); return true }
@@ -28,6 +28,7 @@ export class Lofi {
     this.vinyl = g(0, this.music); loop(this.dust, 'lowpass', 5200, .3, this.vinyl)
     this.amb = {}; for (const k in SOUNDS) this.amb[k] = g(0, this.out)
     loop(this.brown, 'lowpass', 420, .4, g(.75, this.amb.fire)); this.windF = loop(this.white, 'bandpass', 420, 1.1, g(.9, this.amb.wind)); loop(this.brown, 'lowpass', 210, .4, g(.6, this.amb.street))
+    loop(this.white, 'highpass', 1400, .5, g(.3, this.amb.rain)); loop(this.white, 'lowpass', 700, .4, g(.32, this.amb.rain)); loop(this.brown, 'bandpass', 560, .55, g(1.1, this.amb.river)); loop(this.white, 'bandpass', 1900, 1.3, g(.1, this.amb.river))
     this.talk = [330, 520, 760, 1050].map(f => { const x = g(.17, this.amb.cafe); loop(this.brown, 'bandpass', f, 3.2, x); return x })
     for (const k in this.mix) this.sound(k, this.mix[k]); return true
   }
@@ -72,6 +73,8 @@ export class Lofi {
     if (now < (this.roomAt || 0)) return; const step = .5; this.roomAt = now + step; const t = now + .05, m = this.mix
     if (m.fire > 0) for (let i = 0; i < 4; i++) if (R() < .55) this.hiss('bandpass', 900 + R() * 3200, 2.5, t + R() * step, .02 + R() * .05, .05 + R() * R() * .5, this.amb.fire)
     this.to(this.windF.frequency, 330 + Math.sin(now * .31) * 110 + Math.sin(now * .83) * 60 + R() * 60, .6)
+    if (m.rain > 0) for (let i = 0; i < 6; i++) if (R() < .7) this.hiss('bandpass', 2600 + R() * 5000, 3, t + R() * step, .012 + R() * .02, .04 + R() * .12, this.amb.rain)
+    if (m.river > 0) for (let i = 0; i < 3; i++) if (R() < .5) { const at = t + R() * step, o = this.note('sine', 380 + R() * 420, at, .01, .09, .05 + R() * .05, this.amb.river); o.frequency.setValueAtTime(o.frequency.value, at); o.frequency.exponentialRampToValueAtTime(700 + R() * 600, at + .09) }
     if (m.cafe > 0) { for (const g of this.talk) this.to(g.gain, .15 + R() * .9, .12); if (R() < .05) this.note('sine', 2100 + R() * 1500, t, .002, .3, .02, this.amb.cafe) }
     if (m.street > 0 && R() < .07) { const c = this.c, s = c.createBufferSource(), l = c.createBiquadFilter(), e = c.createGain(); s.buffer = this.brown; s.loop = true; l.type = 'bandpass'; l.Q.value = .8; l.frequency.setValueAtTime(260, t); l.frequency.linearRampToValueAtTime(620, t + 2.4); l.frequency.linearRampToValueAtTime(240, t + 5); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(1.3, t + 2.5); e.gain.linearRampToValueAtTime(0, t + 5.2); s.connect(l); l.connect(e); e.connect(this.amb.street); s.start(t); s.stop(t + 5.3) }
   }

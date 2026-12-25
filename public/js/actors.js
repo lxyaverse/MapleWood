@@ -24,7 +24,22 @@ export class Actor {
     u.l.rotation.x = k * .85 + q * 1.5; u.r.rotation.x = -k * .85 + q * 1.5; u.al.rotation.x = -k * .8 + q * .7; u.ar.rotation.x = k * .8 + q * .7; u.ar.rotation.z = 0; b.position.y = Math.abs(Math.cos(this.phase)) * .05 * a - q * .66; b.rotation.x = -a * .1
     if (this.holding === 'laptop') { this.held.visible = q > .6; u.al.rotation.x = u.ar.rotation.x = .7 + q * .5 + Math.sin(t * 13) * .04 } else if (this.holding === 'cup' || this.holding === 'book') u.ar.rotation.x = 1.05 + k * .1 + (this.holding === 'cup' && Math.sin(t * .8 + s.x) > .93 ? .6 : 0); if (s.shovel) { u.al.rotation.x = u.ar.rotation.x = .75 + Math.sin(t * 9) * .4; b.rotation.x = -.3 }
     if (s.wave) { u.ar.rotation.x = 2.9; u.ar.rotation.z = Math.sin(t * 11) * .45 } if (this.throwT > 0) u.ar.rotation.x = this.throwT > .6 ? lerp(3.1, 2.4, (1 - this.throwT) / .4) : 1.1 * this.throwT / .6; else if (s.aim) u.ar.rotation.x = 2.9
+    this.pose(s, t, b, u); const f = this.fx; if (f?.parent) { f.userData.t -= dt; f.position.y = 2.9 - this.sitting * .45 + (2.4 - f.userData.t) * .28; f.material.opacity = Math.min(1, f.userData.t * 1.5); if (f.userData.t <= 0) f.removeFromParent() }
   }
+  // Holding a fishing rod, and the emotes: cheer, dance, clap and sleepy.
+  pose(s, t, b, u) {
+    u.al.rotation.z = 0; b.rotation.z = 0; u.head.rotation.set(0, 0, 0)
+    if (this.holding === 'rod') { u.ar.rotation.x = 1.1 + Math.sin(t * 1.3) * .03 + (s.tug ? .14 + Math.sin(t * 21) * .09 : 0); u.al.rotation.x = .95; u.al.rotation.z = .35 }
+    const e = s.emote || ''; if (e !== this.emoting) { this.emoting = e; if (FX[e]) this.float(FX[e]) } if (!e) return; const w = Math.sin(t * 7)
+    if (e === 'cheer') { u.al.rotation.x = u.ar.rotation.x = 2.9; u.al.rotation.z = -.4; u.ar.rotation.z = .4; if (!s.sit) b.position.y += Math.abs(Math.sin(t * 8)) * .16 }
+    else if (e === 'dance') { u.al.rotation.x = 1.7 + w * 1.1; u.ar.rotation.x = 1.7 - w * 1.1; b.rotation.z = Math.sin(t * 3.5) * .13; if (!s.sit) { b.position.y += Math.abs(w) * .07; u.l.rotation.x = Math.max(0, w) * .55; u.r.rotation.x = Math.max(0, -w) * .55 } }
+    else if (e === 'clap') { const c = .5 + Math.sin(t * 15) * .22; u.al.rotation.x = u.ar.rotation.x = 1.35; u.al.rotation.z = c; u.ar.rotation.z = -c }
+    else if (e === 'sleep') { const n = Math.sin(t * 1.6); u.head.rotation.set(.32 + n * .06, 0, .1); b.rotation.x += .05 + n * .015 }
+  }
+  // A word that rises over the head and fades: 'Yay!' for a cheer, notes for a dance.
+  float(text) { this.fx?.removeFromParent(); this.fx?.material.map.dispose(); this.fx?.material.dispose(); const f = this.fx = word(text, 'rgba(30,22,18,.62)', '#fff3d6'); f.scale.set(1.35, .42, 1); f.userData.t = 2.4; this.root.add(f) }
+  // Where the end of the fishing rod is, in the world, or null if there is no rod in hand.
+  rodTip(v) { if (this.holding !== 'rod' || !this.held) return null; this.held.updateWorldMatrix(true, false); return v.set(0, -1.55, -1.9).applyMatrix4(this.held.matrixWorld) }
   // A speech bubble over the head for a few seconds after someone writes in chat.
   say(text) {
     this.bubble?.removeFromParent(); this.bubble?.material.map.dispose(); this.bubble?.material.dispose()
@@ -77,6 +92,7 @@ export class Puffs {
   update(dt) { const { p, v, l, n } = this, d = Math.exp(-dt * 1.6); for (let i = 0; i < n; i++) { if (l[i * 2] <= 0) continue; l[i * 2] -= dt * .95; const j = i * 3; v[j + 1] -= 6.5 * dt; v[j] *= d; v[j + 2] *= d; p[j] += v[j] * dt; p[j + 1] = Math.max(.05, p[j + 1] + v[j + 1] * dt); p[j + 2] += v[j + 2] * dt } this.m.geometry.attributes.position.needsUpdate = this.m.geometry.attributes.l.needsUpdate = true }
 }
 
+const FX = { cheer: 'Yay!', dance: '♪ ♫ ♪', clap: 'clap clap', sleep: 'z z Z' }
 // A text sprite, used for pet names and hearts.
 function word(text, bg, fg) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d')
