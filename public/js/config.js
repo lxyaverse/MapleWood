@@ -12,8 +12,8 @@ export const SONG = { id: '73QwtBFmZq8', title: 'Golden Brown x Wahdon', by: 'Ju
 export const COLORS = ['#d97757', '#3f8f8b', '#e0b040', '#7a6bd0', '#c44f6d', '#4f86c6', '#6f9a4a', '#efe9dd']
 // Bought in a supermarket. val: how much deep snow slows you, and how wide a shovel cuts.
 export const GEAR = {
-  boots: { name: 'Snow boots', what: 'Deep snow slows you down less', cost: [60, 160], val: [1, .55, .2] },
-  shovel: { name: 'Wide shovel', what: 'Clears more with every push', cost: [50, 140], val: [.6, .85, 1.1] },
+  boots: { name: 'Hiking boots', what: 'Deep leaves slow you down less', cost: [60, 160], val: [1, .55, .2] },
+  shovel: { name: 'Wide rake', what: 'Clears more with every push', cost: [50, 140], val: [.6, .85, 1.1] },
 }
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 export const lerp = (a, b, t) => a + (b - a) * t

@@ -38,7 +38,7 @@ export class Jobs {
   }
   dig(me) {
     const o = this.city.shops.filter(s => !this.recent.includes(s.n) && Math.abs(s.x) < 470 && Math.abs(s.z) < 470 && this.city.wall(s.x, s.z) > 2).map(s => ({ s, d: far(s, me) })).filter(e => e.d > 12 && e.d < 260).sort((a, b) => a.d - b.d).slice(0, 8); if (!o.length) return null
-    const { s } = pick(o), dig = { x: s.x, z: s.z, r: 2.3 }; return { key: s.n, title: 'Dig out a doorway', pay: 45, par: 0, steps: [{ x: s.x, z: s.z, dig, text: `Hold F to shovel the snow at ${s.n}` }], dest: s.n }
+    const { s } = pick(o), dig = { x: s.x, z: s.z, r: 2.3 }; return { key: s.n, title: 'Rake a doorway clear', pay: 45, par: 0, steps: [{ x: s.x, z: s.z, dig, text: `Hold F to rake the leaves at ${s.n}` }], dest: s.n }
   }
   // How much of a patch is down to the pavement, 0 to 1.
   dug({ x, z, r }) { let n = 0, c = 0; for (let a = -r; a <= r; a += .35) for (let b = -r; b <= r; b += .35) if (a * a + b * b <= r * r) { n++; if (this.snow.depth(x + a, z + b) < 14) c++ } return c / n }

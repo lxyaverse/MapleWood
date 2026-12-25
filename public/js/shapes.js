@@ -54,7 +54,7 @@ export function van(paint = '#ffffff') {
   for (const x of [-1, 1]) for (const z of [-1.75, 1.7]) k.cyl(.44, .44, .12, '#0c0c0e', x * .97, .4, z, 0, 0, Math.PI / 2, 14); return k.build()
 }
 export const vanLights = () => { const k = new Kit(); for (const x of [-.75, .75]) { k.box(.34, .18, .06, '#fff3d6', x, .82, -2.74); k.box(.16, .4, .06, '#ff2a1a', x * 1.18, 1.1, 2.72) } return k.build() }
-export function snowman() { const k = new Kit(); k.box(.9, .8, .9, '#f2f5fa', 0, .4, 0).box(.66, .62, .66, '#f4f7fb', 0, 1.1, 0).box(.48, .46, .48, '#f6f8fc', 0, 1.64, 0).box(.08, .08, .3, '#e8762c', 0, 1.6, -.36); for (const x of [-.1, .1]) k.box(.06, .06, .02, '#15151a', x, 1.7, -.245); for (let i = 0; i < 3; i++) k.box(.07, .07, .02, '#15151a', 0, .95 + i * .15, -.335); k.box(.7, .1, .7, '#b5452e', 0, 1.38, 0).box(.12, .42, .06, '#b5452e', .16, 1.16, -.34).box(.56, .04, .56, '#1d1c20', 0, 1.88, 0).box(.36, .3, .36, '#1d1c20', 0, 2.05, 0); for (const sx of [-1, 1]) k.box(.05, .72, .05, '#5b3d28', sx * .6, 1.22, 0, 0, 0, -sx * 1.1); return k.build() }
+export function snowman() { const k = new Kit(), L = ['#e0a531', '#c9701f', '#9a441c', '#f0bf45', '#b85a24']; let r = 11; const R = () => { r = (r * 16807) % 2147483647; return r / 2147483647 }; k.box(1.5, .45, 1.5, L[0], 0, .22, 0).box(1.1, .4, 1.1, L[1], 0, .62, 0).box(.7, .3, .7, L[3], 0, .95, 0); for (let i = 0; i < 14; i++) { const a = R() * 6.28, d = .45 + R() * .4; k.box(.3, .2, .3, L[(R() * 5) | 0], Math.cos(a) * d, .2 + R() * .55, Math.sin(a) * d) } k.box(.36, .3, .36, '#e8762c', .1, 1.25, 0).box(.06, .12, .06, '#4d6b2a', .1, 1.45, 0); return k.build() }
 
 // A person is one mesh and one draw call. The limbs are bones, each part hangs on exactly one, and they swing at the hip and shoulder.
 const JOINTS = [[0, 0, 0], [-.12, .8, 0], [.12, .8, 0], [-.31, 1.36, 0], [.31, 1.36, 0], [0, 0, 0]], REST = JOINTS.map(j => new THREE.Matrix4().makeTranslation(-j[0], -j[1], -j[2])), BODIES = new Map(), HERE = new THREE.Matrix4(), REACH = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.7)
@@ -72,7 +72,7 @@ export function person(coat, scarf = '#efe9dd', mat = person.mat) {
 }
 // What people carry in their right hand.
 export const HELD = {
-  shovel: () => new Kit().cyl(.018, .018, 1.25, '#b08a5c', 0, -.5, -.5, 1.15).box(.42, .04, .36, '#4f86c6', 0, -.82, -1.18, .1).box(.42, .1, .03, '#4f86c6', 0, -.79, -1.0, .1).build(),
+  shovel: () => new Kit().cyl(.018, .018, 1.35, '#b08a5c', 0, -.5, -.55, 1.15).box(.5, .05, .06, '#6b6b6b', 0, -.86, -1.22, .1).box(.04, .04, .14, '#6b6b6b', -.21, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', -.07, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', .07, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', .21, -.88, -1.27, .1).build(),
   cup: () => new Kit().cyl(.05, .04, .13, '#f1efe9', 0, -.54, -.1).cyl(.052, .046, .05, '#a8452f', 0, -.54, -.1).cyl(.052, .052, .015, '#2b2622', 0, -.47, -.1).build(),
   bag: () => new Kit().box(.3, .34, .2, '#b58a5c', 0, -.82, 0).box(.2, .1, .03, '#8a6642', 0, -.61, 0).ball(.07, '#6b9450', .06, -.62, .03).cyl(.03, .035, .22, '#dba869', -.07, -.62, 0, .2).build(),
   laptop: () => new Kit().box(.34, .022, .24, '#3a3d42', 0, -.56, -.16).box(.34, .22, .016, '#3a3d42', 0, -.45, -.28, -.35).box(.31, .19, .006, '#9fc3e8', 0, -.45, -.27, -.35).build(),

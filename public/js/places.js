@@ -6,7 +6,7 @@ import { Indoors } from './solid.js'
 export const KINDS = {
   cafe: { name: 'Café', many: 'Cafés', color: '#d97757', what: 'Hot drinks and a warm seat' },
   books: { name: 'Books', many: 'Library and bookshops', color: '#5aa08f', what: 'Shelves, reading tables, quiet' },
-  market: { name: 'Supermarket', many: 'Supermarkets', color: '#e0b040', what: 'Groceries, boots and shovels' },
+  market: { name: 'Supermarket', many: 'Supermarkets', color: '#e0b040', what: 'Groceries, boots and rakes' },
 }
 const MATCH = [['market', /whole foods|deli\b|delis|mart\b|dean & deluca/i, 8], ['books', /barnes|bookoff|kinokuniya|mcnally/i, 4], ['cafe', /coffee|caf[eé]|caffe|espresso|bakery|dunkin|starbucks|watchhouse|ground central|bluestone/i, 14]]
 export const kindOf = (name) => /hard rock/i.test(name) ? null : MATCH.find(m => m[1].test(name))?.[0] || null

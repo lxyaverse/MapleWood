@@ -1,4 +1,4 @@
-// What a player looks like: walking, sitting, carrying something, or briefly a snowman.
+// What a player looks like: walking, sitting, carrying something, or briefly buried in a leaf pile.
 import * as THREE from 'three'
 import { COLORS, angle, clamp, lerp } from './config.js'
 import { dress, shade } from './materials.js'
@@ -39,7 +39,7 @@ export class Track {
 }
 export class Puffs {
   constructor(scene, n = 1400) { this.n = n; this.i = 0; this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.l = new Float32Array(n * 2); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('l', new THREE.BufferAttribute(this.l, 2)); this.u = { px: { value: 700 }, col: { value: new THREE.Color() } }
-    this.m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, vertexShader: 'attribute vec2 l; uniform float px; varying float a; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m; a = clamp(l.x * 1.6, 0., 1.); gl_PointSize = l.x > 0. ? min(l.y * (1.7 - l.x * .7) * px / -m.z, 160.) : 0.; }', fragmentShader: `uniform vec3 col; varying float a; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1. || a <= 0.) discard; gl_FragColor = vec4(col, a * .55 * pow(1. - d, .8));
+    this.m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u, vertexShader: 'attribute vec2 l; uniform float px; varying float a, hu; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m; a = clamp(l.x * 1.6, 0., 1.); hu = fract(l.y * 91.7); gl_PointSize = l.x > 0. ? min(l.y * (1.7 - l.x * .7) * px / -m.z, 160.) : 0.; }', fragmentShader: `uniform vec3 col; varying float a, hu; void main(){ vec2 q = abs(gl_PointCoord - .5) * 2.; if (max(q.x, q.y) > .7 || a <= 0.) discard; vec3 c = hu < .4 ? vec3(.92, .62, .16) : hu < .7 ? vec3(.85, .38, .1) : hu < .9 ? vec3(.55, .28, .1) : vec3(.68, .16, .08); gl_FragColor = vec4(c * (.5 + col * .5), a);
 #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` })); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m) }

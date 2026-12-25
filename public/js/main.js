@@ -47,7 +47,7 @@ signinLink(); $('code').addEventListener('input', () => { signinLink(); pickedCi
 save.cities = (Array.isArray(save.cities) ? save.cities : []).filter(x => x && typeof x.c === 'string' && cityOf(x.c) === x.c).map(x => ({ c: x.c, t: num(x.t, 0, 9e15), m: !!x.m })).slice(0, 30)
 const keepCity = (c, made) => { save.cities = [{ c, t: Date.now(), m: !!made || !!save.cities.find(x => x.c === c)?.m }, ...save.cities.filter(x => x.c !== c)].slice(0, 30) }
 const ago = (t) => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : 'a while ago' }
-const WORDS = [['frosty', 'snowy', 'cozy', 'quiet', 'amber', 'silver', 'starlit', 'velvet', 'maple', 'misty', 'golden', 'northern'], ['lantern', 'library', 'corner', 'harbor', 'garden', 'attic', 'chestnut', 'cocoa', 'ember', 'avenue', 'rooftop', 'bakery']]
+const WORDS = [['autumn', 'leafy', 'cozy', 'quiet', 'amber', 'silver', 'starlit', 'velvet', 'maple', 'misty', 'golden', 'northern'], ['lantern', 'library', 'corner', 'harbor', 'garden', 'attic', 'chestnut', 'cocoa', 'ember', 'avenue', 'rooftop', 'bakery']]
 let openNow = []
 // Joining a city from the list goes straight there, the way a world opens in a game: signed out, through Discord first.
 const joinCity = (c) => {
@@ -116,10 +116,10 @@ async function boot() {
   status('Loading the city'); const world = await loadWorld(n => status(`Loading the city, ${Math.round(n / 1024)} KB`)), data = world.d, sheets = signFont().then(() => drawSheets(data)); status('Raising the skyline'); await breathe()
   renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = quality > 0; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.setOpaqueSort(drawOrder)
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(62, 1, .3, 1800)
-  makeBuildings(scene, data.blds); status('Letting it snow'); await breathe()
+  makeBuildings(scene, data.blds); status('Letting the leaves fall'); await breathe()
   // All that does not depend on the map is made ready while the workers are still busy with it.
   ground = new Ground(scene, quality); sky = new Sky(scene, quality); puffs = new Puffs(scene)
-  balls = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff', roughness: .9, emissive: '#8899aa', emissiveIntensity: .25 }), 64); balls.count = 0; balls.frustumCulled = false; scene.add(balls)
+  balls = new THREE.InstancedMesh(new THREE.BoxGeometry(.24, .24, .24), new THREE.MeshStandardMaterial({ color: '#e0962e', roughness: .9, emissive: '#7a3a10', emissiveIntensity: .3 }), 64); balls.count = 0; balls.frustumCulled = false; scene.add(balls)
   menMesh = new THREE.InstancedMesh(snowman(), dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), { cap: .3 }), 80); menMesh.count = 0; menMesh.frustumCulled = false; menMesh.castShadow = true; scene.add(menMesh)
   const chev = new THREE.ConeGeometry(.16, .3, 4); chev.rotateX(Math.PI); marks = new THREE.Mesh(chev, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.5, .25), fog: false })); marks.visible = false
   beacon = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 60, 28, 1, true).translate(0, 30, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, near: { value: 1 } }, vertexShader: 'varying float y; void main(){ y = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float y; uniform float uTime, near; void main(){ float a = pow(1. - y, 3.) * .5 + smoothstep(.1, .0, abs(fract(y * 9. - uTime * .5) - .5)) * .12 * (1. - y); gl_FragColor = vec4(vec3(1., .78, .2) * a * near, 1.); }' })); beacon.visible = false; scene.add(beacon)
@@ -141,7 +141,7 @@ const clock = () => (Date.now() - born) / 1000, dayTime = () => clock() + DAY * 
 
 // ---- Joining and leaving -------------------------------------------------------------------------------------
 function begin() {
-  if (playing) return; save.name = str($('name').value, 16) || 'Snow walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'midtown'; save.code = code; keepCity(code); store.set(save)
+  if (playing) return; save.name = str($('name').value, 16) || 'Leaf walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'midtown'; save.code = code; keepCity(code); store.set(save)
   born = Date.now(); playing = true; document.body.classList.remove('menu'); audio.start(); $('view').focus()
   const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, false)
   cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Midtown', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run, ? for every key'); jobs.wait = 5
@@ -172,7 +172,7 @@ function control(dt) {
 }
 // Winter is cold, but it only ever slows you a little. A warm room, a fire or a hot drink puts it right.
 function warmth(dt) {
-  me.hot = Math.max(0, me.hot - dt); if (!me.hot && me.hold === 'cup') me.hold = ''; const was = me.warm; me.warm = clamp(me.warm + dt * (inn ? me.seat ? .16 : .08 : me.hot ? .05 : -(1 + sky.weather.storm * 1.6) / 330 * (save.hat ? .67 : 1)), 0, 1); if (was >= .25 && me.warm < .25) hud.say('You are getting cold. Step inside somewhere to warm up.')
+  me.hot = Math.max(0, me.hot - dt); if (!me.hot && me.hold === 'cup') me.hold = ''; const was = me.warm; me.warm = clamp(me.warm + dt * (inn ? me.seat ? .16 : .08 : me.hot ? .05 : -(1 + sky.weather.storm * 1.6) / 330 * (save.hat ? .67 : 1)), 0, 1); if (was >= .25 && me.warm < .25) hud.say('You are getting chilly. A hot drink or a seat inside makes you cozy again.')
 }
 // ---- Going in and out ----------------------------------------------------------------------------------------
 const fade = (on) => { $('fade').classList.toggle('on', on); return new Promise(r => setTimeout(r, calm ? 0 : 190)) }
@@ -188,7 +188,7 @@ const taken = (i) => inn.plan.taken.has(i) || [...people.values()].some(a => a.s
 function sitDown(i) { const q = inn.plan.seats[i]; me.seat = q; me.x = q.x; me.z = q.z; me.yaw = q.yaw; me.y = q.y; me.hop = 0; me.vx = me.vz = 0; if (me.hold === 'book') { save.read++; hud.say(`You settle in with ${me.book}.`) } else if (me.hold === 'laptop') { hud.say('You open your laptop. Press E to start the focus timer.') } else if (q.fire) hud.say('The fire is lovely.') }
 // Park benches: sit outside, watch the city, and study if you like. Getting cold is the price of the view.
 const benchTaken = (b) => [...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - b.x, a.s.z - b.z) < .5)
-function sitBench(b) { me.seat = { x: b.x, z: b.z, y: .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = .55; me.hop = 0; me.vx = me.vz = 0; hud.say(me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. Cold, though: a hot drink or hand warmers help.`) }
+function sitBench(b) { me.seat = { x: b.x, z: b.z, y: .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = .55; me.hop = 0; me.vx = me.vz = 0; hud.say(me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. A little chilly, though: a hot drink or hand warmers help.`) }
 const benchDesk = () => me.seat?.bench ? { n: me.seat.bench.park, x: me.seat.out.x, z: me.seat.out.z, i: -1 } : null
 // The holiday market in Bryant Park.
 function stall(s) {
@@ -197,10 +197,10 @@ function stall(s) {
 }
 function buy(o) {
   if (o.skates) { save.skates = dayKey(); hud.say('Skates on for today. Step onto the ice and glide.') }
-  else if (o.warm) { me.warm = Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, o.warm); if (o.cup) me.hold = 'cup'; audio.sip(); hud.say(`${o.name}. Warm for ${Math.round(o.warm / 60)} minutes.`) }
-  else if (o.food) { save.snacks += o.food; hud.say(`${o.name}, for later. ${coarse ? 'Tap Eat' : 'Press Q'} when you are cold.`) }
-  else if (o.warmers) { me.hot = Math.max(me.hot, o.warmers); me.warm = Math.min(1, me.warm + .3); hud.say('Hand warmers on. Ten minutes without the cold.') }
-  else if (o.hat) { save.hat = true; hud.say('A wool hat. The cold gets to you a third slower now.') }
+  else if (o.warm) { me.warm = Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, o.warm); if (o.cup) me.hold = 'cup'; audio.sip(); hud.say(`${o.name}. Cozy for ${Math.round(o.warm / 60)} minutes.`) }
+  else if (o.food) { save.snacks += o.food; hud.say(`${o.name}, for later. ${coarse ? 'Tap Eat' : 'Press Q'} when you get chilly.`) }
+  else if (o.warmers) { me.hot = Math.max(me.hot, o.warmers); me.warm = Math.min(1, me.warm + .3); hud.say('Hand warmers on. Ten cozy minutes.') }
+  else if (o.hat) { save.hat = true; hud.say('A wool hat. The chill gets to you a third slower now.') }
   else if (o.ornament) { save.ornaments++; props.park.hang?.(save.ornaments); hud.say(`You hang a glass ornament on the big tree. ${save.ornaments} of yours there now.`) }
   store.set(save)
 }
@@ -225,7 +225,7 @@ function at(s) {
   if (kind === 'cafe' && s.id === 'counter') return { say: 'Look at the menu', do: counter }
   if (kind === 'books') { if (s.id === 'desk') return { say: 'Ask at the desk', do: () => show('The desk', 'Take a book from any shelf, then sit down to read. To get work done, sit in any chair and press E to start the focus timer.', [{ name: 'Study here', what: 'Show me a free chair', label: 'Show', do: () => hud.say('Any chair will do. Sit down, then press E.') }]) }; const n = s.id.slice(6); return { say: `Look at ${n}`, do: () => show(n, 'Pick one, find a chair, and read as long as you like.', BOOKS[n].map(([name, by, what]) => ({ name, what: `${by}. ${what}`, label: 'Take', do: () => { me.hold = 'book'; me.book = name; me.hot = 0; hud.say(`You take ${name}. Find a chair.`) } }))) } }
   if (s.id === 'gear') return { say: 'Look at winter gear', do: () => show('Winter gear', `You have $${Math.floor(save.cash)}.`, Object.entries(GEAR).map(([k, g]) => { const l = save.gear[k], price = g.cost[l]; return price === undefined ? { name: g.name, what: 'You have the best there is', label: 'Yours', off: true } : affords({ ...g, name: l ? `Better ${g.name.toLowerCase()}` : g.name, price }, () => { save.gear[k]++; store.set(save); hud.say(`${g.name}: on you go.`) }) })) }
-  if (s.id === 'till') { const sum = me.basket.reduce((a, g) => a + GOODS[g], 0); return sum ? { say: `Pay $${sum} for ${me.basket.length} ${me.basket.length > 1 ? 'things' : 'thing'}`, do: () => { if (!spend(sum)) return hud.say('That is more than you have.'); save.snacks += me.basket.length; me.basket = []; store.set(save); hud.say(`In your pocket: ${save.snacks} to eat. ${coarse ? 'Tap Eat' : 'Press Q'} when you are cold.`) } } : null }
+  if (s.id === 'till') { const sum = me.basket.reduce((a, g) => a + GOODS[g], 0); return sum ? { say: `Pay $${sum} for ${me.basket.length} ${me.basket.length > 1 ? 'things' : 'thing'}`, do: () => { if (!spend(sum)) return hud.say('That is more than you have.'); save.snacks += me.basket.length; me.basket = []; store.set(save); hud.say(`In your pocket: ${save.snacks} to eat. ${coarse ? 'Tap Eat' : 'Press Q'} when you get chilly.`) } } : null }
   const g = s.id.slice(6); return GOODS[g] && me.basket.length < 6 ? { say: `Take ${g.toLowerCase()}, $${GOODS[g]}`, do: () => { me.basket.push(g); audio.pop(900, 1, .12, .15) } } : null
 }
 const show = (...a) => { release(); hud.offer(...a) }
@@ -239,7 +239,7 @@ function counter() {
   show(`${p.n}: Christmas menu`, `You have $${Math.floor(save.cash)}. ${card} Drinks tried: ${save.tried.length} of ${DRINKS.length + SPECIALS.length}.`, [
     ...m.drinks.map(k => { const row = { name: k.special ? `${k.name}, only here` : k.name, what: `${k.what}. ${effect(k)}.${save.tried.includes(k.name) ? '' : ' New to you.'}`, price: k.price }; return free ? { ...row, label: 'Free', do: () => pour(k, true) } : affords(row, () => pour(k, false)) }),
     { name: 'Coffee to go', what: `For your bag. Drink it whenever you like, wherever you are. You carry ${save.bag.coffee}`, label: '$4', off: save.cash < 4 || save.bag.coffee >= 6, do: () => { if (save.bag.coffee < 6 && spend(4)) { save.bag.coffee++; store.set(save); hud.say(`Coffee to go, in your bag. ${coarse ? 'Tap Bag' : 'Press I'} to drink it.`); counter() } } },
-    ...m.food.map(k => affords(k, () => { save.snacks++; store.set(save); hud.say(`${k.name}, for later. ${coarse ? 'Tap Eat' : 'Press Q'} when you are cold.`) })),
+    ...m.food.map(k => affords(k, () => { save.snacks++; store.set(save); hud.say(`${k.name}, for later. ${coarse ? 'Tap Eat' : 'Press Q'} when you get chilly.`) })),
     { name: 'Work a shift', what: rush ? 'The rush is over here. Come back in a minute, or try another café.' : 'Make five orders behind the counter. $8, and a tip for every right one, bigger if you are quick', label: 'Start', off: rush, do: () => shift(p, m.drinks) },
   ])
 }
@@ -333,7 +333,7 @@ function bag() {
   const b = save.bag, out = me.hold === 'laptop', sat = seated()
   show('Your bag', `You have $${Math.floor(save.cash)}. ${out ? 'Your laptop is out.' : 'Take your laptop out, then sit down in a café, a library or on a park bench.'} Studying with it open pays $1.50 a minute instead of $1.`, [
     { name: 'Laptop', what: out ? sat ? 'Open on your lap. Start the focus timer from the seat' : 'In your hands. Sit down anywhere to work on it' : 'Your own, always in the bag', label: out ? 'Put away' : 'Take out', do: () => { if (out) { me.hold = ''; hud.say('Laptop back in the bag.') } else { if (me.hold === 'book') hud.say('You put the book back for later.'); me.hold = 'laptop'; audio.pop(700, 1, .08, .12); hud.say(sat ? 'You open your laptop. Press E to start the focus timer.' : 'Laptop out. Find a seat and get to work.') } bag() } },
-    { name: `Coffee to go${b.coffee ? ` (${b.coffee})` : ''}`, what: b.coffee ? 'Still hot. Warm for four minutes, and a little quicker on your feet' : 'None left. Any café sells coffee to go', label: 'Drink', off: !b.coffee, do: sip },
+    { name: `Coffee to go${b.coffee ? ` (${b.coffee})` : ''}`, what: b.coffee ? 'Still hot. Cozy for four minutes, and a little quicker on your feet' : 'None left. Any café sells coffee to go', label: 'Drink', off: !b.coffee, do: sip },
     ...(save.snacks ? [{ name: `Snacks (${save.snacks})`, what: 'From the cafés and stalls. Warms you a little', label: 'Eat', do: () => { eat(); bag() } }] : []),
   ])
 }
@@ -360,7 +360,7 @@ function flyBalls(dt) {
       if (b.y < snow.ground(b.x, b.z)) { hit = true; snow.splat(b.x, b.z) } else if (city.wall(b.x, b.z) < .05 || b.t > 5) hit = true
       else {
         const test = (x, y, z, r) => (b.x - x) ** 2 + ((b.y - y - .95) * .62) ** 2 + (b.z - z) ** 2 < r * r
-        if (b.from !== 'me' && !inn && test(me.x, me.y, me.z, .62)) { hit = true; if (!me.frozen) { me.chill++; cam.shake = .5; if (me.chill >= 3.4) { me.frozen = 3.2; me.chill = 4; hud.big('Snowman', 'You thaw out in three seconds') } net.set({ hb: [++hitSeq, b.from, me.frozen ? 1 : 0] }) } }
+        if (b.from !== 'me' && !inn && test(me.x, me.y, me.z, .62)) { hit = true; if (!me.frozen) { me.chill++; cam.shake = .5; if (me.chill >= 3.4) { me.frozen = 3.2; me.chill = 4; hud.big('Buried in leaves', 'You climb out in three seconds') } net.set({ hb: [++hitSeq, b.from, me.frozen ? 1 : 0] }) } }
         for (const a of people.values()) if (a.id !== b.from && a.s && !a.s.place && test(a.s.x, a.s.y, a.s.z, .62)) hit = true
         for (const t of traffic.cars) if (Math.abs(b.x - t.x) + Math.abs(b.z - t.z) < 4 && b.y < 1.6 && Math.abs((b.x - t.x) * t.dx + (b.z - t.z) * t.dz) < 2.3 && Math.abs((b.x - t.x) * t.dz - (b.z - t.z) * t.dx) < .95) hit = true
         for (const m of men) if (test(m.x, m.y, m.z, .6)) hit = true
@@ -371,7 +371,7 @@ function flyBalls(dt) {
   balls.count = shots.length; shots.forEach((b, i) => put(balls, i, b.x, b.y, b.z)); balls.instanceMatrix.needsUpdate = true
 }
 let myMen = []
-function buildMan() { if (inn || me.frozen) return; const x = r2(me.x - Math.sin(me.yaw) * 1.5), z = r2(me.z - Math.cos(me.yaw) * 1.5); if (city.wall(x, z) < .6) return; if (snow.depth(x, z) < 25) { hud.say('Not enough snow here to build one.'); return } myMen = [...myMen.slice(-5), [x, z, r2(me.yaw + Math.PI)]]; net.set({ sm: myMen }); snow.press(x, z, 1.3, .3); puffs.burst(x, .8, z, 30, 3, .4); audio.splat(.4); refreshMen() }
+function buildMan() { if (inn || me.frozen) return; const x = r2(me.x - Math.sin(me.yaw) * 1.5), z = r2(me.z - Math.cos(me.yaw) * 1.5); if (city.wall(x, z) < .6) return; if (snow.depth(x, z) < 25) { hud.say('Not enough leaves here for a pile. Try somewhere leafier.'); return } myMen = [...myMen.slice(-5), [x, z, r2(me.yaw + Math.PI)]]; net.set({ sm: myMen }); snow.press(x, z, 1.3, .3); puffs.burst(x, .8, z, 30, 3, .4); audio.splat(.4); refreshMen() }
 function refreshMen() { men.length = 0; if (!menMesh) return; const add = (l) => { if (Array.isArray(l)) for (const m of l.slice(0, 6)) if (Array.isArray(m) && men.length < 80) { const x = num(m[0], -500, 500), z = num(m[1], -500, 500); men.push({ x, z, y: snow.ground(x, z) - .1, yaw: num(m[2], -9, 9) }) } }; add(myMen); for (const p of net.peers.values()) add(p.s.sm); menMesh.count = men.length; men.forEach((m, i) => put(menMesh, i, m.x, m.y, m.z, m.yaw)); menMesh.instanceMatrix.needsUpdate = true }
 
 // ---- Other players -------------------------------------------------------------------------------------------
@@ -386,7 +386,7 @@ function others(dt, t) {
     a.s = q; const here = q.place === me.place; a.actor.root.visible = here; if (here) { inn ? a.actor.moveTo(inn.scene, indoorBody, indoor) : a.actor.moveTo(scene); a.actor.update(dt, q, t) } const d = here ? Math.hypot(q.x - me.x, q.z - me.z) : 999; a.actor.tag.material.opacity = clamp(1.4 - d / 170, 0, 1); a.actor.tag.scale.set(inn ? 1.7 : 3.4, inn ? .355 : .71, 1)
     const ev = (k, f) => { const v = s[k]; if (!Array.isArray(v)) return; if (a.seen[k] !== v) { const old = a.seen[k]; a.seen[k] = v; if (!a.first) f(v, Array.isArray(old) ? old : null) } }
     ev('b', (v) => { for (const b of v.slice(-4)) if (Array.isArray(b) && b.length === 7 && b.every(Number.isFinite) && b[0] > (a.ball || 0)) { a.ball = b[0]; if (!q.place && Math.hypot(b[1] - q.x, b[3] - q.z) < 14 && Math.hypot(b[4], b[5], b[6]) < 34) { launch(b, id); a.actor.throwT = 1 } } })
-    ev('m', (v) => { const m = str(v[1], 100); if (m) hud.say(m, a.actor.name, a.actor.color) }); ev('hb', (v) => { if (v[1] === net.id) { save.hits++; earn(v[2] ? 10 : 2); hud.say(v[2] ? `You turned ${a.actor.name} into a snowman. $10` : `Hit ${a.actor.name}. $2`); audio.cash() } }); if (q.wave && !a.waved && d < 40) audio.hello(); a.waved = q.wave
+    ev('m', (v) => { const m = str(v[1], 100); if (m) hud.say(m, a.actor.name, a.actor.color) }); ev('hb', (v) => { if (v[1] === net.id) { save.hits++; earn(v[2] ? 10 : 2); hud.say(v[2] ? `You buried ${a.actor.name} in leaves. $10` : `Hit ${a.actor.name}. $2`); audio.cash() } }); if (q.wave && !a.waved && d < 40) audio.hello(); a.waved = q.wave
     a.first = false
   }
 }
@@ -451,8 +451,8 @@ function play(dt, now, t) {
   errand(jobs.update(dt, me)); const j = jobs.job, w = sky.weather, to = target(); if (w.soon && !warned) { warned = 1; hud.say('Gusty wind coming. A good time to be indoors.') } if (w.storm > .5) warned = 0
   beacon.visible = !!to && !inn && Math.hypot(to.x - me.x, to.z - me.z) > 4; if (beacon.visible) { beacon.position.set(to.x, 0, to.z); beacon.material.uniforms.near.value = clamp((Math.hypot(to.x - camera.position.x, to.z - camera.position.z) - 6) / 40, .16, 1) } marks.visible = !!(inn && to); if (marks.visible) { marks.position.set(to.x, to.y + (calm ? 0 : Math.sin(t * 3) * .06), to.z); marks.rotation.y = t * 1.5 } if (props.star) props.star.rotation.y = t
   point(to); const ox = inn ? me.sx : me.x, oz = inn ? me.sz : me.z; if (now > whereAt) { whereAt = now + 300; me.where = city.where(ox, oz) }
-  if (now > slowAt) { slowAt = now + 80; study(); reach(); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : 0); const e = me.seat ? seated() ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nW  Stand up` : 'E  Stand up' : inn ? 'E  Use what is near\nM  Map' : 'Click  Throw\nF  Shovel\nB  Snowman', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
-    hud.frame({ warm: me.warm, feel: me.hot ? 'Warm from your drink' : me.warm > .7 ? 'Warm' : me.warm > .4 ? 'A little chilly' : me.warm > .25 ? 'Cold' : 'Freezing', weather: w.soon ? `Wind in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: e + '\nI  Bag' + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
+  if (now > slowAt) { slowAt = now + 80; study(); reach(); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : 0); const e = me.seat ? seated() ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nW  Stand up` : 'E  Stand up' : inn ? 'E  Use what is near\nM  Map' : 'Click  Toss leaves\nF  Rake\nB  Leaf pile', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
+    hud.frame({ warm: me.warm, feel: me.hot ? 'Cozy from your drink' : me.warm > .7 ? 'Cozy' : me.warm > .4 ? 'Comfy' : me.warm > .25 ? 'A bit chilly' : 'Chilly', weather: w.soon ? `Wind in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: e + '\nI  Bag' + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
     // The map changes slowly, so it is drawn a few times a second and not at all while something covers it.
     if (turn++ % 2 === 0) { const dots = [...people.values()].filter(a => a.s).map(a => { const p = places[a.s.place - 1] || a.s; return { x: p.x, z: p.z, c: a.actor.color } }), goal = inn ? null : to; map.mx = map.mz = undefined; map.draw($('mini'), ox, oz, me.yaw, 300, dots, goal); if ($('d-map').open) { map.mx = ox; map.mz = oz; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, goal) } } hud.caps[0].tick(.08) }
   if (now > playersAt) { playersAt = now + 1000; const note = (g) => Array.isArray(g) && g[0] === 2 ? (g[1] ? `studying: ${str(g[1], 40)}` : 'studying') : g === 1 ? 'on a break' : '', l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), me: true, note: note(F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]) }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)), note: note(net.peers.get(id)?.s.g) }))].sort((a, b) => b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
@@ -487,7 +487,7 @@ function parkList(x, z) {
   u.append(...spots.map(s => ({ s, d: Math.hypot(s.x - x, s.z - z) })).sort((a, b) => a.d - b.d).slice(0, 5).map(({ s, d }) => { const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), b = document.createElement('button'); n.textContent = s.n; m.textContent = `${Math.round(d)} m. ${s.what}`; b.textContent = 'Show the way'; b.onclick = () => { way = { n: s.n, x: s.x, z: s.z, i: -1 }; $('d-places').close(); hud.say(`Follow the light to ${s.n}.`) }; a.append(n, m); li.append(a, b); return li }))
   $('placelist').append(h, u)
 }
-function act(down) { if (inn) { if (down) hud.say(inn.place.kind === 'books' ? 'No snowballs in here, please.' : 'Not indoors.'); return } if (down) { if (!me.frozen && !busy) input.aim = .05 } else throwBall() }
+function act(down) { if (inn) { if (down) hud.say(inn.place.kind === 'books' ? 'No leaf tossing in here, please.' : 'Not indoors.'); return } if (down) { if (!me.frozen && !busy) input.aim = .05 } else throwBall() }
 function station(k) { for (const b of ['own', 'yt', 'off']) $('r-' + b).classList.toggle('on', b === k); audio.setMusic(k === 'own'); const y = $('yt'); y.replaceChildren(); if (k !== 'yt') return
   if (window.claude?.use) { const p = document.createElement('p'); p.textContent = 'This page cannot embed YouTube. Open the link below and let it play in another tab.'; y.append(p) } else { const f = document.createElement('iframe'); f.src = `https://www.youtube-nocookie.com/embed/${SONG.id}?autoplay=1&loop=1&playlist=${SONG.id}`; f.allow = 'autoplay; encrypted-media'; f.title = SONG.title; f.referrerPolicy = 'strict-origin-when-cross-origin'; y.append(f) } }
 function newJob() { const x = inn ? { x: me.sx, z: me.sz } : me; if (jobs.job?.i > 0) hud.say('Finish this errand first.'); else if (jobs.next(x)) errand({ fresh: jobs.job }) }
@@ -499,7 +499,7 @@ function wire() {
     outsideLinks()
     setInterval(() => {
       const where = inn?.place?.n, code = save.code || 'midtown', focusing = F.phase !== 'idle' && F.phase !== 'break'
-      const what = !playing ? 'Choosing a city' : focusing ? `Studying at ${desk?.n || where || 'a café'}` : F.phase === 'break' ? 'On a study break' : where ? `At ${where}` : me?.onIce ? 'Skating at Bryant Park' : 'Walking through snowy Midtown'
+      const what = !playing ? 'Choosing a city' : focusing ? `Studying at ${desk?.n || where || 'a café'}` : F.phase === 'break' ? 'On a study break' : where ? `At ${where}` : me?.onIce ? 'Skating at Bryant Park' : 'Walking through the autumn forest'
       presence(what, playing ? `City: ${code}` : 'Midtown', playing ? 1 + net.peers.size : 0, born || Date.now())
     }, 3000)
   }
