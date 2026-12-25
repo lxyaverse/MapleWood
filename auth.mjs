@@ -2,7 +2,7 @@
 // nobody plays without it. Off (no keys, as on a laptop) everyone just types a name, as before.
 // The session is a signed cookie holding who you are on Discord (id, display name, picture) and when it runs out.
 // Nothing is kept on the server, and other players only ever see the name.
-// Inside Discord (Midtown as an Activity) there is no page to send people to: Discord hands the game a code, the game
+// Inside Discord (Maplewood as an Activity) there is no page to send people to: Discord hands the game a code, the game
 // trades it here for the same signed pass, and carries that pass to the city itself instead of a cookie.
 import crypto from 'node:crypto'
 

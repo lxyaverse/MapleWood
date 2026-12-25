@@ -1,4 +1,4 @@
-// Midtown inside Discord, as an Activity. Discord opens the game on its own address (<app id>.discordsays.com) with a
+// Maplewood inside Discord, as an Activity. Discord opens the game on its own address (<app id>.discordsays.com) with a
 // frame_id in the link, and everything the game asks for goes through Discord's proxy to this server. On the normal
 // website none of this runs, and Discord's SDK is never even downloaded.
 export const inDiscord = /\.discordsays\.com$/.test(location.hostname) && new URLSearchParams(location.search).has('frame_id')
@@ -16,7 +16,7 @@ export async function joinDiscord() {
   return { pass: a.pass, user: a.user, instance: sdk.instanceId }
 }
 
-// Everyone who opens Midtown together in one voice channel shares one Activity, so they get one city between them.
+// Everyone who opens Maplewood together in one voice channel shares one Activity, so they get one city between them.
 export const cityFor = (instance) => { let h = 2166136261; for (const ch of String(instance)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return 'dc-' + (h >>> 0).toString(36) }
 
 // What your Discord profile says you are doing, such as "Studying at Gregory Coffee". Sent only when it changes,

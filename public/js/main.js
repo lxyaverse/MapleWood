@@ -64,7 +64,7 @@ function cityDialog() {
   }
   const part = (title, rows, empty) => { const h = document.createElement('h3'); h.textContent = title; if (!rows.length) { const p = document.createElement('p'); p.textContent = empty; return [h, p] } const u = document.createElement('ul'); u.append(...rows); return [h, u] }
   box.replaceChildren(
-    ...part('Open now', openNow.filter(o => o.here > 0).map(o => row(o.code, here(o.code) + (mine.has(o.code) ? '. One of yours' : ''))), 'Nobody is out right now. Midtown is always open, or make a city of your own.'),
+    ...part('Open now', openNow.filter(o => o.here > 0).map(o => row(o.code, here(o.code) + (mine.has(o.code) ? '. One of yours' : ''))), 'Nobody is out right now. The town is always open, or make a city of your own.'),
     ...part('Your cities', save.cities.map(x => row(x.c, `${x.m ? 'Made by you' : 'Visited'} ${ago(x.t)}. ${here(x.c)}`, x.c !== 'midtown')), 'Cities you make or go out in show up here.'),
     ...(mine.has('midtown') || open.get('midtown')?.here ? [] : part('Everyone starts in', [row('midtown', here('midtown'))], '')))
 }
@@ -132,7 +132,7 @@ async function boot() {
   const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); U.tLight.value = light.texture(); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onstatus = () => { playersAt = 0; if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
-  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Midtown and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? 'Sign in with Discord to go out. The city is open to Discord accounts only.' : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : status(m) })
+  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Maplewood and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? 'Sign in with Discord to go out. The city is open to Discord accounts only.' : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : status(m) })
 }
 function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.1, 1.6][quality]) * tuner.scale; renderer.setPixelRatio(d); renderer.setSize(w, h, false); post.setPixelRatio(d); post.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const f = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); if (props) props.glowU.px.value = f; puffs.u.px.value = f; sky.px = f }
 // From the first of December to Twelfth Night, the city says so.
@@ -144,7 +144,7 @@ function begin() {
   if (playing) return; save.name = str($('name').value, 16) || 'Leaf walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'midtown'; save.code = code; keepCity(code); store.set(save)
   born = Date.now(); playing = true; document.body.classList.remove('menu'); audio.start(); $('view').focus()
   const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, false)
-  cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Midtown', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run, ? for every key'); jobs.wait = 5
+  cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Maplewood', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run, ? for every key'); jobs.wait = 5
   net.set({ n: save.name, c: save.color, t0: born }); net.pass = discordPass; net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
 }
 function adoptClock(t0) { if (typeof t0 === 'number' && t0 < born && t0 > Date.now() - 12 * 36e5) { born = t0; net.set({ t0: born }) } }
@@ -500,7 +500,7 @@ function wire() {
     setInterval(() => {
       const where = inn?.place?.n, code = save.code || 'midtown', focusing = F.phase !== 'idle' && F.phase !== 'break'
       const what = !playing ? 'Choosing a city' : focusing ? `Studying at ${desk?.n || where || 'a café'}` : F.phase === 'break' ? 'On a study break' : where ? `At ${where}` : me?.onIce ? 'Skating at Bryant Park' : 'Walking through the autumn forest'
-      presence(what, playing ? `City: ${code}` : 'Midtown', playing ? 1 + net.peers.size : 0, born || Date.now())
+      presence(what, playing ? `City: ${code}` : 'Maplewood', playing ? 1 + net.peers.size : 0, born || Date.now())
     }, 3000)
   }
   addEventListener('keydown', (e) => {

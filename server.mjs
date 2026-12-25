@@ -1,4 +1,4 @@
-// Midtown server: static files + a small WebSocket room relay. Run: npm start  (PORT=8790 by default)
+// Maplewood server: static files + a small WebSocket room relay. Run: npm start  (PORT=8790 by default)
 import http from 'node:http'
 import path from 'node:path'
 import os from 'node:os'
@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { res.writeHead(400).end(); return }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.peers.size, 0) })); return }
   // The cities open right now, busiest first, for the first screen to offer. Codes and head counts only, never names.
-  // Midtown, the city everyone starts in, is always on the list.
+  // Maplewood, the city everyone starts in, is always on the list.
   if (p === '/cities') {
     const list = [...rooms].filter(([, r]) => r.peers.size).map(([code, r]) => ({ code, here: r.peers.size, studying: [...r.peers.values()].filter(q => Array.isArray(q.state.g) && q.state.g[0] === 2).length }))
     if (!list.some(c => c.code === 'midtown')) list.push({ code: 'midtown', here: 0, studying: 0 })
@@ -91,6 +91,6 @@ setInterval(() => { for (const r of rooms.values()) for (const p of r.peers.valu
 
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try: PORT=8791 npm start` : e); process.exit(1) })
 server.listen(PORT, () => {
-  console.log(`Midtown is running\n  This computer:  http://localhost:${PORT}`)
+  console.log(`Maplewood is running\n  This computer:  http://localhost:${PORT}`)
   for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  Same Wi-Fi:     http://${i.address}:${PORT}`)
 })
