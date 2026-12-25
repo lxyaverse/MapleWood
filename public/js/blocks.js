@@ -34,6 +34,7 @@ const PLANTS = {
   lav: [sprout, (g) => { g.clearRect(0, 0, 16, 16); for (const x of [4, 7, 10]) for (let y = 7 + (x % 3); y < 16; y++) px(g, x, y, '#6f9a52') }, (g, R) => { g.clearRect(0, 0, 16, 16); for (const x of [3, 5, 7, 9, 11, 13]) { const top = 3 + (R() * 4 | 0); for (let y = top; y < 16; y++) px(g, x, y, y < top + 5 ? pick(R, ['#9a7fd1', '#8a6cc4', '#b39ae0']) : '#6f9a52') } }],
   berry: [sprout, (g, R) => { g.clearRect(0, 0, 16, 16); each((x, y) => { if (y > 8 && Math.abs(x - 7.5) < 7 - (15 - y) * .4 && R() < .8) px(g, x, y, pick(R, ['#5f8f3a', '#6fa443', '#4e7a2f'])) }); for (const [x, y] of [[4, 10], [10, 11], [7, 9]]) px(g, x, y, '#fff6e0') }, (g, R) => { g.clearRect(0, 0, 16, 16); each((x, y) => { if (y > 7 && Math.abs(x - 7.5) < 7.5 - (15 - y) * .4 && R() < .85) px(g, x, y, pick(R, ['#5f8f3a', '#6fa443', '#4e7a2f'])) }); for (const [x, y] of [[3, 11], [6, 9], [10, 10], [12, 13], [7, 13], [4, 14]]) { g.fillStyle = '#d8323a'; g.fillRect(x, y, 2, 2); px(g, x, y, '#ff7a7a') } }],
 }
+const sapling = (g, R) => { g.clearRect(0, 0, 16, 16); for (let y = 8; y < 16; y++) px(g, 7, y, '#6b4a2c'); px(g, 8, 12, '#6b4a2c'); px(g, 9, 11, '#6b4a2c'); each((x, y) => { const dx = x - 7.5, dy = y - 5.5; if (dx * dx + dy * dy * 1.3 < 18 && R() < .85) px(g, x, y, pick(R, ['#e0a531', '#f0bf45', '#c9861f', '#d07a2e'])) }) }
 const NAMES = { sun: 'Sunflower', lav: 'Lavender', berry: 'Strawberries' }, SEEDS = { sun: 'Sunflower seeds', lav: 'Lavender seeds', berry: 'Strawberry seeds' }, STAGES = ['sprout', 'growing', 'ready to pick']
 function hay(g, R) { each((x, y) => px(g, x, y, (y === 6 || y === 9) ? '#8a6a2a' : pick(R, x % 3 ? ['#d9b04a', '#e2bc58'] : ['#c89a35', '#d0a43e']))) }
 export const BLOCKS = [
@@ -57,13 +58,19 @@ export const BLOCKS = [
   { k: 'rust', n: 'Rust leaves', paint: leaves(LEAVES[1]), snd: 'leaf' },
   { k: 'soil', n: 'Garden soil', paint: soil, snd: 'soft' },
   ...Object.entries(PLANTS).flatMap(([k, list]) => list.map((paint, stage) => ({ k: k + stage, n: stage ? `${NAMES[k]}, ${STAGES[stage]}` : SEEDS[k], paint, plant: k, stage, snd: 'plant' }))),
+  // Half blocks: walk up them without jumping, and sit on them like a bench.
+  { k: 'pslab', n: 'Maple slab', paint: planks, h: .5 },
+  { k: 'sslab', n: 'Stone slab', paint: (g, R) => speckle(g, R), h: .5, snd: 'stone' },
+  { k: 'bslab', n: 'Brick slab', paint: brick, h: .5, snd: 'stone' },
+  // A sapling grows into a small tree made of blocks while you focus.
+  { k: 'sapling', n: 'Maple sapling', paint: sapling, plant: 'tree', stage: 0, snd: 'plant' },
 ]
 // What each sort sounds like when it goes down: [pitch, sharpness, length, loudness, filter].
 export const SND = { wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
 for (const b of BLOCKS) b.snd ||= b.glass || b.glow ? 'glass' : /gold|bloom/.test(b.k) ? 'leaf' : /stone|moss|brick/.test(b.k) ? 'stone' : 'wood'
 export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant
 // The hotbar starts with these; the rest are in the box of blocks.
-export const PICKS = BLOCKS.map((b, i) => i).filter(i => !BLOCKS[i].plant || BLOCKS[i].stage === 0)
+export const PICKS = [...BLOCKS.map((b, i) => i).filter(i => !BLOCKS[i].plant), ...BLOCKS.map((b, i) => i).filter(i => BLOCKS[i].plant && BLOCKS[i].stage === 0)], heightOf = (t) => BLOCKS[t]?.h || 1
 export const MAX_BLOCKS = 400, TOP = 24
 const canvases = BLOCKS.map((b, i) => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); b.paint(g, rnd(i * 7919 + 17)); return c })
 // One colour for each, for the map: the average of its picture.
@@ -71,7 +78,8 @@ export const TINT = canvases.map(c => { const d = c.getContext('2d').getImageDat
 
 // A small cube for the hotbar: the top, then the two sides a little darker.
 export function icon(i, size = 48) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), t = canvases[BLOCKS[i].plant ? i - BLOCKS[i].stage + 2 : i], s = size / 48; g.imageSmoothingEnabled = false
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), t = canvases[BLOCKS[i].plant && BLOCKS[i].plant !== 'tree' ? i - BLOCKS[i].stage + 2 : i], s = size / 48; g.imageSmoothingEnabled = false
+  if (BLOCKS[i].h) { for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 16], 0], [[1.25, .625, 0, .6875, 4, 26], .18], [[1.25, -.625, 0, .6875, 24, 36], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } } return c }
   if (BLOCKS[i].plant) { g.drawImage(t, 6 * s, 4 * s, 36 * s, 36 * s); g.fillStyle = '#6b4a2c'; g.fillRect(8 * s, 38 * s, 32 * s, 6 * s); return c }
   for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 4], 0], [[1.25, .625, 0, 1.375, 4, 14], .18], [[1.25, -.625, 0, 1.375, 24, 24], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } }
   return c
@@ -89,6 +97,8 @@ export function unpack(s) {
 const key = (x, y, z) => ((x + 512) * 1024 + (z + 512)) * 32 + y, col = (x, z) => (x + 512) * 1024 + (z + 512)
 
 const GEO = new THREE.BoxGeometry(1, 1, 1).translate(.5, .5, .5), M = new THREE.Matrix4()
+// A half block, with its sides showing the lower half of the picture.
+const HALFG = (() => { const g = new THREE.BoxGeometry(1, .5, 1).translate(.5, .25, .5), uv = g.attributes.uv; for (const f of [0, 1, 4, 5]) for (let j = 0; j < 4; j++) uv.setY(f * 4 + j, uv.getY(f * 4 + j) * .5); return g })()
 // Two panes crossing corner to corner, lit from above so both sides look alike.
 const CROSS = (() => { const g = new THREE.BufferGeometry(), a = .08, b = .92, p = [a, 0, a, b, 0, b, b, 1, b, a, 1, a, a, 0, b, b, 0, a, b, 1, a, a, 1, b]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); return g })()
 export class Builds {
@@ -103,12 +113,12 @@ export class Builds {
     this.hand = new THREE.Mesh(GEO, this.mats[0]); this.hand.visible = false; this.hand.scale.setScalar(.2); this.hand.renderOrder = 7; this.swingT = 0; scene.add(this.hand); this.bob = 0
     this.mark = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#ff8a6a', fog: false })); this.ghost.visible = this.mark.visible = false; this.ghost.renderOrder = this.mark.renderOrder = 6; scene.add(this.ghost, this.mark)
   }
-  mesh(i, cap) { const m = new THREE.InstancedMesh(BLOCKS[i].plant ? CROSS : GEO, this.mats[i], cap); m.count = 0; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
+  mesh(i, cap) { const m = new THREE.InstancedMesh(BLOCKS[i].plant ? CROSS : BLOCKS[i].h ? HALFG : GEO, this.mats[i], cap); m.count = 0; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
   // Someone's whole list of blocks, or null when they leave. 'me' is you.
   set(owner, list, name) { if (list?.length) this.owners.set(owner, list); else this.owners.delete(owner); if (name) this.names.set(owner, name); this.rebuild() }
   rebuild() {
     this.cells.clear(); this.cols.clear(); const n = BLOCKS.map(() => [])
-    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]); if (this.cells.has(k)) continue; this.cells.set(k, { t: b[3], o }); n[b[3]].push(b); if (BLOCKS[b[3]].plant) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1]) }
+    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]); if (this.cells.has(k)) continue; this.cells.set(k, { t: b[3], o }); n[b[3]].push(b); if (BLOCKS[b[3]].plant) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1], b[1] + heightOf(b[3])) }
     this.count = this.cells.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
     // The top of each column, for the map.
     const top = new Map(); for (const [k, c] of this.cells) { const cc = Math.floor(k / 32), y = k % 32, t = top.get(cc); if (!t || t[1] < y) top.set(cc, [c.t, y]) } this.tops = [...top].map(([cc, [t]]) => [Math.floor(cc / 1024) - 512, (cc % 1024) - 512, TINT[t]]); this.version = (this.version || 0) + 1
@@ -117,12 +127,12 @@ export class Builds {
   at(x, y, z) { return this.cells.get(key(x, y, z)) }
   // The highest block top under a circle of radius r at height y or a little above, or -Infinity.
   floor(x, z, y, r) {
-    let top = -Infinity; for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) { const c = this.cols.get(col(i, j)); if (c) for (const b of c) if (b + 1 <= y + .35 && b + 1 > top) top = b + 1 }
+    let top = -Infinity; for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) { const c = this.cols.get(col(i, j)); if (c) for (let k = 1; k < c.length; k += 2) if (c[k] <= y + .6 && c[k] > top) top = c[k] }
     return top
   }
   // Pushes p out of any block beside it at height y. Blocks under the feet and over the head do not count.
   push(p, r, y) {
-    const cx = Math.floor(p.x), cz = Math.floor(p.z); for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) { const c = this.cols.get(col(i, j)); if (c) for (const b of c) if (b + 1 > y + .12 && b < y + 1.6) outOfBox(p, r, i + .5, j + .5, 1, 0, .5, .5) }
+    const cx = Math.floor(p.x), cz = Math.floor(p.z); for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) { const c = this.cols.get(col(i, j)); if (c) for (let k = 0; k < c.length; k += 2) if (c[k + 1] > y + .55 && c[k] < y + 1.6) outOfBox(p, r, i + .5, j + .5, 1, 0, .5, .5) }
   }
   // Steps through the grid along a ray. Returns the first block or the ground it meets, and the cell just before it.
   ray(o, d, max) {
@@ -142,5 +152,5 @@ export class Builds {
     const h = this.hand; h.visible = i >= 0 && !BLOCKS[i].plant; if (!h.visible) return; h.material = this.mats[i]; this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
     h.position.set(.44, -.36 + Math.abs(Math.sin(this.bob)) * .025 + s * .05, -.78 - s * .1).applyQuaternion(camera.quaternion).add(camera.position); h.quaternion.copy(camera.quaternion); h.rotateY(-.6 + s * .3); h.rotateX(.18 - s * .6); h.translateX(-.1); h.translateY(-.1); h.translateZ(-.1)
   }
-  show(place, cell) { this.ghost.visible = !!place; if (place) this.ghost.position.set(...place); this.mark.visible = !!cell; if (cell) this.mark.position.set(...cell) }
+  show(place, cell, ph = 1, ch = 1) { this.ghost.visible = !!place; if (place) this.ghost.position.set(...place); this.ghost.scale.y = ph; this.mark.visible = !!cell; if (cell) this.mark.position.set(...cell); this.mark.scale.y = ch }
 }

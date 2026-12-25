@@ -24,7 +24,7 @@ import { Focus, dayKey, mmss, streak } from './focus.js'
 import { Lofi, SOUNDS, STYLES } from './lofi.js'
 import { Bobber, FISH, NOTES, inside, pickFish, sizeOf } from './fishing.js'
 import { Wild } from './wild.js'
-import { BLOCKS, Builds, MAX_BLOCKS, PICKS, SND, SOIL, TOP, icon, isPlant, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
+import { BLOCKS, Builds, MAX_BLOCKS, PICKS, SND, SOIL, TOP, heightOf, icon, isPlant, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
 import { keepOffline } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
@@ -139,7 +139,7 @@ async function boot() {
   // Traffic keeps the streets down to a dusting; the pavements are for you.
   for (const g of city.segs) wearSeg(g)
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
-  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); wild = new Wild(scene, city, (x, z) => snow.ground(x, z), build); U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
+  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); wild = new Wild(scene, city, (x, z) => snow.ground(x, z), build); wild.onquack = (v) => { if (!inn) audio.quack(v) }; U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.blocks = build; map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get wild() { return wild }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onkept = kept; net.onadmin = (m) => { if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
 net.onstatus = () => { playersAt = 0; if (net.closedCity === 4004 && !net.toldClosed) { net.toldClosed = true; hud.big('City closed', 'An admin closed this city. Leave and pick another one.') } if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
@@ -222,7 +222,7 @@ function buy(o) {
 function sitKey() {
   if (!playing || me.frozen || busy) return; if (me.seat) { standUp(); hud.say('You stand up.'); return }
   if (inn) { let d = 2.6, k = -1; inn.plan.seats.forEach((q, i) => { const e = Math.hypot(q.x - me.x, q.z - me.z); if (e < d && !taken(i)) { d = e; k = i } }); if (k >= 0) sitDown(k); else hud.say('No free seat nearby. Walk up to a chair.'); return }
-  let d = 3.5, best = null; for (const b of props.park.benches) { const e = Math.hypot(b.x - me.x, b.z - me.z); if (e < d && !benchTaken(b)) { d = e; best = b } } const s = blockSeat(); if (s && (!best || s.d < d)) sitBlock(s); else if (best) sitBench(best); else { hud.say('No bench nearby. Find one in a park, sit on the edge of a block, or sit inside a café or the library.') }
+  let d = 3.5, best = null; for (const b of props.park.benches) { const e = Math.hypot(b.x - me.x, b.z - me.z); if (e < d && !benchTaken(b)) { d = e; best = b } } const s = blockSeat(); if (s && (!best || s.d < d + .4)) sitBlock(s); else if (best) sitBench(best); else { hud.say('No bench nearby. Find one in a park, sit on the edge of a block, or sit inside a café or the library.') }
 }
 function standUp() { const q = me.seat; me.seat = null; if (me.hold === 'laptop') { me.hold = ''; hud.say('You close your laptop and put it in your bag.') } if (q.out) { me.x = q.out.x; me.z = q.out.z } me.y = q.out?.y ?? 0; me.gy = undefined }
 
@@ -780,12 +780,14 @@ function pickAimed() { const t0 = aimAt?.block?.t; if (t0 === undefined) return;
 function holdStart(f) { f(); holdB = { f, next: performance.now() + 380 } }
 const sound = (t, hit) => { const s = SND[BLOCKS[t]?.snd] || SND.wood; audio.pop(s[0] * (hit ? .6 : 1), s[1], s[2] * (hit ? 1.6 : 1), s[3] * (hit ? 1.1 : 1), s[4]) }
 // Not on the paths, against a building, in front of a door or on a campfire.
-function buildable(x, z) {
+function buildable(x, z, y = 0) {
   const cx = x + .5, cz = z + .5
   if (city.kindAt(cx, cz) === K.ROAD) return 'Keep the paths clear: build on the grass.'
   if (city.wall(cx, cz) < 1.2) return 'Too close to a building.'
   if (places.some(p => Math.hypot(p.x - cx, p.z - cz) < 4)) return 'Leave the doors clear.'
   if ((props.park.fires || []).some(f => Math.hypot(f.x - cx, f.z - cz) < 4)) return 'Too close to the campfire.'
+  // Trees, lamp posts and benches: a block would stand inside them.
+  if (y < 4 && city.solid.push({ x: cx, z: cz }, .4) > 0) return 'Something is in the way: a tree, a lamp or a bench.'
   return ''
 }
 // The block under the circle in the middle of the screen, and where a new one would go. Runs every frame while building.
@@ -793,16 +795,16 @@ function aimBlocks() {
   if (building && inn) toggleBuild(false); if (!building || !playing) return
   if (holdB && performance.now() > holdB.next) { holdB.next = performance.now() + 220; holdB.f() }
   camera.getWorldDirection(dir3); const r = build.ray(camera.position, dir3, REACH_B + 1), far = (c) => Math.hypot(c[0] + .5 - me.x, c[1] + .5 - me.y - .9, c[2] + .5 - me.z) > REACH_B
-  aimAt = r && !far(r.place) && r.place[1] <= TOP ? r : null; if (aimAt?.ground && !inside0(aimAt.place)) aimAt = null; build.show(aimAt?.place || null, aimAt?.block?.o === 'me' ? aimAt.cell : null)
+  aimAt = r && !far(r.place) && r.place[1] <= TOP ? r : null; if (aimAt?.ground && !inside0(aimAt.place)) aimAt = null; build.show(aimAt?.place || null, aimAt?.block?.o === 'me' ? aimAt.cell : null, isPlant(cur()) ? 1 : heightOf(cur()), aimAt?.block ? heightOf(aimAt.block.t) : 1)
 }
 const say1 = (m) => { if (performance.now() > (say1.at || 0)) { say1.at = performance.now() + 1500; hud.say(m) } }
 function placeBlock() {
   const r = aimAt, t = cur(); if (!r || !building) return; const [x, y, z] = r.place
   if (myBlocks.length >= MAX_BLOCKS) return say1(`${MAX_BLOCKS} blocks is the most one person can build in a city. Break some to build more.`)
-  const why = buildable(x, z); if (why) return say1(why)
+  const why = buildable(x, z, y); if (why) return say1(why)
   if (r.block && isPlant(r.block.t)) return
   if (isPlant(t) && !(y === 0 && city.kindAt(x + .5, z + .5) === K.PARK) && build.at(x, y - 1, z)?.t !== SOIL) return say1('Seeds go on grass or on garden soil.')
-  if (!isPlant(t) && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + 1 > me.y + .05) return
+  if (!isPlant(t) && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + heightOf(t) > me.y + .05) return
   if (build.at(x, y, z)) return; const b = [x, y, z, t]; myBlocks.push(b); undos.push(['add', b]); goal('build'); builtChanged(); build.swing(); sound(t)
   if (isPlant(t) && !save.gardenTold) { save.gardenTold = 1; hud.big('Planted', 'Seeds grow while you focus: a stage every 5 minutes of studying in this city. Pick them when they flower.') }
 }
@@ -827,7 +829,7 @@ function harvest(t, x, y, z) {
 }
 // Your plants in this city grow a stage for every 5 minutes you spend focusing here.
 function garden(now) {
-  if (F.phase === 'focus' && F.running && gardenAt) { save.grow = (save.grow || 0) + Math.min(5000, now - gardenAt); if (save.grow >= 300e3) { save.grow -= 300e3; let grew = 0, ready = 0; for (const b of myBlocks) if (isPlant(b[3]) && BLOCKS[b[3]].stage < 2) { b[3]++; grew++; if (BLOCKS[b[3]].stage === 2) ready++ } if (grew) { builtChanged(); hud.say(ready ? `Your garden grew while you focused. ${ready} ${ready === 1 ? 'plant is' : 'plants are'} in flower.` : 'Your garden grew a little while you focused.') } } }
+  if (F.phase === 'focus' && F.running && gardenAt) { save.grow = (save.grow || 0) + Math.min(5000, now - gardenAt); if (save.grow >= 300e3) { save.grow -= 300e3; let grew = 0, ready = 0, trees = 0; for (const b of [...myBlocks]) if (BLOCKS[b[3]].plant === 'tree') { if (Math.random() < .55 && growTree(b)) { grew++; trees++ } } else if (isPlant(b[3]) && BLOCKS[b[3]].stage < 2) { b[3]++; grew++; if (BLOCKS[b[3]].stage === 2) ready++ } if (grew) { builtChanged(); hud.say(trees ? `While you focused, ${trees === 1 ? 'a sapling' : trees + ' saplings'} grew into ${trees === 1 ? 'a tree' : 'trees'}.` : ready ? `Your garden grew while you focused. ${ready} ${ready === 1 ? 'plant is' : 'plants are'} in flower.` : 'Your garden grew a little while you focused.') } } }
   gardenAt = now
 }
 function builtChanged() {
@@ -852,13 +854,23 @@ function blockSeat() {
   if (!build?.count || inn) return null; const cx = Math.floor(me.x), cz = Math.floor(me.z), fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw); let best = null, score = -2
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let y = Math.floor(me.y + .1); y >= Math.floor(me.y) - 1 && y >= 0; y--) {
     const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
-    const top = y + 1; if (top < me.y + .3 || top > me.y + 1.25) continue; const sx = x + .5 - dx * .3, sz = z + .5 - dz * .3, d = Math.hypot(sx - me.x, sz - me.z); if (d > 1.6) continue
+    const top = y + heightOf(b.t); if (top < me.y + .3 || top > me.y + 1.25) continue; const sx = x + .5 - dx * .3, sz = z + .5 - dz * .3, d = Math.hypot(sx - me.x, sz - me.z); if (d > 1.6) continue
     const k = dx * fx + dz * fz - d * .3; if (k > score && ![...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - sx, a.s.z - sz) < .5)) { score = k; best = { x: sx, z: sz, y: top, yaw: Math.atan2(dx, dz), d } }
   }
   return best
 }
 function sitBlock(s) {
-  if (building) toggleBuild(false); const own = build.at(Math.floor(s.x), s.y - 1, Math.floor(s.z))?.o === 'me', bench = { x: s.x, z: s.z, yaw: s.yaw, park: own ? 'your build' : 'a build' }
+  if (building) toggleBuild(false); const own = build.at(Math.floor(s.x), Math.ceil(s.y) - 1, Math.floor(s.z))?.o === 'me', bench = { x: s.x, z: s.z, yaw: s.yaw, park: own ? 'your build' : 'a build' }
   me.seat = { x: s.x, z: s.z, y: s.y, yaw: s.yaw, bench, out: { x: me.x, z: me.z, y: me.y } }; me.x = s.x; me.z = s.z; me.yaw = s.yaw; me.y = s.y; me.hop = 0; me.vx = me.vz = 0; me.gy = undefined
   hud.say(own ? 'Sitting on your build. Press E to study here.' : 'Sitting on the edge. Press E to study here.')
+}
+// A sapling becomes a little maple: a birch trunk and a crown of leaves, all blocks you can change. It waits if there is no room.
+const LEAF = ['gold', 'rust', 'bloom'].map(k => BLOCKS.findIndex(b => b.k === k)), LOG = BLOCKS.findIndex(b => b.k === 'birch')
+function growTree(s) {
+  const [x, y, z] = s, leaf = LEAF[Math.random() * 3 | 0], h = 3 + (Math.random() < .5 ? 1 : 0), L = []
+  for (let i = 0; i < h; i++) L.push([x, y + i, z, LOG])
+  for (let dy = h - 2; dy <= h; dy++) { const r = dy === h ? 0 : 1; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if ((i || j || dy === h) && !(Math.abs(i) + Math.abs(j) === 2 && dy === h - 2 && Math.random() < .5)) L.push([x + i, y + dy, z + j, leaf]) }
+  L.push([x, y + h + 1, z, leaf]); if (y + h + 1 > TOP || myBlocks.length - 1 + L.length > MAX_BLOCKS) return false
+  for (const b of L) if ((b[0] !== x || b[1] !== y || b[2] !== z) && (build.at(b[0], b[1], b[2]) || buildable(b[0], b[2], b[1]))) return false
+  const i = myBlocks.indexOf(s); if (i < 0) return false; myBlocks.splice(i, 1, ...L); return true
 }

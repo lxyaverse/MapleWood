@@ -69,6 +69,7 @@ export class Wild {
       m.position.set(a.x, gy + (a.water ? Math.sin(t * 2 + a.ph) * .015 : a.hop ? (speed > .1 ? Math.abs(Math.sin(a.ph)) * (a.run ? .32 : .16) : 0) : speed > .1 ? Math.abs(Math.sin(a.ph)) * .03 : 0), a.z)
       m.rotation.set(0, a.yaw, a.water ? Math.sin(t * 1.3 + a.ph) * .05 : 0)
       m.castShadow = d < 45
+      if (a.kind === 'duck' && d < 22 && Math.random() < dt * .07) this.onquack?.(1 - d / 22)
     }
   }
 }
