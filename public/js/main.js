@@ -40,7 +40,18 @@ COLORS.forEach((c, i) => { const l = document.createElement('label'), r = docume
 $('name').value = save.name; $('code').value = str(new URLSearchParams(location.search).get('city') || save.code || '', 24)
 // The city code as the game uses it. Sign in with Discord carries it there and back, so a friend's link still lands you in their city.
 const cityOf = (v) => str(v, 24).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), signinLink = () => { const c = cityOf($('code').value); $('signin').href = '/auth/discord' + (c ? '?city=' + c : '') }
-signinLink(); $('code').addEventListener('input', signinLink)
+signinLink(); $('code').addEventListener('input', () => { signinLink(); pickedCity() })
+// The cities open right now, from the server, as buttons under the city code: tap one to go there. Refreshed while you are on this screen.
+const pickedCity = () => { const c = cityOf($('code').value) || 'midtown'; for (const b of $('city-list').children) b.setAttribute('aria-pressed', b.dataset.code === c) }
+const openCities = async () => {
+  if (playing || document.hidden) return; const r = await fetch('/cities', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (!Array.isArray(r?.cities) || playing) return
+  $('city-list').replaceChildren(...r.cities.filter(c => cityOf(c.code) === c.code).slice(0, 12).map(c => {
+    const b = document.createElement('button'), s = document.createElement('small'), n = num(c.here, 0, 99), k = num(c.studying, 0, 99); b.type = 'button'; b.dataset.code = c.code
+    s.textContent = n ? `${n} here` : 'empty'; b.append(c.code, s); b.title = n ? `${n} ${n === 1 ? 'person' : 'people'} in ${c.code}${k ? `, ${k} studying` : ''}` : `Nobody in ${c.code} yet`
+    b.onclick = () => { $('code').value = c.code; $('code').dispatchEvent(new Event('input')) }; return b
+  })); pickedCity(); $('cities').hidden = !$('city-list').children.length
+}
+openCities(); setInterval(openCities, 15e3)
 const status = (t) => { $('load').textContent = t }
 $('card').addEventListener('submit', (e) => { e.preventDefault(); if (game && account.ok) begin() }); $('study-go').onclick = () => { if (game && account.ok) studyNow() }
 // Who you are. On the live site that is your Discord account and nothing else: sign in first, and your Discord name is
