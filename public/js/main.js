@@ -38,7 +38,7 @@ save.tried = Array.isArray(save.tried) ? save.tried.filter(n => [...DRINKS, ...S
 // ---- Start screen --------------------------------------------------------------------------------------------
 const cap = new SnowCap($('card'), { max: 38, grow: 1.6, seed: 2, live: true }); let playing = false, last = performance.now()
 const DECOS = ['Beanie', 'Leaf crown', 'Blossom crown', 'Sun hat', 'Fox ears', 'Mushroom cap']; DECOS.forEach((n, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span'); r.type = 'radio'; r.name = 'deco'; r.value = i; r.id = 'deco-' + i; r.checked = i === (save.deco || 0); s.textContent = n; l.append(r, s); $('decos').append(l) }); COLORS.forEach((c, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('i'); r.type = 'radio'; r.name = 'color'; r.value = i; r.id = 'color-' + i; r.checked = i === save.color; r.setAttribute('aria-label', ['Coral', 'Teal', 'Gold', 'Violet', 'Rose', 'Blue', 'Green', 'Cream'][i]); s.style.background = c; l.append(r, s); $('colors').append(l) })
-$('name').value = save.name; $('code').value = str(new URLSearchParams(location.search).get('city') || save.code || '', 24)
+$('name').value = save.name; $('code').value = str(new URLSearchParams(location.search).get('city') || 'welcome', 24)
 // The city code as the game uses it. Sign in with Discord carries it there and back, so a friend's link still lands you in their city.
 const cityOf = (v) => str(v, 24).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), signinLink = () => { const c = cityOf($('code').value); $('signin').href = '/auth/discord' + (c ? '?city=' + c : '') }
 signinLink(); $('code').addEventListener('input', () => { signinLink(); pickedCity() })
@@ -179,7 +179,7 @@ function control(dt) {
 }
 // Winter is cold, but it only ever slows you a little. A warm room, a fire or a hot drink puts it right.
 function warmth(dt) {
-  me.hot = Math.max(0, me.hot - dt); if (!me.hot && me.hold === 'cup') me.hold = ''; const was = me.warm; me.warm = clamp(me.warm + dt * (inn ? me.seat ? .16 : .08 : me.hot ? .05 : -(1 + sky.weather.storm * 1.6) / 330 * (save.hat ? .67 : 1)), 0, 1); if (was >= .25 && me.warm < .25) hud.say('You are getting chilly. A hot drink or a seat inside makes you cozy again.')
+  me.hot = Math.max(0, me.hot - dt); if (me.hold === 'cup' && ((me.cupT = (me.cupT || 0) + dt) > 4 || !me.hot)) { me.hold = ''; me.cupT = 0 } const was = me.warm; me.warm = clamp(me.warm + dt * (inn ? me.seat ? .16 : .08 : me.hot ? .05 : -(1 + sky.weather.storm * 1.6) / 330 * (save.hat ? .67 : 1)), 0, 1); if (was >= .25 && me.warm < .25) hud.say('You are getting chilly. A hot drink or a seat inside makes you cozy again.')
 }
 // ---- Going in and out ----------------------------------------------------------------------------------------
 const fade = (on) => { $('fade').classList.toggle('on', on); return new Promise(r => setTimeout(r, calm ? 0 : 190)) }
@@ -204,12 +204,17 @@ function stall(s) {
 }
 function buy(o) {
   if (o.skates) { save.skates = dayKey(); hud.say('Skates on for today. Step onto the ice and glide.') }
-  else if (o.warm) { me.warm = Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, o.warm); if (o.cup) me.hold = 'cup'; audio.sip(); hud.say(`${o.name}. Cozy for ${Math.round(o.warm / 60)} minutes.`) }
+  else if (o.warm) { pack({ n: o.name, warm: o.warm, quick: 0 }) }
   else if (o.food) { save.snacks += o.food; hud.say(`${o.name}, for later. ${coarse ? 'Tap Eat' : 'Press Q'} when you get chilly.`) }
-  else if (o.warmers) { me.hot = Math.max(me.hot, o.warmers); me.warm = Math.min(1, me.warm + .3); hud.say('Hand warmers on. Ten cozy minutes.') }
+  else if (o.warmers) { save.bag.warmers = (save.bag.warmers || 0) + 1; hud.say(`Hand warmers, in your bag. ${coarse ? 'Tap Bag' : 'Press I'} to use them.`) }
   else if (o.hat) { save.hat = true; hud.say('A wool hat. The chill gets to you a third slower now.') }
   else if (o.ornament) { save.ornaments++; props.park.hang?.(save.ornaments); hud.say(`You hang a glass ornament on the big tree. ${save.ornaments} of yours there now.`) }
   store.set(save)
+}
+function sitKey() {
+  if (!playing || me.frozen || busy) return; if (me.seat) { standUp(); hud.say('You stand up.'); return }
+  if (inn) { let d = 2.6, k = -1; inn.plan.seats.forEach((q, i) => { const e = Math.hypot(q.x - me.x, q.z - me.z); if (e < d && !taken(i)) { d = e; k = i } }); if (k >= 0) sitDown(k); else hud.say('No free seat nearby. Walk up to a chair.'); return }
+  let d = 3.5, best = null; for (const b of props.park.benches) { const e = Math.hypot(b.x - me.x, b.z - me.z); if (e < d && !benchTaken(b)) { d = e; best = b } } if (best) sitBench(best); else hud.say('No bench nearby. Find one in a park, or sit inside a café or the library.')
 }
 function standUp() { const q = me.seat; me.seat = null; if (q.out) { me.x = q.out.x; me.z = q.out.z } me.y = 0 }
 
@@ -252,8 +257,7 @@ function counter() {
 }
 function pour(k, free) {
   save.stamps = free ? 0 : save.stamps + 1; const fresh = !save.tried.includes(k.name); if (fresh) save.tried.push(k.name)
-  if (k.warm >= 60) me.warm = 1; me.hot = Math.max(me.hot, k.warm); if (k.quick) me.quick = Math.max(me.quick, k.quick); me.hold = 'cup'; audio.sip(); store.set(save)
-  hud.say(`${k.name}${free ? ', on the house' : ''}.${fresh ? ` New to you: ${save.tried.length} of ${DRINKS.length + SPECIALS.length} tried.` : ''}`)
+  pack({ n: k.name, warm: k.warm, quick: k.quick || 0 }, `${free ? ' On the house.' : ''}${fresh ? ` New to you: ${save.tried.length} of ${DRINKS.length + SPECIALS.length} tried.` : ''}`)
 }
 // Customers say what they want, not what it is called. Closing the window ends the shift.
 function shift(p, drinks) {
@@ -341,10 +345,16 @@ function bag() {
   show('Your bag', `You have $${Math.floor(save.cash)}. ${out ? 'Your laptop is out.' : 'Take your laptop out, then sit down in a café, a library or on a park bench.'} Studying with it open pays $1.50 a minute instead of $1.`, [
     { name: 'Laptop', what: out ? sat ? 'Open on your lap. Start the focus timer from the seat' : 'In your hands. Sit down anywhere to work on it' : 'Your own, always in the bag', label: out ? 'Put away' : 'Take out', do: () => { if (out) { me.hold = ''; hud.say('Laptop back in the bag.') } else { if (me.hold === 'book') hud.say('You put the book back for later.'); me.hold = 'laptop'; audio.pop(700, 1, .08, .12); hud.say(sat ? 'You open your laptop. Press E to start the focus timer.' : 'Laptop out. Find a seat and get to work.') } bag() } },
     { name: `Coffee to go${b.coffee ? ` (${b.coffee})` : ''}`, what: b.coffee ? 'Still hot. Cozy for four minutes, and a little quicker on your feet' : 'None left. Any café sells coffee to go', label: 'Drink', off: !b.coffee, do: sip },
+    ...(b.cups || []).map((c, i) => ({ name: c.n, what: `Bought earlier. Cozy for ${Math.max(1, Math.round(c.warm / 60))} minutes${c.quick ? ', and quicker on your feet' : ''}`, label: 'Drink', do: () => { drinkCup(i); bag() } })),
+    ...(b.warmers ? [{ name: `Hand warmers (${b.warmers})`, what: 'Ten cozy minutes', label: 'Use', do: () => { warmers(); bag() } }] : []),
+    ...(save.hat ? [{ name: 'Wool hat', what: 'You are wearing it. The chill gets to you a third slower', label: 'Worn', off: true, do: () => {} }] : []),
     ...(save.snacks ? [{ name: `Snacks (${save.snacks})`, what: 'From the cafés and stalls. Warms you a little', label: 'Eat', do: () => { eat(); bag() } }] : []),
   ])
 }
-function sip() { const b = save.bag; if (!b.coffee || me.frozen) return; b.coffee--; me.warm = Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, 240); me.quick = Math.max(me.quick, 60); if (me.hold !== 'laptop') me.hold = 'cup'; audio.sip(); store.set(save); hud.say(b.coffee ? `Coffee from your bag. ${b.coffee} left.` : 'Coffee from your bag. That was the last one.'); if ($('d-offer').open) bag() }
+function pack(c, more = '') { const b = save.bag; b.cups = [...(b.cups || []), c].slice(-12); store.set(save); hud.say(`${c.n}, in your bag.${more} ${coarse ? 'Tap Bag' : 'Press I'} to drink it.`) }
+function drinkCup(i) { const b = save.bag, c = b.cups?.[i]; if (!c || me.frozen) return; b.cups.splice(i, 1); me.warm = c.warm >= 60 ? 1 : Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, c.warm); if (c.quick) me.quick = Math.max(me.quick, c.quick); if (me.hold !== 'laptop') { me.hold = 'cup'; me.cupT = 0 } audio.sip(); store.set(save); hud.say(`${c.n}. Cozy for ${Math.max(1, Math.round(c.warm / 60))} minutes.`) }
+function warmers() { const b = save.bag; if (!b.warmers || me.frozen) return; b.warmers--; me.hot = Math.max(me.hot, 600); me.warm = Math.min(1, me.warm + .3); store.set(save); hud.say('Hand warmers on. Ten cozy minutes.') }
+function sip() { const b = save.bag; if (!b.coffee || me.frozen) return; b.coffee--; me.warm = Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, 240); me.quick = Math.max(me.quick, 60); if (me.hold !== 'laptop') { me.hold = 'cup'; me.cupT = 0 } audio.sip(); store.set(save); hud.say(b.coffee ? `Coffee from your bag. ${b.coffee} left.` : 'Coffee from your bag. That was the last one.'); if ($('d-offer').open) bag() }
 function eat() { if (!save.snacks || me.frozen) return; save.snacks--; me.warm = Math.min(1, me.warm + .4); audio.pop(1300, 1, .1, .12); hud.say(save.snacks ? `That helps. ${save.snacks} left.` : 'That helps. That was the last one.') }
 function wave() { if (me.frozen) return; me.wave = 1.4; audio.hello() }
 function errand(ev) {
@@ -458,7 +468,7 @@ function play(dt, now, t) {
   errand(jobs.update(dt, me)); const j = jobs.job, w = sky.weather, to = target(); if (w.soon && !warned) { warned = 1; hud.say('Gusty wind coming. A good time to be indoors.') } if (w.storm > .5) warned = 0
   beacon.visible = !!to && !inn && Math.hypot(to.x - me.x, to.z - me.z) > 4; if (beacon.visible) { beacon.position.set(to.x, 0, to.z); beacon.material.uniforms.near.value = clamp((Math.hypot(to.x - camera.position.x, to.z - camera.position.z) - 6) / 40, .16, 1) } marks.visible = !!(inn && to); if (marks.visible) { marks.position.set(to.x, to.y + (calm ? 0 : Math.sin(t * 3) * .06), to.z); marks.rotation.y = t * 1.5 } if (props.star) props.star.rotation.y = t
   point(to); const ox = inn ? me.sx : me.x, oz = inn ? me.sz : me.z; if (now > whereAt) { whereAt = now + 300; me.where = city.where(ox, oz) }
-  if (now > slowAt) { slowAt = now + 80; study(); reach(); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : 0); const e = me.seat ? seated() ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nW  Stand up` : 'E  Stand up' : inn ? 'E  Use what is near\nM  Map' : 'M  Map', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
+  if (now > slowAt) { slowAt = now + 80; study(); reach(); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : 0); const e = me.seat ? seated() ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nF  Stand up` : 'F  Stand up' : inn ? 'E  Use what is near\nF  Sit\nM  Map' : 'F  Sit\nM  Map', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
     hud.frame({ warm: me.warm, feel: me.hot ? 'Cozy from your drink' : me.warm > .7 ? 'Cozy' : me.warm > .4 ? 'Comfy' : me.warm > .25 ? 'A bit chilly' : 'Chilly', weather: w.soon ? `Wind in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: e + '\nI  Bag' + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
     // The map changes slowly, so it is drawn a few times a second and not at all while something covers it.
     if (turn++ % 2 === 0) { const dots = [...people.values()].filter(a => a.s).map(a => { const p = places[a.s.place - 1] || a.s; return { x: p.x, z: p.z, c: a.actor.color } }), goal = inn ? null : to; map.mx = map.mz = undefined; map.draw($('mini'), ox, oz, me.yaw, 300, dots, goal); if ($('d-map').open) { map.mx = ox; map.mz = oz; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, goal) } } hud.caps[0].tick(.08) }
@@ -513,7 +523,7 @@ function wire() {
   addEventListener('keydown', (e) => {
     if (((e.ctrlKey || e.metaKey) && (e.code === 'Slash' || e.key === '/')) || (e.key === '?' && !typing())) { e.preventDefault(); return keysHelp() }
     if (typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (/^(Arrow|Space|Tab)/.test(c)) e.preventDefault(); if (e.repeat) return; input.keys.add(c)
-    if (c === 'KeyE') use(); else if (c === 'KeyH') wave(); else if (c === 'KeyQ') eat(); else if (c === 'KeyI') bag(); else if (c === 'KeyN') newJob(); else if (c === 'KeyP') open('d-places'); else if (c === 'KeyM') open('d-map'); else if (c === 'KeyR') open('d-radio'); else if (c === 'KeyT' || c === 'Enter') { e.preventDefault(); release(); $('chat').hidden = false; $('msg').focus() } else if (c === 'KeyX') act(true)
+    if (c === 'KeyF') sitKey(); else if (c === 'KeyE') use(); else if (c === 'KeyH') wave(); else if (c === 'KeyQ') eat(); else if (c === 'KeyI') bag(); else if (c === 'KeyN') newJob(); else if (c === 'KeyP') open('d-places'); else if (c === 'KeyM') open('d-map'); else if (c === 'KeyR') open('d-radio'); else if (c === 'KeyT' || c === 'Enter') { e.preventDefault(); release(); $('chat').hidden = false; $('msg').focus() } else if (c === 'KeyX') act(true)
   })
   addEventListener('keyup', (e) => { input.keys.delete(e.code); if (e.code === 'KeyF') input.shovel = false; if (e.code === 'KeyX' && !inn) act(false) }); addEventListener('blur', () => { input.keys.clear(); input.shovel = false; input.aim = 0 })
   const close = () => { $('msg').value = ''; $('chat').hidden = true; $('view').focus() }; $('chat').addEventListener('submit', (e) => { e.preventDefault(); const m = str($('msg').value, 100); if (m) { net.set({ m: [++chatSeq, m] }); hud.say(m, save.name, COLORS[save.color]) } close() }); $('msg').addEventListener('keydown', (e) => { if (e.key === 'Escape') close() }); $('msg').addEventListener('blur', () => { $('chat').hidden = true })
