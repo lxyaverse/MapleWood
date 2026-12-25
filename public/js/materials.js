@@ -34,7 +34,7 @@ export function dress(mat, { cap = .9, low = 0, glow = 0, vertex = '', head = ''
         float capA = step(${(.6 - low).toFixed(2)}, vWN.y + (nz - .5) * .3) * ${cap.toFixed(2)};
         diffuseColor.rgb = mix(diffuseColor.rgb, leafC(h1(pc.xz * 1.7 + pc.y)), capA);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .9, capA);')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * cityLight(vW)${glow ? ' + diffuseColor.rgb * ' + glow.toFixed(2) : ''};`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * cityLight(vW)${glow > 0 ? ' + diffuseColor.rgb * ' + glow.toFixed(2) : glow < 0 ? ' + diffuseColor.rgb * ' + (-glow).toFixed(2) + ' * smoothstep(.45, .75, diffuseColor.r)' : ''};`)
   }
   mat.customProgramCacheKey = () => 'dress' + cap + ':' + low + ':' + glow + vox + vertex
   return mat

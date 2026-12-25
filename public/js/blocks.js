@@ -1,7 +1,7 @@
 // Building with blocks: nine kinds on a hotbar, a grid of whole metres, and every player's builds drawn together.
 // Each player's own blocks travel in their state as a short string: five letters a block, six for the newer kinds.
 import * as THREE from 'three'
-import { dress, pictured, shade } from './materials.js'
+import { U, dress, pictured, shade } from './materials.js'
 import { LEAVES } from './shapes.js'
 import { outOfBox } from './solid.js'
 
@@ -42,6 +42,11 @@ const doorLow = (g, R) => { doorBoards(g, R); g.fillStyle = '#6e4826'; g.fillRec
 const doorHigh = (g, R) => { doorBoards(g, R); g.fillStyle = '#6e4826'; g.fillRect(0, 0, 16, 1); g.fillRect(2, 3, 12, 7); g.fillStyle = '#bfe0ea'; g.fillRect(3, 4, 4, 5); g.fillRect(9, 4, 4, 5); px(g, 3, 4, '#eef9fc'); px(g, 9, 4, '#eef9fc'); px(g, 4, 5, '#eef9fc') }
 const rug = (a, b, c) => (g, R) => each((x, y) => { const e = Math.min(x, y, 15 - x, 15 - y); px(g, x, y, e === 0 ? c : e === 1 ? b : (x + y) % 6 === 0 || (x - y + 18) % 6 === 0 ? b : R() < .1 ? c : a) })
 const wool = (a, b, c) => (g, R) => each((x, y) => px(g, x, y, (x + (y >> 1 & 1) * 2) % 4 === 0 ? b : R() < .14 ? c : a))
+// A hearth: a stone box with a fire in it. Only the flames glow.
+function hearth(g, R) { each((x, y) => px(g, x, y, pick(R, ['#8f8d88', '#7f7d79', '#9a9893', '#74726e']))); g.fillStyle = '#5f5d5a'; g.fillRect(0, 4, 16, 1); g.fillStyle = '#22160f'; g.fillRect(3, 6, 10, 10)
+  for (let y = 7; y < 16; y++) for (let x = 3; x < 13; x++) { const heat = (y - 6) / 9 - Math.abs(x - 7.5) / 9 + R() * .35; if (heat > .5) px(g, x, y, heat > .95 ? '#ffe08a' : heat > .72 ? '#ffb43c' : '#e8701c') } g.fillStyle = '#5a3a22'; g.fillRect(4, 14, 8, 2); px(g, 5, 13, '#6b4a2c'); px(g, 10, 13, '#6b4a2c') }
+function windowPane(g) { g.clearRect(0, 0, 16, 16); g.fillStyle = 'rgba(200,232,240,.24)'; g.fillRect(1, 1, 14, 14); g.fillStyle = '#5a3a22'; g.fillRect(0, 0, 16, 2); g.fillRect(0, 14, 16, 2); g.fillRect(0, 0, 2, 16); g.fillRect(14, 0, 2, 16); g.fillRect(7, 0, 2, 16); g.fillRect(0, 7, 16, 2); for (const [x, y] of [[3, 4], [4, 3], [10, 11], [11, 10]]) px(g, x, y, '#eef9fc') }
+function stoneBricks(g, R) { g.fillStyle = '#5f5d5a'; g.fillRect(0, 0, 16, 16); for (let r = 0; r < 2; r++) for (let b = -1; b < 2; b++) { const x0 = b * 8 + (r % 2 ? 4 : 0); for (let y = r * 8; y < r * 8 + 7; y++) for (let x = x0; x < x0 + 7; x++) if (x >= 0 && x < 16) px(g, x, y, y === r * 8 ? '#a19f99' : R() < .2 ? '#7f7d79' : pick(R, ['#8f8d88', '#96938c', '#8a8883'])) } }
 function hay(g, R) { each((x, y) => px(g, x, y, (y === 6 || y === 9) ? '#8a6a2a' : pick(R, x % 3 ? ['#d9b04a', '#e2bc58'] : ['#c89a35', '#d0a43e']))) }
 export const BLOCKS = [
   { k: 'plank', n: 'Maple planks', paint: planks },
@@ -89,13 +94,17 @@ export const BLOCKS = [
   // Furniture for a study room of your own: tables join into a long desk, and a chair faces the way you look as you put it down.
   { k: 'table', n: 'Walnut table', paint: woodBoards(['#5a3a22', '#4f321d', '#63412a', '#553620'], '#3b2414', '#2e1c10'), shape: 'table', h: .95, table: true },
   ...[0, 1, 2, 3].map(r => ({ k: 'chair' + r, n: 'Maple chair', paint: planks, shape: 'chair', h: .5, rot: r, hide: r > 0 })),
+  // Smoke from a hearth rises out of the top of a chimney built straight over it.
+  { k: 'hearth', n: 'Stone hearth', paint: hearth, glow: true, hot: true, snd: 'stone' },
+  { k: 'window', n: 'Window', paint: windowPane, glass: true },
+  { k: 'sbrick', n: 'Stone bricks', paint: stoneBricks, snd: 'stone' },
 ]
 // What each sort sounds like when it goes down: [pitch, sharpness, length, loudness, filter].
 export const SND = { wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
 for (const b of BLOCKS) b.snd ||= b.glass || b.glow ? 'glass' : /gold|bloom/.test(b.k) ? 'leaf' : /stone|moss|brick/.test(b.k) ? 'stone' : 'wood'
 export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant, DOOR = BLOCKS.findIndex(b => b.k === 'door'), FENCE = BLOCKS.findIndex(b => b.k === 'fence')
 // Which kind a door half turns into for a given way of facing, and which kind stands for it in the box and the hotbar.
-export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0')
+export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0'), HEARTH = BLOCKS.findIndex(b => b.k === 'hearth')
 export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? CHAIR : isPlant(t) ? t - BLOCKS[t].stage : t
 // A chair turned to face the way you are looking: put it down in front of a desk and it faces the desk.
 export const chairFor = (t, yaw) => BLOCKS[t]?.rot !== undefined ? CHAIR + ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4 : t
@@ -150,11 +159,25 @@ const SHAPES = { chair: boxes([[.76, .1, .76, .5, .45, .5], [.1, .4, .1, .17, .2
 const geoOf = (b) => b.plant ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.shape ? SHAPES[b.shape] : b.h ? slab(b.h) : GEO
 // Two panes crossing corner to corner, lit from above so both sides look alike.
 const CROSS = (() => { const g = new THREE.BufferGeometry(), a = .08, b = .92, p = [a, 0, a, b, 0, b, b, 1, b, a, 1, a, a, 0, b, b, 0, a, b, 1, a, a, 1, b]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); return g })()
+// Soft grey puffs that drift up and away on the wind, and stop at any block in their way.
+class Smoke {
+  constructor(scene) {
+    const n = this.n = 200; this.p = new Float32Array(n * 3); this.l = new Float32Array(n * 2); this.v = new Float32Array(n * 2); this.i = 0; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('l', new THREE.BufferAttribute(this.l, 2)); this.u = { px: { value: 700 }, night: U.uNight }
+    this.m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
+      vertexShader: 'attribute vec2 l; uniform float px; varying float a; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m; float age = 1. - l.x; a = l.x > 0. ? smoothstep(0., .08, age) * l.x * .5 : 0.; gl_PointSize = l.x > 0. ? min((.35 + age * 1.2) * l.y * px / -m.z, 220.) : 0.; }',
+      fragmentShader: `uniform float night; varying float a; void main(){ vec2 q = abs(gl_PointCoord - .5) * 2.; if (max(q.x, q.y) > .8 || a <= .01) discard; gl_FragColor = vec4(vec3(.74, .72, .7) * (1. - night * .65), a);
+#include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` })); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m)
+  }
+  add(x, y, z) { const i = this.i = (this.i + 1) % this.n; this.p.set([x + (Math.random() - .5) * .3, y, z + (Math.random() - .5) * .3], i * 3); this.l[i * 2] = 1; this.l[i * 2 + 1] = .8 + Math.random() * .5; this.v[i * 2] = (Math.random() - .5) * .15; this.v[i * 2 + 1] = (Math.random() - .5) * .15 }
+  update(dt, blocked) { const { p, l, v, n } = this; for (let i = 0; i < n; i++) { if (l[i * 2] <= 0) continue; l[i * 2] -= dt / 6; const j = i * 3; p[j] += (v[i * 2] + .18) * dt; p[j + 1] += (.45 + l[i * 2] * .3) * dt; p[j + 2] += v[i * 2 + 1] * dt; if (blocked(p[j], p[j + 1], p[j + 2])) l[i * 2] = 0 } this.m.geometry.attributes.position.needsUpdate = this.m.geometry.attributes.l.needsUpdate = true }
+}
 export class Builds {
   constructor(scene) {
     this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.flats = new Map(); this.cols = new Map(); this.count = 0
-    this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant ? .5 : 0, side: b.glass || b.plant ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.glow ? 1.6 : 0 })) })
-    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []
+    this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant ? .5 : 0, side: b.glass || b.plant ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.hot ? -2.4 : b.glow ? 1.6 : 0 })) })
+    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []; this.hearths = []; this.fireNear = 0; this.smoke = new Smoke(scene); this.blocked = (x, y, z) => { const c = this.cells.get(key(Math.floor(x), Math.floor(y), Math.floor(z))); return !!c && solid(c.t) }
     // Where a block would go, and the block you would break.
     const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02).translate(.5, .5, .5))
     this.ghost = new THREE.Group(); this.ghost.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .9, fog: false })), new THREE.Mesh(GEO, new THREE.MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .16, depthWrite: false, fog: false })))
@@ -177,6 +200,14 @@ export class Builds {
     if (rails.length > this.rails.instanceMatrix.count) { this.scene.remove(this.rails); this.rails.dispose(); this.rails = this.mesh(FENCE, rails.length * 2, RAILG) }
     rails.forEach(([b, z], j) => this.rails.setMatrixAt(j, z ? M.makeTranslation(b[0], b[1], b[2] + 1).multiply(M2.makeRotationY(Math.PI / 2)) : M.makeTranslation(b[0], b[1], b[2]))); this.rails.count = rails.length; this.rails.visible = rails.length > 0; this.rails.instanceMatrix.needsUpdate = true
     this.doorList = []; for (let i = DOOR; i < DOOR + 4; i++) n[i].forEach((b, j) => this.doorList.push({ b, i, j, k: key(b[0], b[1], b[2]) }))
+    // Each hearth's smoke starts above the solid blocks stacked on it: the top of its chimney, if it has one.
+    this.hearths = n[HEARTH].map(b => { let y = b[1] + 1; while (y <= TOP + 1 && this.blocked(b[0], y, b[2])) y++; return [b[0] + .5, y + .05, b[2] + .5, b[0] + .5, b[2] + .5] })
+  }
+  // Hearth smoke, and how close the nearest hearth is, for its crackle.
+  fire(dt, at, px) {
+    if (!this.hearths.length && !(this.smokeT > 0)) { this.fireNear = 0; return } this.smoke.u.px.value = px; this.puffAt = (this.puffAt || 0) - dt; const emit = this.puffAt <= 0; if (emit) this.puffAt = .32; let near = 0
+    for (const h of this.hearths) { const d = Math.hypot(h[3] - at.x, h[4] - at.z); near = Math.max(near, 1 - d / 10); if (emit && d < 80) { this.smoke.add(h[0], h[1], h[2]); this.smokeT = 7 } }
+    this.smokeT -= dt; this.smoke.update(dt, this.blocked); this.fireNear = near
   }
   // A door turned a on its hinge. Doors along z are doors along x turned a quarter round.
   doorM(b, a) { M.makeTranslation(b[0], b[1], b[2]); if (BLOCKS[b[3]].door === 'z') M.multiply(M2.makeTranslation(.5, 0, .5)).multiply(M2.makeRotationY(Math.PI / 2)).multiply(M2.makeTranslation(-.5, 0, -.5)); return M.multiply(M2.makeTranslation(0, 0, .5)).multiply(M2.makeRotationY(a)).multiply(M2.makeTranslation(0, 0, -.5)) }
