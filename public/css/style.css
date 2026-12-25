@@ -66,7 +66,7 @@ claude-share,claude-people{pointer-events:auto;--claude-color:#f4f1ea;--claude-b
 #cities{display:flex;align-items:center;gap:8px;min-width:0;margin-top:-6px}#cities-all{flex:none;min-height:36px;padding:4px 14px;border-radius:18px;font-size:14px;font-weight:800;background:transparent;box-shadow:inset 0 0 0 2px #4b4844}#cities-all:hover{background:#3a3835}#city-list{flex:1;display:flex;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:3px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}#city-list::-webkit-scrollbar{display:none}
 #city-list button{flex:none;min-height:36px;padding:4px 12px;border-radius:18px;font-size:14px;font-weight:700;white-space:nowrap}#city-list button:last-child{margin-right:24px}#city-list button small{margin-left:6px;color:var(--dim);font-weight:400;font-size:13px}#city-list button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink)}
 #who{display:flex;align-items:center;gap:12px;background:var(--panel);border-radius:12px;padding:8px 10px;font-weight:400}#who img{border-radius:50%;flex:none}#who span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#who button{min-height:36px;padding:0 14px}#name[readonly]{opacity:.8;cursor:default}
-#signin{display:grid;place-items:center;min-height:54px;border-radius:12px;background:#5865f2;color:#fff;font-weight:800;text-decoration:none}#signin:hover{background:#4752c4}#signin[hidden]{display:none}
+
 #players small{font-size:12px;color:var(--dim);font-weight:400}#players span{white-space:nowrap}
 #goalform{display:grid;gap:10px;margin-top:14px}#goalform p{margin:0;font-weight:400;color:var(--dim);font-size:14px}#goal{font:inherit}
 #weeknote{font-weight:400;margin:10px 0 14px}#weekbars{list-style:none;margin:0;padding:0;display:grid;gap:8px}#weekbars li{display:grid;grid-template-columns:64px 1fr 64px;gap:10px;align-items:center;font-size:14px}#weekbars i{display:block;height:14px;min-width:3px;border-radius:7px;background:var(--coral)}#weekbars b{text-align:right;font-weight:600}
@@ -91,11 +91,11 @@ h1{text-shadow:4px 4px 0 #6b3d1f,8px 8px 0 rgba(20,15,11,.55);letter-spacing:.01
 #b-github{display:none!important}
 #goal-list,#todo-list{list-style:none;padding:0;margin:6px 0;display:grid;gap:8px}#goal-list li{position:relative;display:grid;gap:2px;padding:10px 12px;background:rgba(255,255,255,.05);overflow:hidden}#goal-list li i{position:absolute;left:0;bottom:0;height:3px;background:#d98b2b}#goal-list li.done span{color:#9fd27a}#goal-list small{opacity:.75}#goal-top{margin:6px 0 4px;padding-left:4px;list-style:none}#todo-list li{display:flex;align-items:center;gap:10px}#todo-list li label{flex:1}#todo-list li.done label{text-decoration:line-through;opacity:.6}#todo-form{display:flex;gap:8px;margin-top:8px}#todo-form input{flex:1}
 #todo-list input[type=checkbox]{width:22px!important;height:22px;min-height:0;flex:none;padding:0;margin:0;accent-color:#d98b2b}
-#signin-g{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;border-radius:12px;background:#fff;color:#1f1f1f;font-weight:800;text-decoration:none;margin-top:8px}#signin-g:hover{background:#f1f1f1}#signin-g[hidden]{display:none}
-#signins{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,150px));justify-content:center;gap:14px}#signins:not(:has(a:not([hidden]))){display:none}#signin,#signin-g{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:10px;aspect-ratio:1;min-height:0;margin:0;border-radius:0;font-weight:800;font-size:17px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}#signin[hidden],#signin-g[hidden]{display:none!important}#signin{background:#5865f2;color:#fff}#signin-g{background:#fff;color:#1f1f1f}
-#signins{grid-template-columns:repeat(auto-fit,96px);gap:12px}#signin,#signin-g{border-radius:20px;font-size:14px;gap:6px;box-shadow:0 3px 0 rgba(0,0,0,.3)}#signin svg,#signin-g svg{width:30px;height:30px}
-#start #signins a#signin,#start #signins a#signin-g{border-radius:20px!important}
-#signins{grid-template-columns:1fr 1fr;justify-content:stretch;gap:10px}#signins:has(a[hidden]){grid-template-columns:1fr}#start #signins a#signin,#start #signins a#signin-g{flex-direction:row;aspect-ratio:auto;min-height:54px;gap:10px;font-size:16px;border-radius:12px!important}#signin svg,#signin-g svg{width:22px;height:22px}
+
+
+
+
+
 #focus{top:78px}
 
 /* Zen mode: everything but the focus clock fades away. */
@@ -139,3 +139,11 @@ body.build #aim{width:6px;height:6px;margin:-3px;border:0;border-radius:50%;back
 @media(pointer:coarse){#slots{gap:3px}#hotbar #blocks-more{width:30px;height:37px;font-size:18px}#hotbar{max-width:calc(100% - 12px)}#hotbar button{width:34px;height:34px}#hotbar canvas{width:28px;height:28px}}
 #d-plan textarea{width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,Consolas,monospace;background:rgba(0,0,0,.3);color:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:8px;resize:vertical;word-break:break-all}#d-plan label{display:block;margin-top:10px;font-weight:700}
 #blockgrid h3.bcat{grid-column:1/-1;margin:8px 0 0;font-size:14px;letter-spacing:.02em;opacity:.85}
+/* Sign-in: two rounded bars side by side, Discord on the left and Google on the right, each on one line. */
+#signins{display:grid;grid-template-columns:1fr 1fr;gap:10px}#signins:has(a[hidden]){grid-template-columns:1fr}#signins:not(:has(a:not([hidden]))){display:none}
+#signin,#signin-g{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 12px;border-radius:12px;font-weight:800;font-size:16px;line-height:1;white-space:nowrap;text-decoration:none;box-shadow:0 3px 0 rgba(0,0,0,.3);min-width:0}
+#signin[hidden],#signin-g[hidden]{display:none}
+/* The blocky theme squares every corner; these two stay rounded. */
+#signins #signin,#signins #signin-g{border-radius:12px!important}
+#signin{background:#5865f2;color:#fff}#signin:hover{background:#4752c4}#signin-g{background:#fff;color:#1f1f1f}#signin-g:hover{background:#f1f1f1}
+#signin svg,#signin-g svg{width:20px;height:20px;flex:none}
