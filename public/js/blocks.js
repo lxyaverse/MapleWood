@@ -47,6 +47,9 @@ function hearth(g, R) { each((x, y) => px(g, x, y, pick(R, ['#8f8d88', '#7f7d79'
   for (let y = 7; y < 16; y++) for (let x = 3; x < 13; x++) { const heat = (y - 6) / 9 - Math.abs(x - 7.5) / 9 + R() * .35; if (heat > .5) px(g, x, y, heat > .95 ? '#ffe08a' : heat > .72 ? '#ffb43c' : '#e8701c') } g.fillStyle = '#5a3a22'; g.fillRect(4, 14, 8, 2); px(g, 5, 13, '#6b4a2c'); px(g, 10, 13, '#6b4a2c') }
 function windowPane(g) { g.clearRect(0, 0, 16, 16); g.fillStyle = 'rgba(200,232,240,.24)'; g.fillRect(1, 1, 14, 14); g.fillStyle = '#5a3a22'; g.fillRect(0, 0, 16, 2); g.fillRect(0, 14, 16, 2); g.fillRect(0, 0, 2, 16); g.fillRect(14, 0, 2, 16); g.fillRect(7, 0, 2, 16); g.fillRect(0, 7, 16, 2); for (const [x, y] of [[3, 4], [4, 3], [10, 11], [11, 10]]) px(g, x, y, '#eef9fc') }
 function stoneBricks(g, R) { g.fillStyle = '#5f5d5a'; g.fillRect(0, 0, 16, 16); for (let r = 0; r < 2; r++) for (let b = -1; b < 2; b++) { const x0 = b * 8 + (r % 2 ? 4 : 0); for (let y = r * 8; y < r * 8 + 7; y++) for (let x = x0; x < x0 + 7; x++) if (x >= 0 && x < 16) px(g, x, y, y === r * 8 ? '#a19f99' : R() < .2 ? '#7f7d79' : pick(R, ['#8f8d88', '#96938c', '#8a8883'])) } }
+// Fairy lights on a dark green strand, drawn on crossed panes. Only the bulbs glow.
+function lights(g, R) { g.clearRect(0, 0, 16, 16); const C = ['#ff5a4a', '#ffd45a', '#5aa0ff', '#6ae06a', '#ff8ad0']; for (let x = 0; x < 16; x++) { const y = Math.round(3 + Math.sin(x / 15 * Math.PI) * 3), y2 = Math.round(10 + Math.sin(x / 15 * Math.PI) * 3); px(g, x, y, '#2f4a2a'); px(g, x, y2, '#2f4a2a') } let k = R() * 5 | 0; for (const x of [1, 5, 9, 13]) { const y = Math.round(3 + Math.sin(x / 15 * Math.PI) * 3) + 1; g.fillStyle = C[k++ % 5]; g.fillRect(x, y, 2, 2) } for (const x of [3, 7, 11, 15]) { const y = Math.round(10 + Math.sin(x / 15 * Math.PI) * 3) + 1; g.fillStyle = C[k++ % 5]; g.fillRect(x - 1, y, 2, 2) } }
+function gift(g, R) { each((x, y) => px(g, x, y, R() < .1 ? '#a8382c' : pick(R, ['#c0443a', '#b83e34', '#c94b40']))); g.fillStyle = '#e8b83a'; g.fillRect(7, 0, 2, 16); g.fillRect(0, 7, 16, 2); g.fillStyle = '#f6d36a'; g.fillRect(7, 0, 1, 16); g.fillRect(0, 7, 16, 1) }
 function hay(g, R) { each((x, y) => px(g, x, y, (y === 6 || y === 9) ? '#8a6a2a' : pick(R, x % 3 ? ['#d9b04a', '#e2bc58'] : ['#c89a35', '#d0a43e']))) }
 export const BLOCKS = [
   { k: 'plank', n: 'Maple planks', paint: planks },
@@ -98,6 +101,8 @@ export const BLOCKS = [
   { k: 'hearth', n: 'Stone hearth', paint: hearth, glow: true, hot: true, snd: 'stone' },
   { k: 'window', n: 'Window', paint: windowPane, glass: true },
   { k: 'sbrick', n: 'Stone bricks', paint: stoneBricks, snd: 'stone' },
+  { k: 'lights', n: 'Fairy lights', paint: lights, cross: true, glow: true, hot: true, snd: 'glass' },
+  { k: 'gift', n: 'Gift box', paint: gift, snd: 'soft' },
 ]
 // What each sort sounds like when it goes down: [pitch, sharpness, length, loudness, filter].
 export const SND = { wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
@@ -108,7 +113,7 @@ export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0'), HEARTH = BLOCKS.fi
 export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? CHAIR : isPlant(t) ? t - BLOCKS[t].stage : t
 // A chair turned to face the way you are looking: put it down in front of a desk and it faces the desk.
 export const chairFor = (t, yaw) => BLOCKS[t]?.rot !== undefined ? CHAIR + ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4 : t
-const solid = (t) => !BLOCKS[t].plant && !BLOCKS[t].door
+const solid = (t) => !BLOCKS[t].plant && !BLOCKS[t].door && !BLOCKS[t].cross
 // Rugs lie under things: a rug and a block can share a cell.
 export const isFlat = (t) => (BLOCKS[t]?.h || 1) < .1
 // The hotbar starts with these; the rest are in the box of blocks.
@@ -125,6 +130,7 @@ export function icon(i, size = 48) {
   if (BLOCKS[i].shape) { const P = BLOCKS[i].table ? [[2, 12, 44, 6], [20, 18, 8, 22], [12, 40, 24, 4]] : [[12, 2, 6, 40], [12, 22, 26, 6], [32, 22, 6, 18], [12, 26, 4, 16]], dark = BLOCKS[i].table ? '#2e1c10' : '#6e4826', light = BLOCKS[i].table ? '#5a3a22' : '#b9814a'; g.fillStyle = dark; for (const [x, y, w, h] of P) g.fillRect((x - 1) * s, (y - 1) * s, (w + 2) * s, (h + 2) * s); g.fillStyle = light; for (const [x, y, w, h] of P) g.fillRect(x * s, y * s, w * s, h * s); return c }
   if (BLOCKS[i].fence) { g.fillStyle = '#6e4826'; for (const [x, y, w, h] of [[9, 4, 8, 40], [31, 4, 8, 40], [4, 13, 40, 7], [4, 27, 40, 7]]) g.fillRect(x * s, y * s, w * s, h * s); g.fillStyle = '#b9814a'; for (const [x, y, w, h] of [[10, 5, 6, 38], [32, 5, 6, 38], [5, 14, 38, 5], [5, 28, 38, 5]]) g.fillRect(x * s, y * s, w * s, h * s); return c }
   if (BLOCKS[i].h) { const h = BLOCKS[i].h, dr = 24 * (1 - h); for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 4 + dr], 0], [[1.25, .625, 0, 1.375 * h, 4, 14 + dr], .18], [[1.25, -.625, 0, 1.375 * h, 24, 24 + dr], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } } return c }
+  if (BLOCKS[i].cross) { g.drawImage(t, 4 * s, 4 * s, 40 * s, 40 * s); return c }
   if (BLOCKS[i].plant) { g.drawImage(t, 6 * s, 4 * s, 36 * s, 36 * s); g.fillStyle = '#6b4a2c'; g.fillRect(8 * s, 38 * s, 32 * s, 6 * s); return c }
   for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 4], 0], [[1.25, .625, 0, 1.375, 4, 14], .18], [[1.25, -.625, 0, 1.375, 24, 24], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } }
   return c
@@ -156,7 +162,7 @@ function boxes(list) {
 const DOORG = boxes([[1, 1, .14, .5, .5, .5]]), POSTG = boxes([[.25, 1, .25, .5, .5, .5]]), RAILG = boxes([[1, .12, .09, 1, .4, .5], [1, .12, .09, 1, .78, .5]])
 const SHAPES = { chair: boxes([[.76, .1, .76, .5, .45, .5], [.1, .4, .1, .17, .2, .17], [.1, .4, .1, .83, .2, .17], [.1, .4, .1, .17, .2, .83], [.1, .4, .1, .83, .2, .83], [.76, .62, .1, .5, .81, .83]]),
   table: boxes([[1, .1, 1, .5, .9, .5], [.16, .85, .16, .5, .425, .5], [.56, .06, .56, .5, .03, .5]]) }
-const geoOf = (b) => b.plant ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.shape ? SHAPES[b.shape] : b.h ? slab(b.h) : GEO
+const geoOf = (b) => b.plant || b.cross ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.shape ? SHAPES[b.shape] : b.h ? slab(b.h) : GEO
 // Two panes crossing corner to corner, lit from above so both sides look alike.
 const CROSS = (() => { const g = new THREE.BufferGeometry(), a = .08, b = .92, p = [a, 0, a, b, 0, b, b, 1, b, a, 1, a, a, 0, b, b, 0, a, b, 1, a, a, 1, b]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); return g })()
 // Soft grey puffs that drift up and away on the wind, and stop at any block in their way.
@@ -176,7 +182,7 @@ class Smoke {
 export class Builds {
   constructor(scene) {
     this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.flats = new Map(); this.cols = new Map(); this.count = 0
-    this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant ? .5 : 0, side: b.glass || b.plant ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.hot ? -2.4 : b.glow ? 1.6 : 0 })) })
+    this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant || b.cross ? .5 : 0, side: b.glass || b.plant || b.cross ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.hot ? -2.4 : b.glow ? 1.6 : 0 })) })
     this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []; this.hearths = []; this.fireNear = 0; this.smoke = new Smoke(scene); this.blocked = (x, y, z) => { const c = this.cells.get(key(Math.floor(x), Math.floor(y), Math.floor(z))); return !!c && solid(c.t) }
     // Where a block would go, and the block you would break.
     const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02).translate(.5, .5, .5))
@@ -185,13 +191,13 @@ export class Builds {
     this.hand = new THREE.Mesh(GEO, this.mats[0]); this.hand.visible = false; this.hand.scale.setScalar(.2); this.hand.renderOrder = 7; this.swingT = 0; scene.add(this.hand); this.bob = 0
     this.mark = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#ff8a6a', fog: false })); this.ghost.visible = this.mark.visible = false; this.ghost.renderOrder = this.mark.renderOrder = 6; scene.add(this.ghost, this.mark)
   }
-  mesh(i, cap, geo) { const m = new THREE.InstancedMesh(geo || geoOf(BLOCKS[i]), this.mats[i], cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
+  mesh(i, cap, geo) { const m = new THREE.InstancedMesh(geo || geoOf(BLOCKS[i]), this.mats[i], cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant && !BLOCKS[i].cross; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
   // Someone's whole list of blocks, or null when they leave. 'me' is you.
   set(owner, list, name) { if (list?.length) this.owners.set(owner, list); else this.owners.delete(owner); if (name) this.names.set(owner, name); this.rebuild() }
   rebuild() {
     this.cells.clear(); this.flats.clear(); this.cols.clear(); const n = BLOCKS.map(() => [])
     for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]), store = isFlat(b[3]) ? this.flats : this.cells; if (store.has(k)) continue; store.set(k, { t: b[3], o }); n[b[3]].push(b); if (!solid(b[3])) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1], b[1] + heightOf(b[3])) }
-    this.count = this.cells.size + this.flats.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
+    this.count = this.cells.size + this.flats.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && !BLOCKS[c.t].cross && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
     // The top of each column, for the map.
     const top = new Map(); for (const [k, c] of [...this.flats, ...this.cells]) { const cc = Math.floor(k / 32), y = k % 32, t = top.get(cc); if (!t || t[1] < y) top.set(cc, [c.t, y]) } this.tops = [...top].map(([cc, [t]]) => [Math.floor(cc / 1024) - 512, (cc % 1024) - 512, TINT[t]]); this.version = (this.version || 0) + 1
     n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } const r = BLOCKS[i].rot; list.forEach((b, j) => m.setMatrixAt(j, BLOCKS[i].door ? this.doorM(b, this.doorA.get(key(b[0], b[1], b[2])) || 0) : r ? M.makeTranslation(b[0] + .5, b[1], b[2] + .5).multiply(M2.makeRotationY(r * Math.PI / 2)).multiply(M2.makeTranslation(-.5, 0, -.5)) : M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.visible = list.length > 0; m.instanceMatrix.needsUpdate = true })
@@ -214,9 +220,9 @@ export class Builds {
   // Each door opens away from anyone within reach of it, and closes again behind them.
   doors(dt, who) {
     for (const d of this.doorList) {
-      const b = d.b, cx = b[0] + .5, cz = b[2] + .5, alongX = BLOCKS[b[3]].door === 'x'; let want = 0
+      const b = d.b, cx = b[0] + .5, cz = b[2] + .5, alongX = BLOCKS[b[3]].door === 'x'; let want = 0, was = d.w || 0
       for (const p of who) if (Math.abs(p.x - cx) < 1.7 && Math.abs(p.z - cz) < 1.7 && p.y > b[1] - 2.2 && p.y < b[1] + 1) { want = Math.sign(alongX ? p.z - cz : p.x - cx) * 1.45 || 1.45; break }
-      const a = this.doorA.get(d.k) || 0; if (want && Math.abs(a) > .3 && Math.sign(want) !== Math.sign(a)) want = -want; if (Math.abs(want - a) < .002) continue; const na = a + (want - a) * Math.min(1, dt * 7); this.doorA.set(d.k, na); const m = this.meshes[d.i]; m.setMatrixAt(d.j, this.doorM(b, na)); m.instanceMatrix.needsUpdate = true
+      const a = this.doorA.get(d.k) || 0; if (want && Math.abs(a) > .3 && Math.sign(want) !== Math.sign(a)) want = -want; d.w = want; if (!BLOCKS[b[3]].up && !was !== !want) this.ondoor?.(cx, b[1], cz, !!want); if (Math.abs(want - a) < .002) continue; const na = a + (want - a) * Math.min(1, dt * 7); this.doorA.set(d.k, na); const m = this.meshes[d.i]; m.setMatrixAt(d.j, this.doorM(b, na)); m.instanceMatrix.needsUpdate = true
     }
   }
   at(x, y, z) { const k = key(x, y, z); return this.cells.get(k) || this.flats.get(k) }
@@ -245,7 +251,7 @@ export class Builds {
   }
   swing() { this.swingT = .22 }
   held(i, camera, dt = 0, speed = 0) {
-    const h = this.hand; h.visible = i >= 0 && !BLOCKS[i].plant; if (!h.visible) return; h.material = this.mats[i]; h.geometry = BLOCKS[i].fence ? GEO : geoOf(BLOCKS[i]); this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
+    const h = this.hand; h.visible = i >= 0 && !BLOCKS[i].plant && !BLOCKS[i].cross; if (!h.visible) return; h.material = this.mats[i]; h.geometry = BLOCKS[i].fence ? GEO : geoOf(BLOCKS[i]); this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
     h.position.set(.44, -.36 + Math.abs(Math.sin(this.bob)) * .025 + s * .05, -.78 - s * .1).applyQuaternion(camera.quaternion).add(camera.position); h.quaternion.copy(camera.quaternion); h.rotateY(-.6 + s * .3); h.rotateX(.18 - s * .6); h.translateX(-.1); h.translateY(-.1); h.translateZ(-.1)
   }
   show(place, cell, ph = 1, ch = 1) { this.ghost.visible = !!place; if (place) this.ghost.position.set(...place); this.ghost.scale.y = ph; this.mark.visible = !!cell; if (cell) this.mark.position.set(...cell); this.mark.scale.y = ch }
