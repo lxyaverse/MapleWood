@@ -456,10 +456,12 @@ function open(id) { release(); if (id === 'd-places') list(); if (id === 'd-help
 function keysHelp() { open('d-help'); const go = () => { const d = $('d-help'); d.scrollTop += $('h-keys').getBoundingClientRect().top - d.getBoundingClientRect().top - 12 }; go(); requestAnimationFrame(go) }
 // Leaving the city goes back to the first screen, where All cities has every city to join or make. Asked twice, so a stray tap does not end a focus session.
 let leaveArmed = false
-function leaveCity() {
-  if (!leaveArmed) { leaveArmed = true; $('leave').textContent = F.running ? 'Your timer stops. Leave?' : 'Sure? Tap again'; setTimeout(() => { if (leaveArmed && $('d-help').open) { leaveArmed = false; $('leave').textContent = 'Leave city' } }, 4000); return }
+function leaveCity(e) {
+  const b = e?.currentTarget || $('leave'), idle = b.id === 'b-leave' ? 'Leave' : 'Leave city'
+  if (!leaveArmed) { leaveArmed = true; b.classList.add('armed'); b.textContent = F.running ? 'Timer stops. Leave?' : 'Sure? Tap again'; setTimeout(() => { if (leaveArmed) { leaveArmed = false; b.classList.remove('armed'); b.textContent = idle } }, 4000); return }
   if (F.running) F.stop(Date.now()); store.set(save); const q = new URLSearchParams(location.search); q.delete('signin'); q.set('city', save.code || 'midtown'); location.href = location.pathname + '?' + q
 }
+
 // Every place you can walk into, nearest first.
 function list() {
   const x = inn ? me.sx : me.x, z = inn ? me.sz : me.z; $('placelist').replaceChildren(...Object.entries(KINDS).flatMap(([k, K]) => { const h = document.createElement('h3'), u = document.createElement('ul'); h.textContent = K.many; h.style.setProperty('--c', K.color); u.append(...places.filter(p => p.kind === k).map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) })).sort((a, b) => a.d - b.d).slice(0, 5).map(({ p, d }) => { const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), b = document.createElement('button'), w = city.where(p.x, p.z); n.textContent = p.n; m.textContent = me.place === p.i ? 'You are here' : `${Math.round(d)} m, ${w.main}`; b.textContent = 'Show the way'; b.disabled = me.place === p.i; b.onclick = () => { way = p; $('d-places').close(); hud.say(`Follow the light to ${p.n}.`) }; a.append(n, m); li.append(a, b); return li })); return [h, u] }))
@@ -480,7 +482,7 @@ function station(k) { for (const b of ['own', 'yt', 'off']) $('r-' + b).classLis
 function newJob() { const x = inn ? { x: me.sx, z: me.sz } : me; if (jobs.job?.i > 0) hud.say('Finish this errand first.'); else if (jobs.next(x)) errand({ fresh: jobs.job }) }
 function wire() {
   const view = $('view'), typing = () => !playing || document.activeElement === $('msg') || document.querySelector('dialog[open]')
-  $('leave').onclick = leaveCity
+  $('leave').onclick = leaveCity; $('b-leave').onclick = leaveCity
   // Inside Discord: links open in your browser, and your profile shows what you are doing here, for friends to join.
   if (inDiscord) {
     outsideLinks()
