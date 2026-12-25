@@ -1,4 +1,4 @@
-# Snow day Midtown
+# Midtown
 
 A multiplayer study hub in a real square kilometre of snowy Manhattan, 40th to 53rd Street and
 8th to Madison Avenue. Study in a café or the library, take your breaks walking the streets and parks, and spend what

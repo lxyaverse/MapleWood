@@ -90,7 +90,7 @@ function begin() {
   if (playing) return; save.name = str($('name').value, 16) || 'Snow walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); const code = str($('code').value, 24).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'midtown'; save.code = code; store.set(save)
   born = Date.now(); playing = true; document.body.classList.remove('menu'); audio.start(); $('view').focus()
   const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, false)
-  cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Snow day', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run'); jobs.wait = 5
+  cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Midtown', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run'); jobs.wait = 5
   net.set({ n: save.name, c: save.color, t0: born }); net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
 }
 function adoptClock(t0) { if (typeof t0 === 'number' && t0 < born && t0 > Date.now() - 12 * 36e5) { born = t0; net.set({ t0: born }) } }

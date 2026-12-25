@@ -1,4 +1,4 @@
-// Snow Day Midtown server: static files + a small WebSocket room relay. Run: npm start  (PORT=8790 by default)
+// Midtown server: static files + a small WebSocket room relay. Run: npm start  (PORT=8790 by default)
 import http from 'node:http'
 import path from 'node:path'
 import os from 'node:os'
@@ -82,6 +82,6 @@ setInterval(() => { for (const r of rooms.values()) for (const p of r.peers.valu
 
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try: PORT=8791 npm start` : e); process.exit(1) })
 server.listen(PORT, () => {
-  console.log(`Snow Day Midtown is running\n  This computer:  http://localhost:${PORT}`)
+  console.log(`Midtown is running\n  This computer:  http://localhost:${PORT}`)
   for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  Same Wi-Fi:     http://${i.address}:${PORT}`)
 })
