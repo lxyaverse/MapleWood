@@ -43,8 +43,9 @@ wss.on('connection', (ws, req) => {
   const code = (new URL(req.url, 'http://x').searchParams.get('room') || 'midtown').toLowerCase()
   if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(code)) return ws.close(4000, 'bad room')
   // With sign-in on, only signed-in players get in, only from this site, and always under their Discord name.
-  const user = auth.user(req), from = req.headers.origin, host = (() => { try { return new URL(from).host } catch { return '' } })()
-  if (auth.on && (!user || (from && host !== req.headers.host))) return ws.close(4401, 'sign in')
+  // Inside Discord the game is on Discord's own address and brings its pass by hand, so where it comes from does not matter there.
+  const given = new URL(req.url, 'http://x').searchParams.get('pass'), user = given ? auth.check(given) : auth.user(req), from = req.headers.origin, host = (() => { try { return new URL(from).host } catch { return '' } })()
+  if (auth.on && (!user || (!given && from && host !== req.headers.host))) return ws.close(4401, 'sign in')
   let room = rooms.get(code)
   if (!room) rooms.set(code, room = { peers: new Map(), dirty: new Map(), left: [], memo: null })
   clearTimeout(room.reap)

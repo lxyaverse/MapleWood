@@ -29,7 +29,7 @@ export class Net {
   // Settles once we are in, or never will be. A sleeping server can take a while and a few tries to answer.
   viaServer(code) {
     return new Promise(done => { const dial = (tries) => {
-      let ws; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws?room=' + encodeURIComponent(code)) } catch { return done() }
+      let ws; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws?room=' + encodeURIComponent(code) + (this.pass ? '&pass=' + encodeURIComponent(this.pass) : '')) } catch { return done() }
       this.ws = ws; const retry = () => { this.online = false; for (const id of [...this.peers.keys()]) this.drop(id); this.onstatus(); if (tries < 40) setTimeout(dial, Math.min(8000, 800 * 1.5 ** tries), tries + 1); else { this.mode = 'solo'; this.onstatus(); done() } }
       ws.onmessage = (e) => {
         const m = JSON.parse(e.data)

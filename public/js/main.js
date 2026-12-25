@@ -23,6 +23,7 @@ import { Focus, dayKey, mmss, streak } from './focus.js'
 import { Lofi, STYLES } from './lofi.js'
 import { keepOffline } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
+import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
 
 const KEY = 'snowday.v1', store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch { return {} } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch { } } }
 const saved = store.get(), save = { name: '', color: Math.random() * 7 | 0, cash: 20, hits: 0, jobs: 0, snacks: 0, read: 0, stamps: 0, tried: [], shifts: 0, quality: null, ...saved, gear: { boots: 0, shovel: 0, ...saved.gear } }; delete save.up; delete save.sled; delete save.area
@@ -91,11 +92,15 @@ const status = (t) => { $('load').textContent = t }
 $('card').addEventListener('submit', (e) => { e.preventDefault(); if (game && account.ok) begin() }); $('study-go').onclick = () => { if (game && account.ok) studyNow() }
 // Who you are. On the live site that is your Discord account and nothing else: sign in first, and your Discord name is
 // the one everyone sees. Without sign-in set up (on your own computer), or offline, you type a name as before.
-const account = { on: false, user: null, ok: true }, signedIn = fetch('/auth/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(a => {
+// Inside Discord, Discord itself signs you in, and everyone in the same voice channel starts in the same city.
+let discordPass = null
+const viaDiscord = () => joinDiscord().then(d => { discordPass = d.pass; if (!new URLSearchParams(location.search).has('city')) { $('code').value = cityFor(d.instance); $('code').dispatchEvent(new Event('input')) } return { on: true, user: d.user } }, (e) => { console.warn('Discord sign-in:', e?.message || e); return { on: true, user: null, failed: true } })
+const account = { on: false, user: null, ok: true }, signedIn = (inDiscord ? viaDiscord() : fetch('/auth/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)).then(a => {
   account.on = !!a?.on; account.user = a?.user || null; account.ok = !account.on || !!account.user
   if (account.on) { $('name').readOnly = true; $('name').value = account.user?.name || ''; $('name').placeholder = 'From Discord'; $('name').title = 'Your Discord name' }
   if (account.user) { $('who').hidden = false; $('who-name').textContent = account.user.name; if (account.user.avatar) $('who-pic').src = account.user.avatar; else $('who-pic').hidden = true }
-  if (!account.ok) { $('play').hidden = $('study-go').hidden = true; $('signin').hidden = false }
+  if (!account.ok) { $('play').hidden = $('study-go').hidden = true; $('signin').hidden = inDiscord }
+  if (inDiscord) { $('signout').hidden = true; account.failed = !!a?.failed }
   if (new URLSearchParams(location.search).has('signin')) { const c = cityOf(new URLSearchParams(location.search).get('city')); history.replaceState(null, '', location.pathname + (c ? '?city=' + c : '')); account.failed = !account.ok }
 })
 $('goalform').addEventListener('submit', (e) => { e.preventDefault(); save.goal = str($('goal').value, 40); store.set(save); $('d-goal').close(); playersAt = 0; hud.say(save.goal ? `Working on: ${save.goal}` : 'No goal for now.') })
@@ -127,7 +132,7 @@ async function boot() {
   const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); U.tLight.value = light.texture(); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onstatus = () => { playersAt = 0; if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
-  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? 'Discord sign-in did not go through. Try again.' : !account.ok ? 'Sign in with Discord to go out. The city is open to Discord accounts only.' : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the snow off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : status(m) })
+  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Midtown and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? 'Sign in with Discord to go out. The city is open to Discord accounts only.' : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the snow off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : status(m) })
 }
 function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.1, 1.6][quality]) * tuner.scale; renderer.setPixelRatio(d); renderer.setSize(w, h, false); post.setPixelRatio(d); post.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const f = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); if (props) props.glowU.px.value = f; puffs.u.px.value = f; sky.px = f }
 // From the first of December to Twelfth Night, the city says so.
@@ -140,7 +145,7 @@ function begin() {
   born = Date.now(); playing = true; document.body.classList.remove('menu'); audio.start(); $('view').focus()
   const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, false)
   cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Midtown', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run, ? for every key'); jobs.wait = 5
-  net.set({ n: save.name, c: save.color, t0: born }); net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
+  net.set({ n: save.name, c: save.color, t0: born }); net.pass = discordPass; net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
 }
 function adoptClock(t0) { if (typeof t0 === 'number' && t0 < born && t0 > Date.now() - 12 * 36e5) { born = t0; net.set({ t0: born }) } }
 function join(p) { const s = p.s; if (people.has(p.id)) return; const a = { id: p.id, track: new Track(), actor: new Actor(scene, str(s.n, 16) || 'Guest', num(s.c, 0, 7) | 0, true), s: null, seen: {}, first: true, hi: playing }; people.set(p.id, a); playersAt = sendAt = 0 }
@@ -453,7 +458,7 @@ function keysHelp() { open('d-help'); const go = () => { const d = $('d-help'); 
 let leaveArmed = false
 function leaveCity() {
   if (!leaveArmed) { leaveArmed = true; $('leave').textContent = F.running ? 'Your timer stops. Leave?' : 'Sure? Tap again'; setTimeout(() => { if (leaveArmed && $('d-help').open) { leaveArmed = false; $('leave').textContent = 'Leave city' } }, 4000); return }
-  if (F.running) F.stop(Date.now()); store.set(save); location.href = '/?city=' + encodeURIComponent(save.code || 'midtown')
+  if (F.running) F.stop(Date.now()); store.set(save); const q = new URLSearchParams(location.search); q.delete('signin'); q.set('city', save.code || 'midtown'); location.href = location.pathname + '?' + q
 }
 // Every place you can walk into, nearest first.
 function list() {
@@ -476,6 +481,15 @@ function newJob() { const x = inn ? { x: me.sx, z: me.sz } : me; if (jobs.job?.i
 function wire() {
   const view = $('view'), typing = () => !playing || document.activeElement === $('msg') || document.querySelector('dialog[open]')
   $('leave').onclick = leaveCity
+  // Inside Discord: links open in your browser, and your profile shows what you are doing here, for friends to join.
+  if (inDiscord) {
+    outsideLinks()
+    setInterval(() => {
+      const where = inn?.place?.n, code = save.code || 'midtown', focusing = F.phase !== 'idle' && F.phase !== 'break'
+      const what = !playing ? 'Choosing a city' : focusing ? `Studying at ${desk?.n || where || 'a café'}` : F.phase === 'break' ? 'On a study break' : where ? `At ${where}` : me?.onIce ? 'Skating at Bryant Park' : 'Walking through snowy Midtown'
+      presence(what, playing ? `City: ${code}` : 'Midtown', playing ? 1 + net.peers.size : 0, born || Date.now())
+    }, 3000)
+  }
   addEventListener('keydown', (e) => {
     if (((e.ctrlKey || e.metaKey) && (e.code === 'Slash' || e.key === '/')) || (e.key === '?' && !typing())) { e.preventDefault(); return keysHelp() }
     if (typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (/^(Arrow|Space|Tab)/.test(c)) e.preventDefault(); if (e.repeat) return; input.keys.add(c)

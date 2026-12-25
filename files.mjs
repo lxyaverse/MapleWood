@@ -20,7 +20,7 @@ export class Files {
   }
   name(file) { return path.relative(this.root, file).split(path.sep).join('/') }
   // Everything a page can ask for, as { name: fingerprint }.
-  list() { const out = {}; for (const e of fs.readdirSync(this.root, { recursive: true, withFileTypes: true })) { if (!e.isFile() || /^(__|\.)|\.br$|^(sw\.js|packed\.json)$/.test(e.name)) continue; const p = path.join(e.parentPath ?? e.path, e.name), n = this.name(p); if (!/(^|\/)__/.test(n)) out[n] = this.get(p).tag } return out }
+  list() { const out = {}; for (const e of fs.readdirSync(this.root, { recursive: true, withFileTypes: true })) { if (!e.isFile() || /^(__|\.)|\.br$|^(sw\.js|packed\.json|discord-sdk\.js|DISCORD-SDK-LICENSE\.txt)$/.test(e.name)) continue; const p = path.join(e.parentPath ?? e.path, e.name), n = this.name(p); if (!/(^|\/)__/.test(n)) out[n] = this.get(p).tag } return out }
   send(req, res, file) {
     const f = this.get(file); if (!f) { res.writeHead(404).end('Not found'); return }
     let { body, tag: id } = f; const head = { 'content-type': f.type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding' }

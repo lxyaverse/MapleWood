@@ -3,7 +3,8 @@
 // Read now, because the page tidies its address later.
 const asked = new URLSearchParams(location.search).has('offline')
 export async function keepOffline(onNew) {
-  if (window.claude?.use || !('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return
+  // Inside Discord the game always comes through Discord's proxy, so it keeps no copy there.
+  if (window.claude?.use || !('serviceWorker' in navigator) || !location.protocol.startsWith('http') || /\.discordsays\.com$/.test(location.hostname)) return
   const sw = navigator.serviceWorker, had = !!sw.controller; let told = false
   try {
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !asked) { for (const r of await sw.getRegistrations()) await r.unregister(); return }

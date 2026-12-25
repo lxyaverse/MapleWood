@@ -19,6 +19,22 @@ Sign-in turns on when the server has two settings, and is off without them (on y
    that application's Client ID and Client Secret. On Render the site's address is found on its own; elsewhere also
    set `PUBLIC_URL`.
 
+## Inside Discord (an Activity)
+
+Midtown also runs inside Discord, from the Activities button in any voice channel. Everyone who opens it in the same
+channel starts in the same city, and each player's Discord profile shows what they are doing, such as "Studying at
+Gregory Coffee", with the city and how many are there. The normal website is unchanged, and never downloads Discord's SDK.
+
+To switch it on, in the Discord Developer Portal for the app:
+
+1. **Activities > URL Mappings**: set the root mapping, prefix `/`, to target `snow-day-midtown.onrender.com` (no `https://`).
+2. **Activities > Settings**: turn on Enable Activities.
+
+It needs the same `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` as sign-in. Inside Discord, the game signs in through
+Discord itself (`POST /auth/activity`), asks for `identify` and `rpc.activities.write`, and carries its pass to the city
+instead of a cookie. `public/vendor/discord-sdk.js` is Discord's Embedded App SDK 2.5.0, bundled into one file with esbuild;
+it loads only inside Discord. Fonts from Google are blocked inside Discord, so it falls back to the system fonts there.
+
 ## Play
 
 ```

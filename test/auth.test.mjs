@@ -14,7 +14,8 @@ const discord = http.createServer((req, res) => {
   let body = ''; req.on('data', d => { body += d }); req.on('end', () => {
     seen.push({ url: req.url, body, auth: req.headers.authorization })
     if (req.method === 'POST' && req.url === '/api/oauth2/token') {
-      const q = new URLSearchParams(body), ok = q.get('code') === 'good-code' && q.get('client_secret') === 'test-secret' && q.get('client_id') === '1234567' && q.get('redirect_uri') === base + '/auth/discord/callback'
+      // A code from the website comes with its return address; one handed out inside Discord (an Activity) comes without.
+      const q = new URLSearchParams(body), ok = q.get('client_secret') === 'test-secret' && q.get('client_id') === '1234567' && ((q.get('code') === 'good-code' && q.get('redirect_uri') === base + '/auth/discord/callback') || (q.get('code') === 'activity-code' && !q.has('redirect_uri')))
       return res.writeHead(ok ? 200 : 400, { 'content-type': 'application/json' }).end(JSON.stringify(ok ? { access_token: 'tok-1', token_type: 'Bearer' } : { error: 'invalid_grant' }))
     }
     if (req.url === '/api/users/@me' && req.headers.authorization === 'Bearer tok-1') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: '80351110224678912', username: 'nelly', global_name: 'Nelly\u202e in snow', avatar: '8342729096ea3675442027381ff50dfe' }))
@@ -27,13 +28,14 @@ const srv = spawn(process.execPath, ['server.mjs'], { cwd: root, env, stdio: ['i
 await new Promise((r, j) => { srv.stdout.once('data', r); srv.once('exit', () => j(new Error('server exited'))) })
 
 const get = (p, headers = {}, method = 'GET') => new Promise((r, j) => http.request(base + p, { method, headers }, res => { let b = ''; res.on('data', d => { b += d }); res.on('end', () => r({ status: res.statusCode, h: res.headers, body: b })) }).on('error', j).end())
+const post = (p, body) => new Promise((r, j) => { const q = http.request(base + p, { method: 'POST', headers: { 'content-type': 'application/json' } }, res => { let b = ''; res.on('data', d => { b += d }); res.on('end', () => r({ status: res.statusCode, h: res.headers, body: b })) }); q.on('error', j); q.end(body) })
 const cookieOf = (res, name) => (res.h['set-cookie'] || []).map(c => c.split(';')[0]).find(c => c.startsWith(name + '='))
 // Opens a city connection and reports how it went: the hello, or the close code.
 const dial = (headers = {}, room = 'snowy') => new Promise(r => { const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?room=${room}`, { headers }), got = []; ws.on('message', m => { const d = JSON.parse(m); got.push(d); if (d.t === 'hi') r({ ws, hi: d, got }) }); ws.on('close', code => r({ code })); ws.on('error', () => {}) })
 let passed = 0; const test = async (name, f) => { await f(); passed++; console.log('ok ', name) }
 
 try {
-  let state, session
+  let state, session, activityPass
   await test('sign-in is on, and nobody is signed in yet', async () => { const r = await get('/auth/me'); assert.equal(r.h['cache-control'], 'no-store'); assert.deepEqual(JSON.parse(r.body), { on: true, user: null }) })
   await test('without signing in you cannot join a city', async () => { assert.equal((await dial()).code, 4401) })
   await test('Sign in with Discord goes to Discord, asking only who you are', async () => {
@@ -77,6 +79,20 @@ try {
   await test('Sign out forgets you, and only by POST', async () => {
     assert.equal((await get('/auth/logout', { cookie: session })).status, 405)
     const r = await get('/auth/logout', { cookie: session }, 'POST'); assert.equal(r.status, 302); assert.match(r.h['set-cookie'].join(), /sd_session=; Path=\/; HttpOnly; SameSite=Lax; Max-Age=0/)
+  })
+  await test('inside Discord, the game trades its code for a pass, by POST only', async () => {
+    assert.equal((await get('/auth/activity')).status, 405)
+    for (const body of ['nope', '{}', '{"code":"x"}', JSON.stringify({ code: 'a'.repeat(3000) })]) assert.ok([400, 413].includes((await post('/auth/activity', body)).status), body.slice(0, 20))
+    assert.equal((await post('/auth/activity', '{"code":"good-code"}')).status, 401, 'a website code is not an Activity code')
+    const r = await post('/auth/activity', '{"code":"activity-code"}'), a = JSON.parse(r.body); assert.equal(r.status, 200); assert.equal(r.h['cache-control'], 'no-store')
+    assert.equal(a.access_token, 'tok-1'); assert.deepEqual(a.user, { name: 'Nelly in snow', avatar: 'https://cdn.discordapp.com/avatars/80351110224678912/8342729096ea3675442027381ff50dfe.png?size=64' }); activityPass = a.pass; assert.ok(!cookieOf(r, 'sd_session'))
+  })
+  await test("inside Discord, the pass gets you into a city from Discord's address, under your Discord name", async () => {
+    const ws = (pass, origin = 'https://1234567.discordsays.com') => dial({ origin }, 'snowy&pass=' + encodeURIComponent(pass))
+    const a = await ws(activityPass), b = await dial({ cookie: session, origin: base }); assert.ok(a.hi && b.hi); a.ws.send(JSON.stringify({ n: 'Someone else' })); await wait(300)
+    assert.equal(b.got.filter(d => d.t === 'up' && d.up[a.hi.id]).map(d => d.up[a.hi.id]).at(-1).n, 'Nelly in snow'); a.ws.close(); b.ws.close()
+    const [body, sig] = activityPass.split('.'), u = JSON.parse(Buffer.from(body, 'base64url')); u.id = '1'
+    assert.equal((await ws(Buffer.from(JSON.stringify(u)).toString('base64url') + '.' + sig)).code, 4401); assert.equal((await ws('nonsense')).code, 4401)
   })
   await test('the game itself still loads for everyone, signed in or not', async () => { assert.equal((await get('/')).status, 200); assert.equal((await get('/js/main.js')).status, 200); assert.equal((await get('/auth/nothing')).status, 404) })
   console.log(`${passed} passed`)

@@ -2,6 +2,8 @@
 // nobody plays without it. Off (no keys, as on a laptop) everyone just types a name, as before.
 // The session is a signed cookie holding who you are on Discord (id, display name, picture) and when it runs out.
 // Nothing is kept on the server, and other players only ever see the name.
+// Inside Discord (Midtown as an Activity) there is no page to send people to: Discord hands the game a code, the game
+// trades it here for the same signed pass, and carries that pass to the city itself instead of a cookie.
 import crypto from 'node:crypto'
 
 const DAY = 864e5, AUTHORIZE = 'https://discord.com/oauth2/authorize'
@@ -19,12 +21,23 @@ export function makeAuth(env = process.env) {
   const cookie = (name, value, age) => `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? '; Secure' : ''}`
   const go = (res, to, set) => res.writeHead(302, { location: to, 'set-cookie': set, 'cache-control': 'no-store' }).end()
 
-  // Who sent this request, or null. A cookie that was changed, or ran out, counts as nobody.
-  function user(req) {
-    if (!on) return null; const v = cookies(req).sd_session || '', dot = v.indexOf('.'); if (dot < 1) return null
+  // A signed pass, as a cookie or in hand: who it belongs to, or null if it was changed or ran out.
+  const pass = (u) => { const body = Buffer.from(JSON.stringify(u)).toString('base64url'); return body + '.' + sign(body) }
+  function check(v) {
+    if (!on || typeof v !== 'string' || v.length > 2000) return null; const dot = v.indexOf('.'); if (dot < 1) return null
     const body = v.slice(0, dot), sig = v.slice(dot + 1); if (!same(sig, sign(body))) return null
     let u; try { u = JSON.parse(Buffer.from(body, 'base64url').toString()) } catch { return null }
     return u && typeof u.id === 'string' && u.exp > Date.now() ? u : null
+  }
+  // Who sent this request, by their cookie.
+  const user = (req) => check(cookies(req).sd_session || '')
+  // Trades a code from Discord for who that is. Codes handed out inside Discord come without a return address.
+  async function discordUser(code, withBack) {
+    const t = await fetch(api + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'authorization_code', code, ...(withBack ? { redirect_uri: back } : {}) }), signal: AbortSignal.timeout(10e3) })
+    if (!t.ok) throw new Error('token ' + t.status); const { access_token: token } = await t.json(); if (typeof token !== 'string') throw new Error('no token')
+    const r = await fetch(api + '/users/@me', { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(10e3) }); if (!r.ok) throw new Error('me ' + r.status)
+    const d = await r.json(); if (!/^\d{5,25}$/.test(String(d.id))) throw new Error('no id')
+    return { token, u: { id: String(d.id), n: clean(d.global_name || d.username), a: /^(a_)?[0-9a-f]{32}$/.test(d.avatar || '') ? `https://cdn.discordapp.com/avatars/${d.id}/${d.avatar}.png?size=64` : null, exp: Date.now() + 30 * DAY } }
   }
   // Answers the /auth/ addresses. Returns false for anything else.
   async function handle(req, res, p) {
@@ -41,17 +54,23 @@ export function makeAuth(env = process.env) {
       const home = c ? `/?city=${c}` : '/', failed = c ? `/?signin=failed&city=${c}` : '/?signin=failed'
       if (!code || !state || !same(q.get('state') || '', state)) { go(res, failed, forget); return true }
       try {
-        const t = await fetch(api + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'authorization_code', code, redirect_uri: back }), signal: AbortSignal.timeout(10e3) })
-        if (!t.ok) throw new Error('token ' + t.status); const { access_token: token } = await t.json()
-        const r = await fetch(api + '/users/@me', { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(10e3) }); if (!r.ok) throw new Error('me ' + r.status)
-        const d = await r.json(); if (!/^\d{5,25}$/.test(String(d.id))) throw new Error('no id')
-        const u = { id: String(d.id), n: clean(d.global_name || d.username), a: /^(a_)?[0-9a-f]{32}$/.test(d.avatar || '') ? `https://cdn.discordapp.com/avatars/${d.id}/${d.avatar}.png?size=64` : null, exp: Date.now() + 30 * DAY }
-        const body = Buffer.from(JSON.stringify(u)).toString('base64url'); go(res, home, [cookie('sd_session', body + '.' + sign(body), 30 * 86400), ...forget])
+        const { u } = await discordUser(code, true); go(res, home, [cookie('sd_session', pass(u), 30 * 86400), ...forget])
       } catch (e) { console.error('Discord sign-in failed:', e.message); go(res, failed, forget) }
+      return true
+    }
+    // Inside Discord: the game posts the code Discord gave it, and gets back its pass for the city, plus the Discord
+    // token it needs to tell Discord what you are doing ("Studying at Gregory Coffee" on your profile).
+    if (p === '/auth/activity') {
+      const json = (code, o) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(o))
+      if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }).end(); return true }
+      let raw = ''; for await (const c of req) { raw += c; if (raw.length > 2000) { json(413, { error: 'too big' }); return true } }
+      let code; try { code = JSON.parse(raw).code } catch {} if (typeof code !== 'string' || !/^[\w-]{6,100}$/.test(code)) { json(400, { error: 'no code' }); return true }
+      try { const { token, u } = await discordUser(code, false); json(200, { pass: pass(u), access_token: token, user: { name: u.n, avatar: u.a } }) }
+      catch (e) { console.error('Discord Activity sign-in failed:', e.message); json(401, { error: 'sign-in failed' }) }
       return true
     }
     if (p === '/auth/logout') { if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }).end(); return true } go(res, '/', cookie('sd_session', '', 0)); return true }
     res.writeHead(404).end(); return true
   }
-  return { on, user, handle, back }
+  return { on, user, check, handle, back }
 }
