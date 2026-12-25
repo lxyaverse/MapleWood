@@ -6,7 +6,7 @@ export class Jobs {
   constructor(city, places, snow) { Object.assign(this, { city, places, snow }); this.job = null; this.wait = 0; this.recent = []; this.last = '' }
   // me: { x, z } on the street.
   next(me) {
-    this.job = null; const kinds = ['cafe', 'market', 'books', 'dig', 'shelve', 'stock'].filter(k => k !== this.last).sort(() => Math.random() - .5); for (const k of kinds) if (this.job = this[k](me)) { this.last = k; this.job.kind = k; this.job.i = 0; this.job.left = 0; this.job.progress = 0; this.recent = [...this.recent.slice(-7), this.job.key]; break } return this.job
+    this.job = null; const kinds = ['cafe', 'market', 'books', 'shelve', 'stock'].filter(k => k !== this.last).sort(() => Math.random() - .5); for (const k of kinds) if (this.job = this[k](me)) { this.last = k; this.job.kind = k; this.job.i = 0; this.job.left = 0; this.job.progress = 0; this.recent = [...this.recent.slice(-7), this.job.key]; break } return this.job
   }
   get step() { return this.job?.steps[this.job.i] || null }
   near(me, kind, reach = 420) { return this.places.filter(p => p.kind === kind && !this.recent.includes(p.n)).map(p => ({ p, d: far(p, me) })).filter(e => e.d < reach).sort((a, b) => a.d - b.d).slice(0, 3).map(e => e.p) }

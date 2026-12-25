@@ -25,13 +25,17 @@ export const indoorBody = new THREE.ShaderMaterial({ vertexColors: true, uniform
 // The shader turns the colours of the signs into light. Browsers can do that while they upload the picture, but it takes them eight times as long.
 const poster = (map) => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; uniform sampler2D map; void main(){ vec3 c = texture2D(map, v).rgb; gl_FragColor = vec4(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), 1.); }' })
 const glow = (r, g, b) => new THREE.MeshBasicMaterial({ vertexColors: false, color: new THREE.Color(r, g, b), fog: false })
-// The street seen through the glass: sky, lit windows across the way, a white pavement and falling snow.
+// The forest seen through the glass: sky, three rows of blocky autumn trees, a leafy ground and falling leaves.
 const outside = new THREE.ShaderMaterial({ uniforms: { sky: light.sky, night: U.uNight, time: U.uTime }, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; void main(){ w = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }', fragmentShader: `
   varying vec3 w; uniform vec3 sky; uniform float night, time; float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  void main(){ vec3 v = normalize(w - cameraPosition); vec2 q = vec2(w.x, w.y) + v.xy / max(abs(v.z), .2) * 14.; float b = floor(q.x / 9.), top = 13. + h(vec2(b, 3.)) * 22.; vec3 c = sky * 1.15;
-    if (q.y < top) { vec2 f = vec2(q.x / 1.9, q.y / 3.1), i = floor(f), g = fract(f); float win = step(.24, g.x) * step(g.x, .76) * step(.22, g.y) * step(g.y, .8); c = mix(vec3(.16, .11, .09), vec3(.2, .19, .18), h(vec2(b, 9.))) * (.25 + .75 * (1. - night)) + sky * .12; c = mix(c, h(i + b) > .62 ? vec3(1., .66, .34) * (.5 + .6 * night) : sky * .35, win); if (q.y < 3.6) c = mix(vec3(1., .62, .32) * (.35 + .5 * night), vec3(.12, .1, .1), step(.86, fract(q.x / 3.))); }
-    if (q.y < .25) c = mix(vec3(.9, .93, 1.) * (sky * .8 + .1), sky, .25);
-    for (int k = 0; k < 3; k++) { float s = 1.5 + float(k) * 1.4; vec2 f = vec2(w.x + v.x * s + sin(time * .4 + float(k)) * .3, w.y + v.y * s + time * (.75 - float(k) * .14)) * s, i = floor(f); vec2 o = vec2(h(i + float(k) * 7.), h(i + 31.)) * .7 + .15; c += (sky * .7 + .28) * smoothstep(.085, .03, length(fract(f) - o)) * step(.45, h(i + 5.)); }
+  vec3 leaf(float g){ return g < .3 ? vec3(.86, .6, .16) : g < .52 ? vec3(.8, .4, .11) : g < .7 ? vec3(.62, .17, .08) : vec3(.92, .62, .72); }
+  void main(){ vec3 v = normalize(w - cameraPosition); float dim = .3 + .7 * (1. - night); vec3 c = sky * .95; vec2 look = v.xy / max(abs(v.z), .2);
+    for (int k = 0; k < 3; k++) { float fk = float(k), sc = 1.8 - fk * .4; vec2 q = (w.xy + look * (34. - fk * 12.)) * sc; q.x += fk * 17.3; float cw = 5.5, b = floor(q.x / cw), r = h(vec2(b, fk * 3. + 1.)); if (r < .06) continue;
+      float cx = (b + .5) * cw + (r - .5) * 1.4; vec2 pq = floor(q * 2.) * .5 + .25; float dx = abs(pq.x - cx), th = 2. + r * 1.3, ch = 3.2 + h(vec2(b, 7.)) * 2.2, y = pq.y - th, wid = cw * .52 - max(0., y - ch * .5) * .6;
+      bool can = y > 0. && y < ch && dx < wid, trunk = pq.y > 0. && pq.y < th + .3 && dx < .36; if (!can && !trunk) continue;
+      vec3 col = can ? leaf(h(vec2(b, 11. + fk))) * (.78 + .3 * h(floor(q * 2.) + b)) * (1. - .18 * step(cx, pq.x)) : vec3(.3, .19, .11); c = mix(col * dim * 1.08, sky * .8, (2. - fk) * .09); }
+    vec2 g = w.xy + look * 8.; if (g.y < .45) c = leaf(h(floor(g * 2.))) * dim * (.7 + .25 * h(floor(g * 2.) + 3.));
+    for (int k = 0; k < 3; k++) { float s = 1.5 + float(k) * 1.4; vec2 f = vec2(w.x + v.x * s + sin(time * .4 + float(k)) * .5, w.y + v.y * s + time * (.55 - float(k) * .1)) * s, i = floor(f); vec2 o = vec2(h(i + float(k) * 7.), h(i + 31.)) * .7 + .15, e = abs(fract(f) - o); c = mix(c, leaf(h(i + 2.)) * dim, step(max(e.x, e.y), .05) * step(.5, h(i + 5.))); }
     gl_FragColor = vec4(c, 1.);
 #include <tonemapping_fragment>
     #include <colorspace_fragment>
