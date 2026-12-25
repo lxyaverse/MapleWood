@@ -2,10 +2,10 @@
 import * as THREE from 'three'
 import { HALF, MAP, N, UNIT } from './config.js'
 
-export const U = { tSnow: { value: null }, tMask: { value: null }, tLight: { value: null }, tNoise: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uFlurry: { value: 0 }, uRain: { value: 0 } }
+export const U = { tSnow: { value: null }, tMask: { value: null }, tLight: { value: null }, tNoise: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uFlurry: { value: 0 }, uRain: { value: 0 }, uWet: { value: 0 } }
 
 export const LIB = /* glsl */`
-  uniform sampler2D tSnow, tMask, tLight, tNoise; uniform float uNight, uTime, uFlurry; uniform vec3 uSky;
+  uniform sampler2D tSnow, tMask, tLight, tNoise; uniform float uNight, uTime, uFlurry, uRain, uWet; uniform vec3 uSky;
   float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec2 cuv(vec3 w){ return (w.xz + ${HALF.toFixed(1)}) / ${(HALF * 2).toFixed(1)}; }
   vec3 leafC(float g){ return g < .26 ? vec3(.86, .6, .16) : g < .46 ? vec3(.8, .4, .11) : g < .62 ? vec3(.5, .28, .1) : g < .74 ? vec3(.62, .17, .08) : g < .8 ? vec3(.93, .74, .3) : g < .93 ? vec3(.92, .62, .72) : vec3(.88, .5, .64); }
@@ -93,6 +93,10 @@ function groundMaterial(near, uniforms) {
         float churn = road * (1. - smoothstep(20., 44., h)) + smoothstep(62., 130., h) * .55 * smoothstep(.25, .6, n1.r + (1. - mk.a) * .3);
         vec3 snow = leafC(h1(floor(vW.xz * 8.) + 11.)) * (.8 + n1.g * .25); snow = mix(snow, vec3(.32, .2, .1), clamp(churn, 0., 1.) * (.25 + n2.a * .5));
         col = mix(col, snow, cov); col *= mix(1., .9 + g8 * .2, fine * cov); wet = max(road * (1. - cov) * smoothstep(.42, .62, n1.b + n2.r * .15) * .5, wat);
+        // After rain: the ground darkens, the stone paths shine, and puddles gather in the low places. Rain rings them while it falls.
+        float pud = 0., ring = 0.; if (uWet > .01) { float dry = 1. - wat; pud = smoothstep(.615, .64, n2.g * .65 + n3.b * .35 + (n1.b - .5) * .25 - (1. - uWet) * .3) * dry * max(road, (1. - park) * .7) * (1. - cov * .8);
+          col *= 1. - uWet * .16 * dry; col = mix(col, vec3(.03, .035, .04), pud * .85); wet = max(wet, max(road * (1. - cov) * uWet * .55, pud));
+          if (uRain > .05) { vec2 rc = floor(vW.xz * 2.), rf = fract(vW.xz * 2.) - .5 - (vec2(h1(rc), h1(rc + 3.)) - .5) * .5; float rt = fract(uTime * 1.1 + h1(rc + 9.)); ring = step(abs(length(rf) - rt * .42), .022) * (1. - rt) * step(.5, pud) * uRain * fine; } }
         float ao = mix(.62, 1., smoothstep(0., .5, mk.a)); diffuseColor.rgb = col * ao;
         vec2 bump = (vec2(texture2D(tNoise, (vW.xz + vec2(.08, 0.)) * .5).r - texture2D(tNoise, (vW.xz - vec2(.08, 0.)) * .5).r, texture2D(tNoise, (vW.xz + vec2(0., .08)) * .5).r - texture2D(tNoise, (vW.xz - vec2(0., .08)) * .5).r)) * cov * 1.3 * fine;
         float k = ${(255 * UNIT).toFixed(3)} / (2. * e * 1024.); gN = normalize(vec3(-hx * k - bump.x, 1., -hz * k - bump.y));
@@ -101,7 +105,7 @@ function groundMaterial(near, uniforms) {
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float fr = pow(1. - max(dot(V, gN), 0.), 4.); vec3 cl = cityLight(vW);
-        totalEmissiveRadiance += diffuseColor.rgb * cl + (uSky * .5 + cl * .5) * fr * max(wet, ice * .7) * (1. - cov) + sparkle * (vec3(.5) + cl);`)
+        totalEmissiveRadiance += diffuseColor.rgb * cl + (uSky * .5 + cl * .5) * fr * max(wet, ice * .7) * (1. - cov) + sparkle * (vec3(.5) + cl) + (uSky * .75 + cl * .9) * (pud * (.55 + fr * .6) + ring * .5);`)
   }
   m.customProgramCacheKey = () => 'ground' + near; m.userData.first = near ? 2 : 3; return m
 }

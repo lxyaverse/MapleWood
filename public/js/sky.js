@@ -99,6 +99,8 @@ export class Sky {
     const now = U.uTime.value; if (night > .85 && w.storm < .2 && !w.snow) { if (!this.shootAt || this.shootAt - now > 120) this.shootAt = now + 15 + Math.random() * 25; else if (now > this.shootAt) { this.shootAt = now + 30 + Math.random() * 60; const f = cam.getWorldDirection(this.dirV ||= new THREE.Vector3()); this.u.shoot.value.set(Math.atan2(f.z, f.x) + (Math.random() - .5) * .8, clamp(Math.asin(f.y) + .28 + Math.random() * .12, .2, 1.1), Math.random() < .5 ? 1 : -1, now); this.onshoot?.() } } else this.shootAt = 0
     this.fu.col.value.set('#fff').lerp(this.fog.color, .2).multiplyScalar(lerp(1, .8, night)); this.night = night
     // The rain comes and goes over half a minute, and falls straight down through the box around you.
+    // The ground gets wet over a minute of rain and dries over about three.
+    this.wet = (this.wet || 0) + ((rain > .3 ? 1 : 0) - (this.wet || 0)) * Math.min(1, dt / (rain > .3 ? 45 : 170)); U.uWet.value = this.wet
     this.rainAmt += (rain - this.rainAmt) * Math.min(1, dt * .5); this.rain.visible = this.rainAmt > .02; if (this.rain.visible) { const r = this.rain.geometry; r.setDrawRange(0, Math.ceil(r.attributes.position.count * this.rainAmt)); this.ru.off.value.y -= 15 * dt; this.ru.off.value.x -= 1.6 * dt; this.ru.px.value = height; this.ru.col.value.set('#c9d3df').lerp(this.fog.color, .3).multiplyScalar(lerp(1, .55, night)) }
   }
 }
