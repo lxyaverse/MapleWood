@@ -97,3 +97,16 @@ h1{text-shadow:4px 4px 0 #6b3d1f,8px 8px 0 rgba(20,15,11,.55);letter-spacing:.01
 #start #signins a#signin,#start #signins a#signin-g{border-radius:20px!important}
 #signins{grid-template-columns:1fr 1fr;justify-content:stretch;gap:10px}#signins:has(a[hidden]){grid-template-columns:1fr}#start #signins a#signin,#start #signins a#signin-g{flex-direction:row;aspect-ratio:auto;min-height:54px;gap:10px;font-size:16px;border-radius:12px!important}#signin svg,#signin-g svg{width:22px;height:22px}
 #focus{top:78px}
+
+/* Zen mode: everything but the focus clock fades away. */
+body.zen #hud>*:not(#focus),body.zen #touch,body.zen #big{opacity:0!important;pointer-events:none!important;transition:opacity .6s}
+#hud>*{transition:opacity .4s}
+body.zen #focus{top:22px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;opacity:.92}
+#focus{pointer-events:auto;cursor:pointer}
+/* Photo flash. */
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50}
+#flash.go{animation:flash .45s ease-out}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+/* Phones: a compact errand card that keeps the middle of the screen clear. */
+@media(max-width:620px){#job{padding:9px 12px;gap:3px;border-radius:12px}#jtitle,#jpay{font-size:15px}#jtext,#jdist{font-size:12px}#job .bar{height:4px}}
+@media(max-width:620px) and (pointer:coarse){#job{bottom:178px;width:min(340px,calc(100% - 24px))}}

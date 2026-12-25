@@ -302,8 +302,9 @@ function studyMenu() {
   const rest = F.phase === 'break'
   show(rest ? 'On a break' : F.running ? `Focusing at ${p?.n || desk?.n}` : 'Paused', `${head} ${rest ? 'Walk outside for a bit.' : F.running ? 'Standing up pauses the clock.' : 'Sit down in any café or library to carry on.'}`, [
     rest ? { name: 'Skip the break', what: 'Start the next round now', label: 'Skip', do: () => F.skip(Date.now()) } : { name: 'Finish this round', what: 'The minutes so far still count. Then take a break', label: 'Finish', do: () => F.skip(Date.now()) },
+    { name: 'Zen mode', what: 'Hide everything but the clock. Press Z or tap the clock to bring it back', label: zenOn ? 'Show all' : 'Hide', do: () => { $('d-offer').close(); zen() } },
     goalRow(), tune, ...(music.playing ? [{ name: 'Next song', what: '', label: 'Next', do: () => music.next() }] : []), weekRow(),
-    { name: 'Stop studying', what: `You did ${today()} minutes today`, label: 'Stop', do: () => { F.stop(Date.now()); tunes(); hud.say('Done for now. Well studied.') } }])
+    { name: 'Stop studying', what: `You did ${today()} minutes today`, label: 'Stop', do: () => { F.stop(Date.now()); if (zenOn) zen(); tunes(); hud.say('Done for now. Well studied.') } }])
 }
 // What you are working on: in the clock at the top, and next to your name for friends while you focus.
 const goalRow = () => ({ name: save.goal ? `Working on: ${save.goal}` : 'What are you working on?', what: 'Friends in your city see it next to your name while you focus', label: save.goal ? 'Change' : 'Set', do: askGoal })
@@ -344,6 +345,7 @@ function bag() {
   const b = save.bag, out = me.hold === 'laptop', sat = seated()
   show('Your bag', `You have $${Math.floor(save.cash)}. ${out ? 'Your laptop is out.' : 'Sit down in a café, a library or on a park bench, then open your laptop on the table.'} Studying with it open pays $1.50 a minute instead of $1.`, [
     { name: 'Laptop', what: out ? sat ? 'Open on your lap. Start the focus timer from the seat' : 'Open on the table in front of you' : 'Your own, always in the bag', label: out ? 'Put away' : 'Take out', do: () => { if (out) { me.hold = ''; hud.say('Laptop back in the bag.') } else if (!me.seat) { hud.say('Sit down first, at a table or on a bench, then open your laptop there.') } else { if (me.hold === 'book') hud.say('You put the book back for later.'); me.hold = 'laptop'; audio.pop(700, 1, .08, .12); hud.say(sat ? 'You open your laptop. Press E to start the focus timer.' : 'Laptop open.') } bag() } },
+    { name: 'Camera', what: 'Take a photo of the forest, your friends and your pet (K)', label: 'Photo', do: () => { $('d-offer').close(); setTimeout(photo, 250) } },
     { name: `Coffee to go${b.coffee ? ` (${b.coffee})` : ''}`, what: b.coffee ? 'Still hot. Cozy for four minutes, and a little quicker on your feet' : 'None left. Any café sells coffee to go', label: 'Drink', off: !b.coffee, do: sip },
     ...(b.cups || []).map((c, i) => ({ name: c.n, what: `Bought earlier. Cozy for ${Math.max(1, Math.round(c.warm / 60))} minutes${c.quick ? ', and quicker on your feet' : ''}`, label: 'Drink', do: () => { drinkCup(i); bag() } })),
     ...(b.warmers ? [{ name: `Hand warmers (${b.warmers})`, what: 'Ten cozy minutes', label: 'Use', do: () => { warmers(); bag() } }] : []),
@@ -455,7 +457,7 @@ function frame(now, once) {
   const dt = once ? .016 : clamp((now - last) / 1000, .001, .1); const raw = now - last; if (!once) { stats.ms += (raw - stats.ms) * .04; stats.fps = 1000 / stats.ms } last = now
   const t = Date.now() / 1000, sec = clock(); U.uTime.value = t % 3600; sky.weather = weatherAt(sec)
   if (playing) { if (!once) control(dt); me.actor.petOnTable = !!inn; me.actor.update(dt, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, speed: me.speed, frozen: me.frozen > 0, shovel: me.shovel, aim: input.aim > 0, sit: !!me.seat, wave: me.wave > 0, hold: holding() }, t); if (me.actor.tag) { me.actor.tag.scale.set(inn ? .8 : 1.3, inn ? .167 : .27, 1); me.actor.tag.material.opacity = .85 } }
-  others(dt, t); inn ? within(dt, t, sec) : street(dt, t, sec); if (playing) { play(dt, now, t); publish(now) } else cap.tick(dt); post.render()
+  others(dt, t); inn ? within(dt, t, sec) : street(dt, t, sec); if (playing) { play(dt, now, t); publish(now) } else cap.tick(dt); post.render(); if (snapWanted) snap()
   // Machines that cannot keep up get fewer pixels before they get a slideshow. If pixels were not the problem, they do without the glow.
   if (!once && playing && rest < 20 && tuner.feed(raw)) { if (tuner.scale < .7) post.enabled = false; size() } else if (!lean && tuner.done && tuner.scale > .7 && stats.cpu > 9) { lean = true; post.enabled = false }
 }
@@ -525,7 +527,7 @@ function wire() {
   addEventListener('keydown', (e) => {
     if (((e.ctrlKey || e.metaKey) && (e.code === 'Slash' || e.key === '/')) || (e.key === '?' && !typing())) { e.preventDefault(); return keysHelp() }
     if (typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (/^(Arrow|Space|Tab)/.test(c)) e.preventDefault(); if (e.repeat) return; input.keys.add(c)
-    if (c === 'KeyG') { goalsDialog(); open('d-goals') } else if (c === 'KeyF') sitKey(); else if (c === 'KeyE') use(); else if (c === 'KeyH') wave(); else if (c === 'KeyQ') eat(); else if (c === 'KeyC') petPet(); else if (c === 'KeyI') bag(); else if (c === 'KeyN') newJob(); else if (c === 'KeyP') open('d-places'); else if (c === 'KeyM') open('d-map'); else if (c === 'KeyR') open('d-radio'); else if (c === 'KeyT' || c === 'Enter') { e.preventDefault(); release(); $('chat').hidden = false; $('msg').focus() } else if (c === 'KeyX') act(true)
+    if (c === 'KeyG') { goalsDialog(); open('d-goals') } else if (c === 'KeyF') sitKey(); else if (c === 'KeyE') use(); else if (c === 'KeyH') wave(); else if (c === 'KeyQ') eat(); else if (c === 'KeyC') petPet(); else if (c === 'KeyZ') zen(); else if (c === 'KeyK') photo(); else if (c === 'KeyI') bag(); else if (c === 'KeyN') newJob(); else if (c === 'KeyP') open('d-places'); else if (c === 'KeyM') open('d-map'); else if (c === 'KeyR') open('d-radio'); else if (c === 'KeyT' || c === 'Enter') { e.preventDefault(); release(); $('chat').hidden = false; $('msg').focus() } else if (c === 'KeyX') act(true)
   })
   addEventListener('keyup', (e) => { input.keys.delete(e.code); if (e.code === 'KeyF') input.shovel = false; if (e.code === 'KeyX' && !inn) act(false) }); addEventListener('blur', () => { input.keys.clear(); input.shovel = false; input.aim = 0 })
   const close = () => { $('msg').value = ''; $('chat').hidden = true; $('view').focus() }; $('chat').addEventListener('submit', (e) => { e.preventDefault(); const m = str($('msg').value, 100); if (m) { net.set({ m: [++chatSeq, m] }); hud.say(m, save.name, COLORS[save.color]); me.actor.say(m); goal('chat') } close() }); $('msg').addEventListener('keydown', (e) => { if (e.key === 'Escape') close() }); $('msg').addEventListener('blur', () => { $('chat').hidden = true })
@@ -625,3 +627,20 @@ function petPet() {
 }
 function askPetName() { open('d-petname'); $('petname').value = save.petNames?.[save.pet] || ''; setTimeout(() => $('petname').select(), 30) }
 $('petform').addEventListener('submit', (e) => { e.preventDefault(); if (!save.petNames || typeof save.petNames !== 'object') save.petNames = {}; save.petNames[save.pet] = str($('petname').value, 14); store.set(save); $('d-petname').close(); setPet(save.pet); hud.say(save.petNames[save.pet] ? `Your ${save.pet} is called ${save.petNames[save.pet]} now.` : 'No name for now.') })
+
+// ---- Zen mode: only the clock and the forest -------------------------------------------------------------------
+let zenOn = false
+function zen() { zenOn = !zenOn; document.body.classList.toggle('zen', zenOn); if (zenOn) hud.say('Zen mode. Press Z or tap the clock to bring everything back.') }
+$('focus').addEventListener('click', () => { if (zenOn) zen(); else if (playing) studyMenu() })
+
+// ---- Photo mode: a picture of the scene, signed with the town's name ------------------------------------------
+let snapWanted = false
+function photo() { if (!playing) return; snapWanted = true }
+function snap() {
+  snapWanted = false; const src = renderer.domElement, w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')
+  g.drawImage(src, 0, 0); const s = Math.max(14, Math.round(h / 42)); g.font = `800 ${s}px system-ui, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'bottom'
+  const tag = `Maplewood · ${dayKey()}`, tw = g.measureText(tag).width; g.fillStyle = 'rgba(25,18,14,.55)'; g.beginPath(); g.roundRect(w - tw - s * 1.9, h - s * 2.4, tw + s * 1.2, s * 1.7, s * .5); g.fill()
+  g.fillStyle = '#ffe9c9'; g.fillText(tag, w - s * 1.3, h - s * 1.05)
+  const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); audio.tone?.(2600, .05, .05); audio.tone?.(1300, .08, .04, .06)
+  c.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `maplewood-${dayKey()}-${Date.now() % 100000}.png`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); hud.say('Photo saved to your downloads.') }, 'image/png')
+}
