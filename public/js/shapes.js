@@ -2,10 +2,14 @@
 import * as THREE from 'three'
 import { shade } from './materials.js'
 
-const E = new THREE.Euler(), TURN = new THREE.Matrix4(), TINT = new THREE.Color(), CUBE = new THREE.BoxGeometry(1, 1, 1)
+const E = new THREE.Euler(), TURN = new THREE.Matrix4(), TINT = new THREE.Color(), CUBE = new THREE.BoxGeometry(1, 1, 1), B = new THREE.Vector3(), ROUND = /Sphere|Capsule|Torus|Cylinder|Cone|Octahedron|Icosahedron|Dodecahedron|Lathe/
 export class Kit {
   constructor() { this.parts = [] }
-  add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.put(geo, color, x, y, z, rx, ry, rz, 1, 1, 1) }
+  add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    // The town is made of blocks: anything round is swapped for a box the size of its bounds (a little smaller, as a round thing fills less).
+    if (ROUND.test(geo.type)) { if (!geo.boundingBox) geo.computeBoundingBox(); const b = geo.boundingBox, k = .86; B.copy(b.min).add(b.max).multiplyScalar(.5).applyEuler(E.set(rx, ry, rz)); return this.put(CUBE, color, x + B.x, y + B.y, z + B.z, rx, ry, rz, Math.max(.01, (b.max.x - b.min.x) * k), Math.max(.01, (b.max.y - b.min.y) * k), Math.max(.01, (b.max.z - b.min.z) * k)) }
+    return this.put(geo, color, x, y, z, rx, ry, rz, 1, 1, 1)
+  }
   // Corners are turned, moved and written straight into plain lists. sx, sy, sz stretch it first; only boxes may do that, their sides stay square.
   put(geo, color, x, y, z, rx, ry, rz, sx, sy, sz) {
     const P = geo.attributes.position.array, N = geo.attributes.normal.array, I = geo.index?.array, n = I ? I.length : P.length / 3, p = new Float32Array(n * 3), q = new Float32Array(n * 3), m = TURN.makeRotationFromEuler(E.set(rx, ry, rz)).elements, [a, b, c, , d, e, f, , g, h, k] = m
@@ -14,17 +18,14 @@ export class Kit {
   }
   box(w, h, d, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.put(CUBE, color, x, y, z, rx, ry, rz, w, h, d) }
   // Box with bevelled long edges, extruded from a rounded profile.
-  soft(w, h, d, r, color, x, y, z, rx, ry, rz) {
-    const s = new THREE.Shape(), a = w / 2 - r, b = h / 2 - r; s.moveTo(-a, -h / 2); s.lineTo(a, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -b); s.lineTo(w / 2, b); s.quadraticCurveTo(w / 2, h / 2, a, h / 2); s.lineTo(-a, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, b); s.lineTo(-w / 2, -b); s.quadraticCurveTo(-w / 2, -h / 2, -a, -h / 2)
-    const e = Math.min(r * .6, d * .2), g = new THREE.ExtrudeGeometry(s, { depth: d - e * 2, bevelEnabled: true, bevelThickness: e, bevelSize: 0, bevelOffset: 0, bevelSegments: 1, curveSegments: 3 }); g.translate(0, 0, -d / 2 + e); return this.add(g, color, x, y, z, rx, ry, rz)
-  }
+  soft(w, h, d, r, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.box(w, h, d, color, x, y, z, rx, ry, rz) }
   // Side view drawn as [z, y] points, given a width. Front of the vehicle is -z.
   side(pts, w, color, x = 0, bevel = .07) {
     const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y))), g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2 }); g.translate(0, 0, -w / 2 + bevel); g.rotateY(Math.PI / 2); return this.add(g, color, x, 0, 0)
   }
-  cyl(r1, r2, h, color, x, y, z, rx, ry, rz, n = 12) { return this.add(new THREE.CylinderGeometry(r1, r2, h, n), color, x, y, z, rx, ry, rz) }
+  cyl(r1, r2, h, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const w = Math.max(.012, Math.max(r1, r2) * 1.7); return this.box(w, h, w, color, x, y, z, rx, ry, rz) }
   // Small balls, such as eyes and buttons, need fewer sides to look round.
-  ball(r, color, x, y, z, sy = 1) { const g = new THREE.SphereGeometry(r, ...(r < .03 ? [6, 5] : r < .1 ? [10, 7] : [14, 10])); g.scale(1, sy, 1); return this.add(g, color, x, y, z) }
+  ball(r, color, x = 0, y = 0, z = 0, sy = 1) { const w = r * 1.72; return this.box(w, w * sy, w, color, x, y, z) }
   // Puts parts together into one shape, with a pause after every few thousand corners for whoever wants to do something in between.
   *join(parts = this.parts) {
     let n = 0; for (const o of parts) n += o.n; const p = new Float32Array(n * 3), q = new Float32Array(n * 3), c = new Float32Array(n * 3); let at = 0, rest = 15e3
@@ -53,15 +54,15 @@ export function van(paint = '#ffffff') {
   for (const x of [-1, 1]) for (const z of [-1.75, 1.7]) k.cyl(.44, .44, .12, '#0c0c0e', x * .97, .4, z, 0, 0, Math.PI / 2, 14); return k.build()
 }
 export const vanLights = () => { const k = new Kit(); for (const x of [-.75, .75]) { k.box(.34, .18, .06, '#fff3d6', x, .82, -2.74); k.box(.16, .4, .06, '#ff2a1a', x * 1.18, 1.1, 2.72) } return k.build() }
-export function snowman() { const k = new Kit(); k.ball(.52, '#f2f5fa', 0, .42, 0, .92); k.ball(.38, '#f4f7fb', 0, 1.08, 0, .95); k.ball(.27, '#f6f8fc', 0, 1.6, 0); k.cyl(0, .045, .3, '#e8762c', 0, 1.6, -.38, -Math.PI / 2, 0, 0, 7); for (const x of [-.1, .1]) k.ball(.035, '#15151a', x, 1.69, -.235); for (let i = 0; i < 3; i++) k.ball(.04, '#15151a', 0, .95 + i * .13, -.36 + Math.abs(i - 1) * .015); k.cyl(.28, .29, .1, '#b5452e', 0, 1.36, 0, 0, 0, 0, 14); k.box(.12, .42, .06, '#b5452e', .14, 1.14, -.34, .1); k.cyl(.3, .3, .03, '#1d1c20', 0, 1.8, 0, .06, 0, .08); k.cyl(.19, .2, .3, '#1d1c20', -.01, 1.95, 0, .06, 0, .08); for (const s of [-1, 1]) k.cyl(.02, .03, .72, '#5b3d28', s * .6, 1.22, 0, 0, 0, -s * 1.1, 5); return k.build() }
+export function snowman() { const k = new Kit(); k.box(.9, .8, .9, '#f2f5fa', 0, .4, 0).box(.66, .62, .66, '#f4f7fb', 0, 1.1, 0).box(.48, .46, .48, '#f6f8fc', 0, 1.64, 0).box(.08, .08, .3, '#e8762c', 0, 1.6, -.36); for (const x of [-.1, .1]) k.box(.06, .06, .02, '#15151a', x, 1.7, -.245); for (let i = 0; i < 3; i++) k.box(.07, .07, .02, '#15151a', 0, .95 + i * .15, -.335); k.box(.7, .1, .7, '#b5452e', 0, 1.38, 0).box(.12, .42, .06, '#b5452e', .16, 1.16, -.34).box(.56, .04, .56, '#1d1c20', 0, 1.88, 0).box(.36, .3, .36, '#1d1c20', 0, 2.05, 0); for (const sx of [-1, 1]) k.box(.05, .72, .05, '#5b3d28', sx * .6, 1.22, 0, 0, 0, -sx * 1.1); return k.build() }
 
 // A person is one mesh and one draw call. The limbs are bones, each part hangs on exactly one, and they swing at the hip and shoulder.
 const JOINTS = [[0, 0, 0], [-.12, .8, 0], [.12, .8, 0], [-.31, 1.36, 0], [.31, 1.36, 0], [0, 0, 0]], REST = JOINTS.map(j => new THREE.Matrix4().makeTranslation(-j[0], -j[1], -j[2])), BODIES = new Map(), HERE = new THREE.Matrix4(), REACH = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.7)
 function figure(coat, scarf) {
   const key = coat + scarf; if (BODIES.has(key)) return BODIES.get(key); const parts = JOINTS.map(() => new Kit()), [k, l, r, al, ar, h] = parts
-  k.add(new THREE.CapsuleGeometry(.25, .36, 5, 14), coat, 0, 1.08, 0); for (let i = 0; i < 4; i++) k.add(new THREE.TorusGeometry(.252, .02, 5, 16), coat, 0, .86 + i * .13, 0, Math.PI / 2); k.add(new THREE.TorusGeometry(.15, .065, 7, 14), scarf, 0, 1.46, 0, Math.PI / 2); k.box(.11, .36, .05, scarf, .1, 1.26, -.26, .08); k.soft(.32, .4, .16, .06, '#33363d', 0, 1.15, .28)
-  h.ball(.165, '#d9a27e', 0, 1.66, 0).ball(.18, coat, 0, 1.73, .015, .82).add(new THREE.TorusGeometry(.17, .035, 6, 16), scarf, 0, 1.7, 0, Math.PI / 2 - .1).ball(.065, scarf, 0, 1.92, .02).ball(.026, '#cf8a68', 0, 1.62, -.17); for (const x of [-.06, .06]) h.ball(.02, '#1a1514', x, 1.655, -.155)
-  for (const [q, [x, y]] of [[l, JOINTS[1]], [r, JOINTS[2]]]) q.cyl(.095, .08, .62, '#2c3340', x, y - .34, 0).soft(.17, .15, .32, .05, '#4a3323', x, y - .72, -.05); for (const [q, [x, y]] of [[al, JOINTS[3]], [ar, JOINTS[4]]]) q.cyl(.085, .075, .5, coat, x, y - .25, 0).ball(.08, scarf, x, y - .54, 0)
+  k.box(.5, .66, .3, coat, 0, 1.1, 0).box(.52, .08, .32, '#2a2622', 0, .84, 0).box(.54, .12, .34, scarf, 0, 1.44, 0).box(.12, .3, .05, scarf, .12, 1.24, -.18).box(.38, .44, .16, '#33363d', 0, 1.13, .23).box(.3, .1, .05, '#4a4e57', 0, 1.25, .32)
+  h.box(.38, .38, .38, '#d9a27e', 0, 1.67, 0).box(.42, .16, .42, coat, 0, 1.9, 0).box(.43, .06, .43, scarf, 0, 1.82, 0).box(.13, .13, .13, scarf, 0, 2.03, 0).box(.06, .06, .03, '#cf8a68', 0, 1.63, -.2); for (const x of [-.085, .085]) h.box(.065, .065, .02, '#1a1514', x, 1.69, -.19).box(.065, .025, .02, '#f2ede6', x - Math.sign(x) * .0, 1.735, -.19)
+  for (const [q, [x, y]] of [[l, JOINTS[1]], [r, JOINTS[2]]]) q.box(.2, .62, .22, '#2c3340', x, y - .34, 0).box(.22, .16, .3, '#4a3323', x, y - .72, -.04); for (const [q, [x, y]] of [[al, JOINTS[3]], [ar, JOINTS[4]]]) q.box(.16, .52, .18, coat, x + Math.sign(x) * .025, y - .25, 0).box(.17, .12, .19, scarf, x + Math.sign(x) * .025, y - .55, 0)
   const g = new Kit().build(parts.flatMap(p => p.parts)), n = g.attributes.position.count, bone = new Uint8Array(n * 4), hold = new Uint8Array(n * 4); let at = 0; parts.forEach((p, b) => { for (const q of p.parts) for (let e = at + q.n; at < e; at++) { bone[at * 4] = b; hold[at * 4] = 255 } })
   g.setAttribute('skinIndex', new THREE.BufferAttribute(bone, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(hold, 4, true)); g.boundingSphere = REACH; BODIES.set(key, g); return g
 }
@@ -78,10 +79,15 @@ export const HELD = {
   book: () => new Kit().box(.2, .28, .04, '#8c3f2c', 0, -.56, -.1, -.9).box(.18, .26, .03, '#efe6d3', 0, -.545, -.115, -.9).build(),
 }
 // One mesh per pedestrian for the crowd; the legs swing in the vertex shader.
-export function walker() { const k = new Kit(); k.add(new THREE.CapsuleGeometry(.23, .42, 2, 7), '#fff', 0, 1.1, 0); k.cyl(.27, .32, .4, '#fff', 0, .86, 0, 0, 0, 0, 9); k.add(new THREE.SphereGeometry(.15, 7, 5), '#cf9c7a', 0, 1.62, 0); k.add(new THREE.SphereGeometry(.165, 7, 4, 0, 6.3, 0, 1.6), '#fff', 0, 1.66, 0); k.add(new THREE.TorusGeometry(.14, .05, 4, 8), '#ddd', 0, 1.44, 0, Math.PI / 2); for (const x of [-.1, .1]) k.cyl(.085, .07, .76, '#2b2d35', x, .38, 0, 0, 0, 0, 6); for (const x of [-.29, .29]) k.cyl(.07, .06, .55, '#fff', x, 1.08, 0, 0, 0, 0, 6); return k.build() }
-// keep: how many levels of branches to draw. They all grow either way, so a tree with fewer is the same tree.
-export function bareTree(seed, keep = 4) {
-  const k = new Kit(); let s = seed * 9301 + 7; const R = () => { s = (s * 9301 + 49297) % 233280; return s / 233280 }, q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
-  const grow = (p, dir, len, r, d) => { const e = p.clone().addScaledVector(dir, len), g = new THREE.CylinderGeometry(r * .62, r, len, d > 1 ? 3 : 5, 1, true); g.applyQuaternion(q.setFromUnitVectors(up, dir)); const m = p.clone().lerp(e, .5); if (d < keep) k.add(g, '#6d5848', m.x, m.y, m.z); if (d < 3) { const n = d ? 3 : 4; for (let i = 0; i < n; i++) { const a = R() * 6.283, t = .35 + R() * .5; grow(e, dir.clone().multiplyScalar(1.1).add(new THREE.Vector3(Math.cos(a) * t, .2 + R() * .25, Math.sin(a) * t)).normalize(), len * (.62 + R() * .2), r * .6, d + 1) } } }
-  grow(new THREE.Vector3(0, 0, 0), up.clone(), 2.3, .115, 0); return k.build()
+export function walker() { const k = new Kit(); k.box(.42, .62, .3, '#fff', 0, 1.1, 0).box(.42, .28, .32, '#fff', 0, .83, 0).box(.32, .32, .32, '#cf9c7a', 0, 1.6, 0).box(.35, .14, .35, '#fff', 0, 1.8, 0).box(.44, .1, .33, '#ddd', 0, 1.43, 0).box(.3, .38, .14, '#3a3530', 0, 1.12, .21); for (const x of [-.1, .1]) k.box(.17, .76, .18, '#2b2d35', x, .38, 0); for (const x of [-.3, .3]) k.box(.13, .55, .15, '#fff', x, 1.08, 0); return k.build() }
+export const LEAVES = [['#e0a531', '#f0bf45', '#c9861f', '#f7d36a'], ['#b85a24', '#9a441c', '#d07a2e', '#7d3a1a'], ['#f2a6c4', '#f8c3d8', '#e88db2', '#fbe0ea']]
+// kind 0 golden maple, 1 rust maple, 2 cherry blossom. lod 3 near, 2 middle, 1 far. Leaves sit on whole metres, so each cube gets its own shade.
+export function voxelTree(kind, lod = 3) {
+  const k = new Kit(), L = LEAVES[kind], wood = kind === 2 ? '#4e3328' : '#5f4330'; let s = kind * 977 + 13; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+  k.box(.5, kind === 2 ? 3.4 : 4, .5, wood, 0, kind === 2 ? 1.7 : 2, 0); const y0 = kind === 2 ? 3 : 3.5
+  if (lod === 1) return k.box(5, 2, 5, L[0], 0, y0 + 1, 0).box(3, 1, 3, L[1], 0, y0 + 2.5, 0).build()
+  k.box(5, 2, 5, L[0], 0, y0 + 1, 0).box(3, 1, 3, L[1], 0, y0 + 2.5, 0).box(1, 1, 1, L[3], 0, y0 + 3.5, 0)
+  if (lod > 2) for (const [x, z] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2], [2, -2], [-2, 2]]) if (R() < .55) k.box(1, 1, 1, L[(R() * 4) | 0], x, y0 + (R() < .5 ? .5 : 1.5), z)
+  if (lod > 2) { k.box(.3, .3, 1.4, wood, 0, y0 - .3, .9).box(1.2, .3, .3, wood, -.8, y0 - .5, 0); for (let i = 0; i < 6; i++) k.box(1, 1, 1, L[(R() * 4) | 0], ((R() * 5) | 0) - 2, y0 - .5, ((R() * 5) | 0) - 2) }
+  return k.build()
 }

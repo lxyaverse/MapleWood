@@ -1,4 +1,4 @@
-// Time of day, weather, and the snow in the air.
+// Time of day, weather, and the leaves in the air.
 import * as THREE from 'three'
 import { DAY, clamp, lerp, smooth } from './config.js'
 import { U } from './materials.js'
@@ -19,7 +19,7 @@ const KEYS = [
 
 export function weatherAt(sec) {
   const t = (sec % 420) / 420, storm = sec < 420 ? 0 : smooth(.62, .7, t) * (1 - smooth(.9, .97, t)), calm = smooth(.36, .42, t) * (1 - smooth(.55, .62, t))
-  return { fall: lerp(lerp(.75, .12, calm), 2.4, storm), storm, name: storm > .4 ? 'Blizzard' : calm > .5 ? 'Clear spell' : 'Light snow', soon: sec % 420 > 230 && t < .64 && (sec > 420) ? Math.ceil(.64 * 420 - sec % 420) : 0 }
+  return { fall: lerp(lerp(.75, .12, calm), 2.4, storm), storm, name: storm > .4 ? 'Gusty wind' : calm > .5 ? 'Still air' : 'Falling leaves', soon: sec % 420 > 230 && t < .64 && (sec > 420) ? Math.ceil(.64 * 420 - sec % 420) : 0 }
 }
 
 export class Sky {
@@ -32,9 +32,9 @@ export class Sky {
       vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec3 d; uniform vec3 top, low, sunC, dir; uniform float storm, night, time; uniform sampler2D tNoise;
         void main(){ vec3 v = normalize(d); float y = max(v.y, 0.); vec3 c = mix(low, top, pow(smoothstep(0., .75, y), .62));
-          float s = max(dot(v, normalize(dir)), 0.); c += sunC * (pow(s, 7.) * .28 + pow(s, 260.) * 1.2) * (1. - night * .75);
-          vec2 p = v.xz / (v.y + .22); float cl = texture2D(tNoise, p * .11 + time * .0012).r * .65 + texture2D(tNoise, p * .31 - time * .002).g * .35;
-          c = mix(c, mix(low, sunC, .18) * 1.04, smoothstep(.42, .72, cl) * smoothstep(.02, .3, y) * .6);
+          float s = max(dot(v, normalize(dir)), 0.); vec3 sd = normalize(dir), st = normalize(cross(sd, vec3(0., 1., 0.)) + vec3(1e-4)), sb = cross(st, sd); vec2 sq = abs(vec2(dot(v, st), dot(v, sb))); c += sunC * (pow(s, 7.) * .28 + step(max(sq.x, sq.y), .045) * step(0., dot(v, sd)) * 1.3) * (1. - night * .75);
+          vec2 p = floor(v.xz / (v.y + .22) * 7. + vec2(time * .02, 0.)) / 7.; float cl = textureLod(tNoise, p * .11, 0.).r * .65 + textureLod(tNoise, p * .31, 0.).g * .35;
+          c = mix(c, mix(low, sunC, .18) * 1.12 + .04, step(.56, cl) * smoothstep(.02, .3, y) * .7);
           c += step(.9975, fract(sin(dot(floor(v.xz / (v.y + .4) * 190.), vec2(12.9, 78.2))) * 43758.5)) * smoothstep(.8, 1., night) * smoothstep(.5, .35, cl) * y;
           gl_FragColor = vec4(mix(c, low, storm * .8), 1.);
 #include <tonemapping_fragment>
@@ -46,12 +46,12 @@ export class Sky {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('s', new THREE.BufferAttribute(s, 2))
     this.fu = { off: { value: new THREE.Vector3() }, amt: { value: .5 }, col: { value: C('#fff') }, px: { value: 600 }, storm: this.u.storm, time: U.uTime, inside: { value: 0 } }
     this.snow = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.fu,
-      vertexShader: `attribute vec2 s; uniform vec3 off; uniform float amt, px, time, storm, inside; varying float a; const vec3 B = vec3(52., 30., 52.);
-        void main(){ vec3 p = position * B + off * (.75 + s.x * .5); p.x += sin(time * (.5 + s.x) + s.y * 60.) * .5; p.z += cos(time * (.4 + s.x) + s.y * 90.) * .5;
+      vertexShader: `attribute vec2 s; uniform vec3 off; uniform float amt, px, time, storm, inside; varying float a, lc; const vec3 B = vec3(52., 30., 52.);
+        void main(){ vec3 p = position * B + off * (.75 + s.x * .5); p.x += sin(time * (.5 + s.x) + s.y * 60.) * 1.4; p.z += cos(time * (.4 + s.x) + s.y * 90.) * 1.4; lc = fract(s.y * 7.31);
           p = mod(p - cameraPosition, B) - B * .5; vec4 m = viewMatrix * vec4(p + cameraPosition, 1.); gl_Position = projectionMatrix * m; float z = -m.z;
-          gl_PointSize = min((.035 + s.x * .05) * (1. + storm * .7) * px / max(z, .3), 14.); a = step(s.y, amt) * step(inside, z) * smoothstep(.4, 1.6, z) * (1. - smoothstep(18., 26., length(p))) * (.5 + s.x * .5);
+          gl_PointSize = min((.07 + s.x * .07) * (1. + storm * .5) * px / max(z, .3), 18.); a = step(s.y, amt) * step(inside, z) * smoothstep(.4, 1.6, z) * (1. - smoothstep(18., 26., length(p))) * (.5 + s.x * .5);
           if (a < .01) gl_Position = vec4(2., 2., 2., 1.); }`,
-      fragmentShader: `uniform vec3 col; varying float a; void main(){ float d = length(gl_PointCoord - .5); if (a < .01 || d > .5) discard; gl_FragColor = vec4(col, a * smoothstep(.5, .12, d));
+      fragmentShader: `uniform vec3 col; varying float a, lc; void main(){ vec2 q = abs(gl_PointCoord - .5); if (a < .01 || max(q.x, q.y) > .36 || q.x + q.y > .55) discard; vec3 c = lc < .35 ? vec3(.95, .65, .15) : lc < .6 ? vec3(.88, .4, .1) : lc < .8 ? vec3(.6, .3, .1) : lc < .93 ? vec3(.7, .16, .08) : vec3(.97, .66, .78); gl_FragColor = vec4(c * (.55 + col * .45), a);
 #include <colorspace_fragment>
         }` })); this.snow.frustumCulled = false; this.snow.renderOrder = 5; this.scene.add(this.snow)
   }

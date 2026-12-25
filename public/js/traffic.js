@@ -12,7 +12,7 @@ const go = (ave, t) => { const p = ((t % CYCLE) + CYCLE) % CYCLE; return ave ? p
 export class Traffic {
   constructor(scene, city) {
     this.city = city; this.lanes = []; this.lag = new Map(); this.cars = []; this.pool = []
-    for (const s of city.streets) { if (s.n === 'Broadway' || Math.abs(city.at(s, 0)[1 - s.ax]) > 480) continue; const ave = !!s.ax; for (const [o, d] of ave ? [[-4.6, s.d], [0, s.d], [4.6, s.d]] : s.two ? [[4.2, 1], [-4.2, -1]] : [[-1.6, s.d]]) this.lanes.push(this.plan(s, ave, o, d)) }
+    for (const s of city.d.calm ? [] : city.streets) { if (s.n === 'Broadway' || Math.abs(city.at(s, 0)[1 - s.ax]) > 480) continue; const ave = !!s.ax; for (const [o, d] of ave ? [[-4.6, s.d], [0, s.d], [4.6, s.d]] : s.two ? [[4.2, 1], [-4.2, -1]] : [[-1.6, s.d]]) this.lanes.push(this.plan(s, ave, o, d)) }
     const m = (g, mat, n) => { const x = new THREE.InstancedMesh(g, mat, n); x.frustumCulled = false; x.count = 0; scene.add(x); return x }, paint = () => dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4 }), { cap: .8 }), glow = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.9, 1.7, 1.5) })
     this.kinds = [[sedan('#ffffff', true), sedanLights()], [sedan('#ffffff'), sedanLights()], [van('#ffffff'), vanLights()]].map(([b, l], i) => { const body = m(b, paint(), 120), lights = m(l, glow, 120); body.castShadow = true; body.setColorAt(0, new THREE.Color()); return { body, lights } })
     this.paints = ['#c9ccd0', '#25282d', '#7a2226', '#2f4a66', '#8b8574', '#f3f3f1', '#f0ab14'].map(c => new THREE.Color(c))

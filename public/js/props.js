@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { K, hash, EDGE, HALF } from './config.js'
 import { dress, LINEAR, pictured, redraw, U } from './materials.js'
-import { Kit, bareTree, sedan, van, walker } from './shapes.js'
+import { Kit, voxelTree, sedan, van, walker } from './shapes.js'
 import { KINDS, findPlaces, kindOf } from './places.js'
 import { planParks, makeParks } from './parks.js'
 
@@ -72,16 +72,17 @@ export function makeProps(scene, city, light, quality, sheets) {
   // Street lamps, staggered on both kerbs.
   for (const s of city.streets) for (let a = -486, i = 0; a < 490; a += 17, i++) {
     const side = i % 2 ? 1 : -1, [x, z] = city.at(s, a), o = side * (s.w / 2 + .9), px = x + (s.ax ? o : 0), pz = z + (s.ax ? 0 : o); if (!free(px, pz, .4) || city.kindAt(x, z) !== K.ROAD || lamps.some(l => Math.abs(l[0] - px) + Math.abs(l[2] - pz) < 9)) continue
-    const yaw = s.ax ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? 0 : Math.PI); lamps.push([px, .14, pz, yaw]); city.solid.circle(px, pz, .13); const hx = px - Math.sin(yaw) * 2, hz = pz - Math.cos(yaw) * 2; glow.push([hx, 7.65, hz, '#ffb066', 2.3]); light.add(hx, hz, 13, '#ff9d4d', .62)
+    const yaw = s.ax ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? 0 : Math.PI); lamps.push([px, .14, pz, yaw]); city.solid.circle(px, pz, .13); if (city.d.calm) { glow.push([px, 2.75, pz, '#ffb066', 1.4]); light.add(px, pz, 9, '#ff9d4d', .55); continue } const hx = px - Math.sin(yaw) * 2, hz = pz - Math.cos(yaw) * 2; glow.push([hx, 7.65, hz, '#ffb066', 2.3]); light.add(hx, hz, 13, '#ff9d4d', .62)
   }
   const pole = new Kit().cyl(.06, .11, 7.6, '#24272a', 0, 3.8, 0, 0, 0, 0, 7).cyl(.16, .2, .8, '#1d2023', 0, .4, 0, 0, 0, 0, 8).cyl(.045, .05, 2.1, '#24272a', 0, 7.75, -1, Math.PI / 2 + .08, 0, 0, 6).box(.3, .12, .62, '#24272a', 0, 7.82, -2).build()
-  instanced(scene, pole, dress(std(), { cap: .95 }), lamps, { shadow: false }); instanced(scene, new Kit().box(.22, .05, .46, '#ffd9a6', 0, 7.74, -2).build(), new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' }), lamps, { shadow: false })
+  if (city.d.calm) { pole.dispose(); const post = new Kit().box(.18, 2.4, .18, '#4a3526', 0, 1.2, 0).box(.42, .08, .42, '#2b2320', 0, 2.44, 0).box(.44, .1, .44, '#2b2320', 0, 3.08, 0).box(.2, .14, .2, '#2b2320', 0, 3.2, 0); for (const [x, z] of [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]]) post.box(.06, .56, .06, '#2b2320', x, 2.76, z); instanced(scene, post.build(), dress(std(), { cap: .95 }), lamps, { shadow: false }); instanced(scene, new Kit().box(.3, .5, .3, '#ffd9a6', 0, 2.76, 0).build(), new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' }), lamps, { shadow: false }) } else {
+  instanced(scene, pole, dress(std(), { cap: .95 }), lamps, { shadow: false }); instanced(scene, new Kit().box(.22, .05, .46, '#ffd9a6', 0, 7.74, -2).build(), new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffffff' }), lamps, { shadow: false }) }
   // Trees stand where the city's trees stand.
-  const trees = [[], [], []], td = city.d.trees; for (let i = 0; i < td.length; i += 2) { const x = td[i], z = td[i + 1]; if (!free(x, z, 1) || park.blocks(x, z)) continue; const h = hash(i); trees[i / 2 % 3].push([x, .1, z, h * 6.3, .8 + h * .45]); city.solid.circle(x, z, .24); if (h > .45) for (let k = 0; k < 9; k++) { const a = k * 2.4, r = .5 + hash(i * 31 + k) * 1.8; glow.push([x + Math.cos(a) * r, 3 + hash(i * 17 + k) * 2.6, z + Math.sin(a) * r, h > .75 ? BULBS[k % 5] : k % 5 ? '#ffce85' : '#fff1d8', .34]) } if (h > .45) light.add(x, z, 6, '#ffb765', .28) }
-  const bark = dress(std({ roughness: .95 }), { cap: 1, low: .4 }); trees.forEach((l, i) => { instanced(scene, bareTree(i + 2), bark, l, { far: TWIGS, exact: true }); instanced(scene, bareTree(i + 2, 3), bark, l, { near: TWIGS, far: BOUGHS, exact: true }); instanced(scene, bareTree(i + 2, 2), bark, l, { near: BOUGHS, far: 260, shadow: false }) })
+  const trees = [[], [], []], td = city.d.trees; for (let i = 0; i < td.length; i += 2) { const x = td[i], z = td[i + 1]; if (!free(x, z, 1) || park.blocks(x, z)) continue; const h = hash(i); const sp = city.d.calm ? (hash(i * 5 + 3) < .3 ? 2 : hash(i * 5 + 3) < .65 ? 0 : 1) : i / 2 % 3; trees[sp].push([x, .1, z, city.d.calm ? Math.floor(h * 4) * Math.PI / 2 : h * 6.3, .8 + h * .45]); city.solid.circle(x, z, .3); if (h > (city.d.calm ? .96 : .45)) for (let k = 0; k < 9; k++) { const a = k * 2.4, r = .5 + hash(i * 31 + k) * 1.8; glow.push([x + Math.cos(a) * r, 3 + hash(i * 17 + k) * 2.6, z + Math.sin(a) * r, h > .75 ? BULBS[k % 5] : k % 5 ? '#ffce85' : '#fff1d8', .34]) } if (h > (city.d.calm ? .96 : .45)) light.add(x, z, 6, '#ffb765', .28) }
+  const bark = dress(std({ roughness: .95 }), { cap: .6, low: .1, vox: true }); trees.forEach((l, i) => { instanced(scene, voxelTree(i, 3), bark, l, { far: TWIGS, exact: true }); instanced(scene, voxelTree(i, 2), bark, l, { near: TWIGS, far: BOUGHS, exact: true }); instanced(scene, voxelTree(i, 1), bark, l, { near: BOUGHS, far: 260, shadow: false }) })
   // Signals and street-name signs at every crossing.
   const sig = [], sw = [], { names } = sheets, signs = []; out.bulbs = []
-  for (const c of city.cross) {
+  for (const c of city.d.calm ? [] : city.cross) {
     if (Math.abs(c.x) > 500 || Math.abs(c.z) > 495 || c.b.n === 'Broadway') continue
     const w = c.b.w / 2 + 1.1, h = c.a.w / 2 + 1.1
     for (const [sx, sz] of [[1, 1], [-1, -1]]) { const x = c.x + sx * w, z = c.z + sz * h; if (!free(x, z, .3)) continue; sig.push([x, .14, z, sx > 0 ? 0 : Math.PI]); city.solid.circle(x, z, .14); out.bulbs.push([x - sx * 3.1, z, c.b.ax, 1, sx], [x, z - sz * 1.2, 0, 0, sz]); signs.push([x, 3.95, z + .1 * sz, 0, 2.3, .5, names.indexOf(city.name(c.a, x))], [x, 3.95, z + .1 * sz, Math.PI, 2.3, .5, names.indexOf(city.name(c.a, x))], [x + .1 * sx, 4.5, z, Math.PI / 2, 2.3, .5, names.indexOf(c.b.n)], [x + .1 * sx, 4.5, z, -Math.PI / 2, 2.3, .5, names.indexOf(c.b.n)]) }
@@ -89,9 +90,10 @@ export function makeProps(scene, city, light, quality, sheets) {
   const mast = new Kit().cyl(.08, .12, 6, '#2a2c2e', 0, 3, 0, 0, 0, 0, 8).cyl(.05, .06, 3.6, '#2a2c2e', -1.7, 5.9, 0, 0, 0, Math.PI / 2, 6).box(.36, 1.05, .32, '#d9a51f', -3.1, 5.3, 0).box(.32, 1.05, .36, '#d9a51f', 0, 3.1, -1.2 + .85).build(); instanced(scene, mast, dress(std(), { cap: 1 }), sig, { shadow: false })
   out.bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.125, 8, 6), new THREE.MeshBasicMaterial(), out.bulbs.length * 6); scene.add(out.bulbMesh); out.bulbMesh.frustumCulled = false
   { let i = 0; const col = new THREE.Color(); for (const b of out.bulbs) { const mastHead = b[3] === 1, x = b[0], z = mastHead ? b[1] : b[1] + b[4] * .85 - 0; for (const f of [-1, 1]) for (let k = 0; k < 3; k++) { if (mastHead) put(out.bulbMesh, i, x, 5.78 - k * .33, z + f * .17); else put(out.bulbMesh, i, x + f * .17, 3.58 - k * .33, z); out.bulbMesh.setColorAt(i++, col.set('#111')) } } }
+  if (!out.bulbs.length) { out.setSignals = () => {}; scene.remove(out.bulbMesh) } else {
   const bulbs = out.bulbMesh, all = bulbs.instanceMatrix.array.slice(), tint = bulbs.instanceColor.array.slice(), at = new Float32Array(bulbs.count * 4); for (let i = 0; i < bulbs.count; i++) at.set([all[i * 16 + 12], all[i * 16 + 13], all[i * 16 + 14], .2], i * 4); kinds.push({ m: bulbs, at, far: 330, shadow: false, all, tint })
   const ON = [[3.2, .25, .15], [3, 1.6, .15], [.3, 3, 1.1]], OFF = [.05, .045, .04]
-  out.setSignals = (avenueGreen, amber) => { if (out.last === avenueGreen + ':' + amber) return; out.last = avenueGreen + ':' + amber; let i = 0; for (const b of out.bulbs) { const go = b[3] === 1 ? avenueGreen : !avenueGreen, on = amber && go ? 1 : go ? 2 : 0; for (let f = 0; f < 2; f++) for (let k = 0; k < 3; k++, i += 3) tint.set(k === on ? ON[k] : OFF, i) } eye.stale = true }
+  out.setSignals = (avenueGreen, amber) => { if (out.last === avenueGreen + ':' + amber) return; out.last = avenueGreen + ':' + amber; let i = 0; for (const b of out.bulbs) { const go = b[3] === 1 ? avenueGreen : !avenueGreen, on = amber && go ? 1 : go ? 2 : 0; for (let f = 0; f < 2; f++) for (let k = 0; k < 3; k++, i += 3) tint.set(k === on ? ON[k] : OFF, i) } eye.stale = true } }
   panels(scene, signs, 2, 20, pictured(dress(new THREE.MeshStandardMaterial({ roughness: .5, map: sheets.streets }), { cap: 0, glow: .35 })))
   // Real shop names, moved from their map point onto the nearest wall.
   const shops = city.shops = []
@@ -99,7 +101,7 @@ export function makeProps(scene, city, light, quality, sheets) {
   shops.length = Math.min(shops.length, 192); const SR = 48
   panels(scene, shops.map((s, i) => [s.wx + s.nx * .12, 4.32, s.wz + s.nz * .12, Math.atan2(s.nx, s.nz), 4.4, .69, i]), 4, SR, pictured(new THREE.MeshBasicMaterial({ map: atlas(2048, 48 * SR, 4, SR, (g, w, h) => shops.forEach((s, i) => { const x = i % 4 * w, y = Math.floor(i / 4) * h, c = [['#7d1f18', '#ffe9c9'], ['#17362f', '#f6e7c4'], ['#1c1c20', '#ffd08a'], ['#efe6d2', '#33241a'], ['#23365a', '#fff']][i % 5]; g.fillStyle = c[0]; g.fillRect(x, y, w, h); g.fillStyle = c[1]; g.font = `700 30px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.n, x + w / 2, y + h / 2 + 3, w - 24) })) })))
   for (const s of shops) light.add(s.x, s.z, 8, '#ffc07a', .34); out.places = findPlaces(city); doors(scene, out.places, light, glow)
-  parked(scene, city, out); billboards(scene, city, light, sheets.ads); rock(scene, city, light, glow, out); christmas(scene, city, glow, lamps, out); makeParks(scene, city, light, glow, park); crowd(scene, city, out, quality)
+  if (!city.d.calm) { parked(scene, city, out); billboards(scene, city, light, sheets.ads) } rock(scene, city, light, glow, out); christmas(scene, city, glow, lamps, out); makeParks(scene, city, light, glow, park); crowd(scene, city, out, quality)
   out.glowU = glows(scene, glow, quality); return out
 }
 
@@ -111,7 +113,7 @@ export function makeProps(scene, city, light, quality, sheets) {
 const TWIGS = 45, BOUGHS = 130, CARS = 90
 export const BULBS = ['#ff4a3a', '#ffcf5a', '#4fd27a', '#5aa8ff', '#ff7ad0', '#fff1d8']
 // Berries, baubles and bulbs are tiny, so one plain shared ball of 36 triangles does for all of them.
-const BEAD = new THREE.SphereGeometry(1, 6, 4)
+const BEAD = new THREE.BoxGeometry(1.5, 1.5, 1.5)
 export const bead = (k, r, color, x, y, z) => k.put(BEAD, color, x, y, z, 0, 0, 0, r, r, r)
 // A wreath facing +z (or -z with s = -1): berries and a red bow on the side you see.
 export function wreath(k, x, y, z, r, s = 1) {
@@ -138,7 +140,7 @@ function christmas(scene, city, glow, lamps, out) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); const w = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#1d201d' })); w.matrixAutoUpdate = false; w.frustumCulled = false; scene.add(w)
   // Wreaths: on each lamp post, facing the road, and on the glass of each door you can open.
   const mat = dress(std({ roughness: .85 }), { cap: .5 }), doorList = out.places.map(p => [p.wx + p.nx * .06, .1, p.wz + p.nz * .06, Math.atan2(p.nx, p.nz)])
-  instanced(scene, wreath(new Kit(), 0, 4.5, -.17, .34, -1).build(), mat, lamps, { shadow: false, far: 150 }); instanced(scene, wreath(new Kit(), 0, 1.95, .12, .3).build(), mat, doorList, { shadow: false, far: 200 })
+  instanced(scene, city.d.calm ? wreath(new Kit(), 0, 1.9, -.12, .22, -1).build() : wreath(new Kit(), 0, 4.5, -.17, .34, -1).build(), mat, lamps, { shadow: false, far: 150 }); instanced(scene, wreath(new Kit(), 0, 1.95, .12, .3).build(), mat, doorList, { shadow: false, far: 200 })
   // A tree on each side of those doors, where there is pavement for it.
   const trees = []; for (const p of out.places) { const yaw = Math.atan2(p.nx, p.nz), rx = Math.cos(yaw), rz = -Math.sin(yaw); for (const side of [-1, 1]) { const x = p.wx + p.nx * .8 + rx * side * 1.85, z = p.wz + p.nz * .8 + rz * side * 1.85, h = hash(p.i * 7 + side + 3)
     if (city.wall(x, z) < .5 || city.kindAt(x, z) === K.ROAD || Math.hypot(x - p.x, z - p.z) < 1.2) continue; const sc = .95 + h * .15; trees.push([x, .1, z, h * 6.3, sc]); city.solid.circle(x, z, .42 * sc); fairy(glow, x, z, 2.3, sc, 16, p.i) } }

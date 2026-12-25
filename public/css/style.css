@@ -74,3 +74,12 @@ claude-share,claude-people{pointer-events:auto;--claude-color:#f4f1ea;--claude-b
 @media(max-width:620px){#tools{gap:4px}#tools :is(button,a){padding:6px 8px;font-size:13px}#tools #b-discord{padding:6px 8px}}
 #join-github{background:#24292f;color:#fff;font-weight:700;font-size:15px;text-decoration:none;pointer-events:auto;padding:10px 18px;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.35)}#join-github:hover{background:#3a4149}#tools #b-github{padding:6px 11px;color:#fff;background:#24292f}#tools #b-github:hover{background:#3a4149}
 @media(max-width:620px){#tools #b-github{display:none}}
+/* ---- Blocky look: square corners everywhere, chunky bevelled edges and hard pixel shadows. */
+*,*::before,*::after{border-radius:0!important}
+:root{--panel:rgba(38,30,24,.9);--solid:#261e18}
+button,input,select,#join-discord,#join-github{box-shadow:inset -3px -4px 0 rgba(0,0,0,.38),inset 3px 3px 0 rgba(255,255,255,.13)}
+button:active:not(:disabled){box-shadow:inset 3px 4px 0 rgba(0,0,0,.38),inset -3px -3px 0 rgba(255,255,255,.08)}
+dialog,#card,#city,#maparea,#job,#focus,#who,#tools :is(button,a){box-shadow:0 0 0 3px #140f0b,6px 6px 0 rgba(0,0,0,.35)}
+#card{border:0}
+h1{text-shadow:4px 4px 0 #6b3d1f,8px 8px 0 rgba(20,15,11,.55);letter-spacing:.01em}
+#go button:first-child,#play{background:#c9772f}#go button:first-child:hover,#play:hover{background:#d9893c}

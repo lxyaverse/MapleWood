@@ -77,16 +77,16 @@ export class City {
     wall.fillStyle = '#fff'; for (const p of d.foot) { trace(wall, p); wall.closePath(); wall.fill() }
     // Streets that run under buildings stay passable.
     wall.globalCompositeOperation = 'destination-out'; for (const r of d.roads) { wall.lineWidth = r.w + 2.4; trace(wall, r.p); wall.stroke() }
-    for (const a of d.areas) { spec.fillStyle = a.k === 'ice' ? '#fff' : '#808080'; trace(spec, a.p); spec.closePath(); spec.fill() }
+    for (const a of d.areas) { spec.fillStyle = a.k === 'ice' ? '#fff' : a.k === 'water' ? '#c8c8c8' : '#808080'; trace(spec, a.p); spec.closePath(); spec.fill() }
     // Lane lines, then crossings wiped and painted with zebra bars.
     mark.strokeStyle = '#bbb'
-    for (const s of this.streets) {
+    for (const s of d.calm ? [] : this.streets) {
       if (s.n === 'Broadway') continue
       const lanes = s.w > 14 ? 4 : 2, off = (k) => { const p = []; for (let i = 0; i < s.p.length; i += 2) p.push(s.p[i] + (s.ax ? k : 0), s.p[i + 1] + (s.ax ? 0 : k)); return p }
       for (let i = 1; i < lanes; i++) { mark.lineWidth = .28; mark.setLineDash(s.two && i === 2 ? [] : [3, 6]); trace(mark, off((i / lanes - .5) * s.w)); mark.stroke() }
     }
     mark.setLineDash([])
-    for (const c of this.cross) {
+    for (const c of d.calm ? [] : this.cross) {
       const w = c.b.w, h = c.a.w
       mark.clearRect(c.x - w / 2 - 7, c.z - h / 2 - 7, w + 14, h + 14); mark.fillStyle = '#ddd'
       if (c.b.n === 'Broadway') continue
