@@ -26,7 +26,7 @@ export class Nature {
   // Flickering flames and rising embers for each campfire.
   addFires(list) {
     this.fires = list; if (!list.length) return
-    const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, .95, .22) }), core = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.9, .6) })
+    const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, .42, .08) }), core = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.05, .28) })
     this.flames = []
     for (const f of list) { const g = new THREE.Group(); g.position.set(f.x, .14, f.z); for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(geo, i < 4 ? hot : core), t = i / 7 * Math.PI * 2, r = i < 4 ? .2 : .07; m.position.set(Math.cos(t) * r, 0, Math.sin(t) * r); m.userData = { s: i < 4 ? .3 : .2, h: i < 4 ? .7 : .95, k: Math.random() * 10 }; g.add(m) } this.scene.add(g); this.flames.push(g) }
     const E = 26, n = list.length * E, pos = new Float32Array(n * 3), seed = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const f = list[i / E | 0]; pos.set([f.x, .3, f.z], i * 3); for (let j = 0; j < 4; j++) seed[i * 4 + j] = Math.random() }
