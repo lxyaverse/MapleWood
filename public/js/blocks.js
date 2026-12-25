@@ -116,7 +116,10 @@ export const SND = { water: [760, .7, .24, .26, 'lowpass'], wood: [520, 1.2, .07
 for (const b of BLOCKS) b.snd ||= b.glass || b.glow ? 'glass' : /gold|bloom/.test(b.k) ? 'leaf' : /stone|moss|brick/.test(b.k) ? 'stone' : 'wood'
 export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant, DOOR = BLOCKS.findIndex(b => b.k === 'door'), FENCE = BLOCKS.findIndex(b => b.k === 'fence')
 // Which kind a door half turns into for a given way of facing, and which kind stands for it in the box and the hotbar.
-export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0'), HEARTH = BLOCKS.findIndex(b => b.k === 'hearth'), WATER = BLOCKS.findIndex(b => b.k === 'water')
+export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0'), HEARTH = BLOCKS.findIndex(b => b.k === 'hearth'), WATER = BLOCKS.findIndex(b => b.k === 'water'), GIFT = BLOCKS.findIndex(b => b.k === 'gift')
+// The box of blocks in four parts.
+export const CATS = ['Blocks', 'Slabs and stairs', 'Home', 'Garden and water']
+export const catOf = (t) => { const b = BLOCKS[t]; return b.plant || b.water || b.k === 'soil' ? 3 : b.h === .5 && !b.shape || b.stairs ? 1 : b.door || b.shape || b.h < .1 || b.fence || b.cross || b.glow || /shelf|pumpkin|gift|window/.test(b.k) ? 2 : 0 }
 export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot : isPlant(t) ? t - BLOCKS[t].stage : t
 // Turned for someone looking along yaw: a chair faces the way you look (put it in front of a desk and it faces the desk), stairs rise away from you.
 export const chairFor = (t, yaw) => BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot + ((Math.round((yaw + BLOCKS[t].turn) / (Math.PI / 2)) % 4) + 4) % 4 : t

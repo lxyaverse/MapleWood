@@ -24,7 +24,7 @@ import { Focus, dayKey, mmss, streak } from './focus.js'
 import { Lofi, SOUNDS, STYLES } from './lofi.js'
 import { Bobber, FISH, NOTES, inside, pickFish, sizeOf } from './fishing.js'
 import { Wild } from './wild.js'
-import { BLOCKS, Builds, DOOR, MAX_BLOCKS, WATER, chairFor, isFlat, PICKS, SND, SOIL, TOP, doorFor, heightOf, icon, isPlant, kindOf, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
+import { BLOCKS, Builds, CATS, DOOR, GIFT, MAX_BLOCKS, WATER, catOf, chairFor, isFlat, PICKS, SND, SOIL, TOP, doorFor, heightOf, icon, isPlant, kindOf, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
 import { keepOffline } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
@@ -237,6 +237,7 @@ function reach() {
     let d = 2.1; for (const p of places) { const e = Math.hypot(p.x - me.x, p.z - me.z); if (e < d) { d = e; near = { say: `Go into ${p.n}`, do: () => goIn(p) } } } if (near) return
     const pk = props.park; d = 1.6; for (const s of pk.stalls) { const e = Math.hypot(s.at.x - me.x, s.at.z - me.z); if (e < d) { d = e; near = { say: `${STALLS[s.k].n}: have a look`, do: () => stall(s) } } } if (near) return
     d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: 'Sit on the bench', do: () => sitBench(b) } } } if (near) return
+    const gf = !inn && giftNear(); if (gf) { near = { say: 'Open the gift', do: () => openGift(gf) }; return }
     if (!inn && performance.now() > fedAt && wild?.nearDuck(me.x, me.z, 7)) { near = { say: 'Feed the ducks', do: feedDucks }; return }
     const c = nature.near > .4 && castSpot(); if (c) near = save.rod ? { say: 'Cast your line', do: cast } : { say: 'Fish here: a rod is $20 in your Bag', do: bag }; return
   }
@@ -775,7 +776,7 @@ function hotbar() {
 function pickBlock(i) { slot = (i + 9) % 9; save.slot = slot; hotbar(); const n = $('blockname'); n.textContent = BLOCKS[cur()].n; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go'); audio.pop(1400, 1, .03, .08) }
 // The box of every block: choosing one puts it in the slot you have picked.
 function blocksBox() {
-  if (!building) return; const g = $('blockgrid'); if (!g.children.length) g.append(...PICKS.map(t => { const e = document.createElement('button'); e.type = 'button'; e.dataset.t = t; const n = document.createElement('span'); n.textContent = BLOCKS[t].n; e.append(icon(t, 40), n); e.onclick = () => { const list = hb(), was = list.indexOf(t); if (was >= 0) list[was] = list[slot]; list[slot] = t; store.set(save); $('d-blocks').close(); pickBlock(slot) }; return e }))
+  if (!building) return; const g = $('blockgrid'); if (!g.children.length) g.append(...CATS.flatMap((name, c) => { const h = document.createElement('h3'); h.className = 'bcat'; h.textContent = name; return [h, ...PICKS.filter(t => catOf(t) === c)] }).map(t => typeof t !== 'number' ? t : (() => { const e = document.createElement('button'); e.type = 'button'; e.dataset.t = t; const n = document.createElement('span'); n.textContent = BLOCKS[t].n; e.append(icon(t, 40), n); e.onclick = () => { const list = hb(), was = list.indexOf(t); if (was >= 0) list[was] = list[slot]; list[slot] = t; store.set(save); $('d-blocks').close(); pickBlock(slot) }; return e })()))
   for (const e of g.children) e.classList.toggle('on', +e.dataset.t === cur()); $('blockcount').textContent = `You have used ${myBlocks.length} of your ${MAX_BLOCKS} blocks in this city.`; holdB = null; open('d-blocks')
 }
 // Middle click takes the block you are looking at.
@@ -916,3 +917,17 @@ let wishAt = 0
 function shootingStar() { if (inn || !playing) return; save.wishes = (save.wishes || 0) + 1; audio.tone(2093, 1.1, .018); audio.tone(2794, 1.2, .012, (audio.c?.currentTime || 0) + .14); if (performance.now() > wishAt) { wishAt = performance.now() + 240e3; hud.say(save.wishes === 1 ? 'A shooting star! Make a wish.' : 'Another shooting star.') } }
 // How far the camera can back away from you before it would go into a block.
 function blockRay(o, x, y, z, max) { if (!build.count) return max; const d = blockRay.d ||= {}; d.x = x; d.y = y; d.z = z; const r = build.ray(o, d, max, true); return r && !r.ground ? Math.max(.3, r.t - .3) : max }
+// Gift boxes someone else put down open once a day each, for a dollar or three (up to $10 a day) or a cookie, and a kind note.
+const GIFT_NOTES = ['Keep going. You are doing great.', 'A warm wish for your studies.', 'Time for a stretch and a sip of water.', 'You have got this.', 'Merry Christmas, from the forest.', 'One page at a time.', 'Rest is part of the work too.']
+function giftNear() {
+  if (!build?.count || inn || me.seat) return null; const cx = Math.floor(me.x), cz = Math.floor(me.z), cy = Math.floor(me.y + .1); let best = null, bd = 1.7
+  for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 1; z <= cz + 1; z++) for (let y = Math.max(0, cy - 1); y <= cy + 1; y++) { const b = build.at(x, y, z); if (b?.t !== GIFT || b.o === 'me') continue; const d = Math.hypot(x + .5 - me.x, z + .5 - me.z); if (d < bd) { bd = d; best = { x, y, z, o: b.o } } }
+  return best
+}
+function openGift(gf) {
+  const d = dayKey(), k = `${gf.o}:${gf.x},${gf.y},${gf.z}`; if (save.gifts?.d !== d) save.gifts = { d, opened: [], paid: 0 }; const G = save.gifts
+  if (G.opened.includes(k)) return hud.say('You opened this gift today. It fills up again tomorrow.')
+  G.opened.push(k); if (G.opened.length > 80) G.opened.shift(); const from = people.get(gf.o)?.actor.name || build.names.get(gf.o), pay = Math.min(1 + Math.floor(Math.random() * 3), 10 - G.paid), note = GIFT_NOTES[Math.random() * GIFT_NOTES.length | 0]
+  if (pay > 0) { G.paid += pay; earn(pay) } else save.snacks = (save.snacks || 0) + 1; store.set(save); audio.bell(); puffs.burst(gf.x + .5, gf.y + 1.1, gf.z + .5, 16, 2, .2)
+  hud.big(from ? `A gift from ${from}` : 'A gift', `${pay > 0 ? `$${pay}` : 'A cookie, in your Bag'}, and a note: “${note}”`)
+}
