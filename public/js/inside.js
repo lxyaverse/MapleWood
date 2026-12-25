@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { hash } from './config.js'
 import { U } from './materials.js'
 import { Kit, person } from './shapes.js'
+import { botTag } from './bottag.js'
 import { bead, fir } from './props.js'
 import { menu, plan } from './places.js'
 
@@ -85,7 +86,7 @@ export class Room {
   // Works for at most `ms`. Returns true once everything is there.
   work(ms = 1e9) { const t = performance.now(); while (!this.ready && performance.now() - t < ms) this.ready = this.steps.next().done; return this.ready }
   // Someone who works or sits here.
-  body(color, x, z, yaw, seat, i) { const g = person(color, ['#efe9dd', '#c79a4a', '#d8cbb2'][i % 3], indoorBody), u = g.userData; g.castShadow = false; g.position.set(x, seat ? seat.y - .66 : 0, z); g.rotation.y = yaw; if (seat) { u.l.rotation.x = u.r.rotation.x = 1.5; u.al.rotation.x = .75; u.ar.rotation.x = .95 } this.scene.add(g); return g }
+  body(color, x, z, yaw, seat, i) { const g = person(color, ['#efe9dd', '#c79a4a', '#d8cbb2'][i % 3], indoorBody), u = g.userData; const bt = botTag(1.35, .45); bt.position.y = 2.3; g.add(bt); g.castShadow = false; g.position.set(x, seat ? seat.y - .66 : 0, z); g.rotation.y = yaw; if (seat) { u.l.rotation.x = u.r.rotation.x = 1.5; u.al.rotation.x = .75; u.ar.rotation.x = .95 } this.scene.add(g); return g }
   // Floor, ceiling, and four walls with holes where the windows and the door are.
   shell(p, look) {
     const { k } = this, { w, d, h } = p, tile = p.cool, n = Math.ceil(tile ? w / 1.5 : w / .36), s = w / n; if (tile) { const m = Math.ceil(d / 1.5), e = d / m; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) k.add(new THREE.PlaneGeometry(s, e), look.floor[(i + j) % 2], -w / 2 + (i + .5) * s, 0, -d / 2 + (j + .5) * e, -Math.PI / 2) } else for (let i = 0; i < n; i++) k.add(new THREE.PlaneGeometry(s - .012, d), look.floor[hash(i * 3 + 5) * 3 | 0], -w / 2 + (i + .5) * s, 0, 0, -Math.PI / 2)

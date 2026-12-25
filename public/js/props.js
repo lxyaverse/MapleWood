@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { K, hash, EDGE, HALF } from './config.js'
 import { dress, LINEAR, pictured, redraw, U } from './materials.js'
 import { Kit, voxelTree, sedan, van, walker } from './shapes.js'
+import { botTag } from './bottag.js'
 import { KINDS, findPlaces, kindOf } from './places.js'
 import { planParks, makeParks } from './parks.js'
 
@@ -206,8 +207,9 @@ function crowd(scene, city, out, quality) {
     if (position.y < .8 && abs(position.x) < .2) { float k = (.8 - position.y) * sin(ph) * .75 * sign(position.x); transformed.z += k; } if (abs(position.x) > .215 && position.y > .75) transformed.z -= (1.35 - position.y) * sin(ph) * .5 * sign(position.x); transformed.y += abs(sin(ph)) * .03;` })
   const m = out.people = new THREE.InstancedMesh(walker(), mat, N0 + 36), col = new THREE.Color(), coats = ['#2c2e35', '#6b2c2a', '#3a4a5e', '#8a6a48', '#d9d2c4', '#4d5a43', '#b5653f', '#5a4a6b']; m.castShadow = quality > 0; m.frustumCulled = false; scene.add(m)
   out.paths = paths; out.walkers = Array.from({ length: N0 }, (_, i) => ({ p: paths[Math.floor(hash(i * 7 + 1) * paths.length)], v: .9 + hash(i * 3) * .7, o: hash(i * 11) * 500, c: new THREE.Color(coats[i * 5 % 8]), d: (hash(i * 5) - .5) * 1.6 })); for (let i = 0; i < N0 + 36; i++) m.setColorAt(i, col.set(coats[i * 5 % 8]))
+  const tags = Array.from({ length: 12 }, () => { const s = botTag(2.1, .7); s.visible = false; scene.add(s); return s }), mx = new THREE.Matrix4(), pos = new THREE.Vector3(), near = []
   out.walk = (t, snow, cx, cz) => { let i = 0
     for (const w of out.walkers) { const { p, q, l } = w.p, s = (t * w.v + w.o) % (2 * l), f = s < l ? s / l : 2 - s / l, dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l; let x = p[0] + (q[0] - p[0]) * f - dz * w.d, z = p[1] + (q[1] - p[1]) * f + dx * w.d; const e = s < l ? 1 : -1; const ex = x - cx, ez = z - cz, near = Math.abs(ex) + Math.abs(ez); if (near > 190) { w.s = 0; continue } if (near > 12 && !seen(x, z, 9)) { w.x = x; w.z = z; w.s = 0; continue } const off = ex * -dz + ez * dx, room = near < 4 && Math.abs(off) < 1 ? (off < 0 ? -1 : 1) * (1 - Math.abs(off)) * Math.max(0, 1 - Math.abs(ex * dx + ez * dz) / 2.6) : 0; w.s = (w.s || 0) + (room - (w.s || 0)) * .12; x -= dz * w.s; z += dx * w.s; w.x = x; w.z = z; m.setColorAt(i, w.c); put(m, i++, x, snow.ground(x, z) - .16, z, Math.atan2(-dx * e, -dz * e)) }
     for (const rk of out.rinks || []) if (Math.hypot(rk.x - cx, rk.z - cz) < 200) for (let k = 0; k < rk.n; k++) { const a = t * (.32 + hash(k) * .18) * (rk.n > 14 ? .6 : 1) + k * .9, r = .45 + hash(k * 3) * .5; put(m, i++, rk.x + Math.cos(a) * rk.rx * r, .12, rk.z + Math.sin(a) * rk.rz * r, -a + Math.PI) }
-    m.count = i; m.visible = i > 0; for (const [a, n] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, i * n); a.needsUpdate = true } }
+    m.count = i; m.visible = i > 0; near.length = 0; for (let k = 0; k < i; k++) { m.getMatrixAt(k, mx); pos.setFromMatrixPosition(mx); const d = Math.hypot(pos.x - cx, pos.z - cz); if (d < 40) near.push([d, pos.x, pos.y, pos.z]) } near.sort((a, b) => a[0] - b[0]); tags.forEach((s, k) => { const n = near[k]; s.visible = !!n; if (n) { s.position.set(n[1], n[2] + 2.25, n[3]); s.material.opacity = 1 } }); for (const [a, n] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, i * n); a.needsUpdate = true } }
 }
