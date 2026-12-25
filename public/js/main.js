@@ -39,7 +39,17 @@ const cap = new SnowCap($('card'), { max: 38, grow: 1.6, seed: 2, live: true });
 COLORS.forEach((c, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('i'); r.type = 'radio'; r.name = 'color'; r.value = i; r.id = 'color-' + i; r.checked = i === save.color; r.setAttribute('aria-label', ['Coral', 'Teal', 'Gold', 'Violet', 'Rose', 'Blue', 'Green', 'Cream'][i]); s.style.background = c; l.append(r, s); $('colors').append(l) })
 $('name').value = save.name; $('code').value = str(new URLSearchParams(location.search).get('city') || save.code || '', 24)
 const status = (t) => { $('load').textContent = t }
-$('card').addEventListener('submit', (e) => { e.preventDefault(); if (game) begin() })
+$('card').addEventListener('submit', (e) => { e.preventDefault(); if (game && account.ok) begin() }); $('study-go').onclick = () => { if (game && account.ok) studyNow() }
+// Who you are. On the live site that is your Discord account and nothing else: sign in first, and your Discord name is
+// the one everyone sees. Without sign-in set up (on your own computer), or offline, you type a name as before.
+const account = { on: false, user: null, ok: true }, signedIn = fetch('/auth/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null).then(a => {
+  account.on = !!a?.on; account.user = a?.user || null; account.ok = !account.on || !!account.user
+  if (account.on) { $('name').readOnly = true; $('name').value = account.user?.name || ''; $('name').placeholder = 'From Discord'; $('name').title = 'Your Discord name' }
+  if (account.user) { $('who').hidden = false; $('who-name').textContent = account.user.name; if (account.user.avatar) $('who-pic').src = account.user.avatar; else $('who-pic').hidden = true }
+  if (!account.ok) { $('play').hidden = $('study-go').hidden = true; $('signin').hidden = false }
+  if (new URLSearchParams(location.search).has('signin')) { history.replaceState(null, '', location.pathname); if (!account.ok) status('Discord sign-in did not go through. Try again.') }
+})
+$('signout').onclick = async () => { await fetch('/auth/logout', { method: 'POST', redirect: 'manual' }).catch(() => {}); location.reload() }
 
 // ---- World ---------------------------------------------------------------------------------------------------
 let game = null, renderer, post, scene, camera, city, snow, ground, sky, props, traffic, puffs, tSnow, hud, map, jobs, net = new Net(), audio = new Audio(), balls, menMesh, marks, beacon, places = [], inn = null, way = null
@@ -66,8 +76,8 @@ async function boot() {
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
   const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); U.tLight.value = light.texture(); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
-  size(); wire(); net.onjoin = join; net.onleave = leave; net.onstatus = () => { playersAt = 0 }
-  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = false; status(coarse ? 'Ready when you are.' : 'Ready when you are. Brush the snow off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : status(m) })
+  size(); wire(); net.onjoin = join; net.onleave = leave; net.onstatus = () => { playersAt = 0; if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
+  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(!account.ok ? 'Sign in with Discord to go out. The city is open to Discord accounts only.' : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the snow off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : status(m) })
 }
 function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.1, 1.6][quality]) * tuner.scale; renderer.setPixelRatio(d); renderer.setSize(w, h, false); post.setPixelRatio(d); post.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const f = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); if (props) props.glowU.px.value = f; puffs.u.px.value = f; sky.px = f }
 // From the first of December to Twelfth Night, the city says so.
@@ -213,6 +223,12 @@ function study() {
   if (F.phase === 'focus') { if (F.running && !sit) { const shown = F.spent > 2000; F.pause(now); if (shown) hud.say('Paused while you are up. Sit down anywhere to carry on.') } else if (!F.running && sit) { F.start(now); if (inn) desk = inn.place; if (wasUp) hud.say('Back to it.') } wasUp = !sit }
   if (F.phase === 'break' && F.running && !inn && !aired) { aired = true; earn(3); audio.cash(); hud.say('Fresh air. $3 for taking a real break.') }
   hud.clock(F.phase === 'idle' ? null : { face: mmss(F.face(now), F.counting), what: F.phase === 'break' ? 'Break: walk outside' : F.running ? (desk ? `Focusing at ${desk.n}` : 'Focusing') : 'Paused: sit down to carry on', rest: F.phase === 'break' })
+}
+// Start studying, on the first screen: into the nearest café, onto a free seat (by the fire if one is free), and the timer.
+async function studyNow() {
+  begin(); if (!playing) return; const p = places.filter(q => q.kind === 'cafe').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (!p) return
+  await goIn(p); if (inn?.place !== p) return; const free = inn.plan.seats.map((q, i) => i).filter(i => !taken(i)), i = free.find(i => inn.plan.seats[i].fire) ?? free[0]; if (i === undefined) return
+  sitDown(i); studyMenu()
 }
 // The Study button: open the timer, or show the way to somewhere to sit.
 function studyHere() {

@@ -1,7 +1,23 @@
 # Snow day Midtown
 
-A multiplayer winter walk through a real square kilometre of Manhattan, 40th to 53rd Street and
-8th to Madison Avenue. Buildings, heights, streets, trees, signals and shop names come from OpenStreetMap.
+A multiplayer study hub in a real square kilometre of snowy Manhattan, 40th to 53rd Street and
+8th to Madison Avenue. Study in a café or the library, take your breaks walking the streets and parks, and spend what
+you earn on Christmas drinks and sweets. Cafés, the library, bookshops, supermarkets and parks are all on one map;
+every other building is there to walk past but stays closed. Buildings, heights, streets, trees, signals and shop names come from OpenStreetMap.
+
+## Sign in with Discord
+
+On the live site you sign in with Discord, and only with Discord: no Discord account, no city. Your Discord name is
+the one everyone sees; the server puts it on you and ignores any other name. Only your Discord id, display name and
+picture are used (the `identify` scope), kept in a signed cookie for 30 days. Nothing is stored on the server.
+
+Sign-in turns on when the server has two settings, and is off without them (on your own computer you just type a name):
+
+1. At https://discord.com/developers/applications make an application. Under OAuth2, add the redirect
+   `https://<your site>/auth/discord/callback`.
+2. On the server (on Render: the service's Environment page), set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` to
+   that application's Client ID and Client Secret. On Render the site's address is found on its own; elsewhere also
+   set `PUBLIC_URL`.
 
 ## Play
 
@@ -39,7 +55,7 @@ café counter you can work a shift: customers say what they want, and the right 
 
 Sit down in any café, library or bookshop and press E to start the focus timer: 25, 50 or 90 minutes, or no timer at all.
 Study music plays while you work. The clock runs only while you sit, and every focused minute pays $1. When a break starts,
-go for a walk outside (a real break pays $3), and when it ends the light shows the way back to your seat. Press Study at
+go for a walk outside (a real break pays $3), and when it ends the light shows the way back to your seat. Press Start studying on the first screen to go straight to a seat in a café, or Study at
 the top to start, or to see how far the nearest place to sit is. The old address, `/study`, now brings you here.
 
 ## Christmas
@@ -57,7 +73,7 @@ a drink of their own like eggnog latte or figgy pudding latte, and sweets such a
 - `public/js/jobs.js`: errands, as lists of steps.
 - `public/js/net.js`: each player publishes one small object. Footprints and shovelling are replayed on every screen from the player's movement, so no snow data is sent.
 - `public/js/traffic.js`: cars follow trips worked out in advance and played from the clock, so everyone sees the same traffic without a host.
-- `server.mjs`: a relay with rooms, size limits and rate limits. Nobody is sent their own news. `files.mjs` serves the static files and answers "not changed" when the browser already has one.
+- `server.mjs`: a relay with rooms, size limits and rate limits. `auth.mjs` is the Discord sign-in. Nobody is sent their own news. `files.mjs` serves the static files and answers "not changed" when the browser already has one.
 
 ### What keeps it fast
 

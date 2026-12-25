@@ -1,0 +1,75 @@
+// Discord sign-in, against a stand-in for Discord's API: the whole round trip, who gets into a city, and what others see.
+import { spawn } from 'node:child_process'
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import http from 'node:http'
+import { fileURLToPath } from 'node:url'
+import WebSocket from 'ws'
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = 19790 + Math.floor(Math.random() * 900), base = `http://127.0.0.1:${PORT}`
+const wait = (ms) => new Promise(r => setTimeout(r, ms))
+
+// The stand-in Discord: hands out a token for the one code it issued, and says who that token belongs to.
+const seen = []
+const discord = http.createServer((req, res) => {
+  let body = ''; req.on('data', d => { body += d }); req.on('end', () => {
+    seen.push({ url: req.url, body, auth: req.headers.authorization })
+    if (req.method === 'POST' && req.url === '/api/oauth2/token') {
+      const q = new URLSearchParams(body), ok = q.get('code') === 'good-code' && q.get('client_secret') === 'test-secret' && q.get('client_id') === '1234567' && q.get('redirect_uri') === base + '/auth/discord/callback'
+      return res.writeHead(ok ? 200 : 400, { 'content-type': 'application/json' }).end(JSON.stringify(ok ? { access_token: 'tok-1', token_type: 'Bearer' } : { error: 'invalid_grant' }))
+    }
+    if (req.url === '/api/users/@me' && req.headers.authorization === 'Bearer tok-1') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: '80351110224678912', username: 'nelly', global_name: 'Nelly\u202e in snow', avatar: '8342729096ea3675442027381ff50dfe' }))
+    res.writeHead(401).end()
+  })
+})
+await new Promise(r => discord.listen(0, '127.0.0.1', r))
+const env = { ...process.env, PORT, DISCORD_CLIENT_ID: '1234567', DISCORD_CLIENT_SECRET: 'test-secret', DISCORD_API: `http://127.0.0.1:${discord.address().port}/api`, PUBLIC_URL: base }
+const srv = spawn(process.execPath, ['server.mjs'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
+await new Promise((r, j) => { srv.stdout.once('data', r); srv.once('exit', () => j(new Error('server exited'))) })
+
+const get = (p, headers = {}, method = 'GET') => new Promise((r, j) => http.request(base + p, { method, headers }, res => { let b = ''; res.on('data', d => { b += d }); res.on('end', () => r({ status: res.statusCode, h: res.headers, body: b })) }).on('error', j).end())
+const cookieOf = (res, name) => (res.h['set-cookie'] || []).map(c => c.split(';')[0]).find(c => c.startsWith(name + '='))
+// Opens a city connection and reports how it went: the hello, or the close code.
+const dial = (headers = {}, room = 'snowy') => new Promise(r => { const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?room=${room}`, { headers }), got = []; ws.on('message', m => { const d = JSON.parse(m); got.push(d); if (d.t === 'hi') r({ ws, hi: d, got }) }); ws.on('close', code => r({ code })); ws.on('error', () => {}) })
+let passed = 0; const test = async (name, f) => { await f(); passed++; console.log('ok ', name) }
+
+try {
+  let state, session
+  await test('sign-in is on, and nobody is signed in yet', async () => { const r = await get('/auth/me'); assert.equal(r.h['cache-control'], 'no-store'); assert.deepEqual(JSON.parse(r.body), { on: true, user: null }) })
+  await test('without signing in you cannot join a city', async () => { assert.equal((await dial()).code, 4401) })
+  await test('Sign in with Discord goes to Discord, asking only who you are', async () => {
+    const r = await get('/auth/discord'), to = new URL(r.h.location); assert.equal(r.status, 302); assert.equal(to.origin + to.pathname, 'https://discord.com/oauth2/authorize')
+    assert.equal(to.searchParams.get('client_id'), '1234567'); assert.equal(to.searchParams.get('scope'), 'identify'); assert.equal(to.searchParams.get('redirect_uri'), base + '/auth/discord/callback')
+    state = cookieOf(r, 'sd_state'); assert.ok(state); assert.equal(state.split('=')[1], to.searchParams.get('state')); assert.match(r.h['set-cookie'].join(), /HttpOnly; SameSite=Lax/)
+  })
+  await test('coming back with the wrong state, or a code Discord refuses, signs nobody in', async () => {
+    for (const [q, c] of [[`code=good-code&state=other`, state], [`code=good-code&state=${state.split('=')[1]}`, ''], [`code=bad&state=${state.split('=')[1]}`, state]]) {
+      const r = await get('/auth/discord/callback?' + q, c ? { cookie: c } : {}); assert.equal(r.h.location, '/?signin=failed'); assert.ok(!cookieOf(r, 'sd_session'))
+    }
+  })
+  await test('coming back from Discord signs you in for 30 days', async () => {
+    const r = await get(`/auth/discord/callback?code=good-code&state=${state.split('=')[1]}`, { cookie: state }); assert.equal(r.status, 302); assert.equal(r.h.location, '/')
+    session = cookieOf(r, 'sd_session'); assert.ok(session); assert.match(r.h['set-cookie'].join(), /sd_session=[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=2592000/); assert.ok(!seen.some(s => s.url.includes('secret')))
+  })
+  await test('the site knows your Discord name and picture, cleaned of tricks', async () => {
+    const u = JSON.parse((await get('/auth/me', { cookie: session })).body).user; assert.equal(u.name, 'Nelly in snow'); assert.equal(u.avatar, 'https://cdn.discordapp.com/avatars/80351110224678912/8342729096ea3675442027381ff50dfe.png?size=64')
+  })
+  await test('a changed cookie counts as nobody', async () => {
+    const [k, v] = session.split('='), [body, sig] = v.split('.'), u = JSON.parse(Buffer.from(body, 'base64url')); u.id = '1'; u.n = 'Someone else'
+    const forged = `${k}=${Buffer.from(JSON.stringify(u)).toString('base64url')}.${sig}`; assert.equal(JSON.parse((await get('/auth/me', { cookie: forged })).body).user, null); assert.equal((await dial({ cookie: forged })).code, 4401)
+    assert.equal((await dial({ cookie: session.slice(0, -2) + 'xx' })).code, 4401)
+  })
+  await test('signed in, you join, and everyone sees your Discord name, whatever name you send', async () => {
+    const a = await dial({ cookie: session, origin: base }), b = await dial({ cookie: session }); assert.ok(a.hi && b.hi)
+    assert.equal(b.hi.peers[a.hi.id].n, 'Nelly in snow')
+    a.ws.send(JSON.stringify({ n: 'Fake name', c: 2 })); await wait(300)
+    const last = b.got.filter(d => d.t === 'up' && d.up[a.hi.id]).map(d => d.up[a.hi.id]); assert.ok(last.length); assert.equal(last.at(-1).n, 'Nelly in snow'); assert.equal(last.at(-1).c, 2)
+    a.ws.close(); b.ws.close()
+  })
+  await test('another site cannot use your sign-in to join', async () => { assert.equal((await dial({ cookie: session, origin: 'https://evil.example' })).code, 4401); assert.equal((await dial({ cookie: session, origin: 'null' })).code, 4401) })
+  await test('Sign out forgets you, and only by POST', async () => {
+    assert.equal((await get('/auth/logout', { cookie: session })).status, 405)
+    const r = await get('/auth/logout', { cookie: session }, 'POST'); assert.equal(r.status, 302); assert.match(r.h['set-cookie'].join(), /sd_session=; Path=\/; HttpOnly; SameSite=Lax; Max-Age=0/)
+  })
+  await test('the game itself still loads for everyone, signed in or not', async () => { assert.equal((await get('/')).status, 200); assert.equal((await get('/js/main.js')).status, 200); assert.equal((await get('/auth/nothing')).status, 404) })
+  console.log(`${passed} passed`)
+} finally { srv.kill(); discord.close() }
