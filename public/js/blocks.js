@@ -119,6 +119,7 @@ export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BL
 export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0'), HEARTH = BLOCKS.findIndex(b => b.k === 'hearth'), WATER = BLOCKS.findIndex(b => b.k === 'water'), GIFT = BLOCKS.findIndex(b => b.k === 'gift')
 // The box of blocks in four parts.
 export const CATS = ['Blocks', 'Slabs and stairs', 'Home', 'Garden and water']
+const WINDOW = BLOCKS.findIndex(b => b.k === 'window'), LAMP = BLOCKS.findIndex(b => b.k === 'lamp')
 export const catOf = (t) => { const b = BLOCKS[t]; return b.plant || b.water || b.k === 'soil' ? 3 : b.h === .5 && !b.shape || b.stairs ? 1 : b.door || b.shape || b.h < .1 || b.fence || b.cross || b.glow || /shelf|pumpkin|gift|window/.test(b.k) ? 2 : 0 }
 export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot : isPlant(t) ? t - BLOCKS[t].stage : t
 // Turned for someone looking along yaw: a chair faces the way you look (put it in front of a desk and it faces the desk), stairs rise away from you.
@@ -199,7 +200,11 @@ export class Builds {
   constructor(scene) {
     this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.flats = new Map(); this.cols = new Map(); this.stairs = new Map(); this.count = 0
     this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant || b.cross ? .5 : 0, side: b.glass || b.plant || b.cross ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.hot ? -2.4 : b.glow ? 1.6 : 0 })) })
-    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []; this.hearths = []; this.fireNear = 0; this.skirts = this.mesh(WATER, 64, SKIRTG); this.smoke = new Smoke(scene); this.blocked = (x, y, z) => { const c = this.cells.get(key(Math.floor(x), Math.floor(y), Math.floor(z))); return !!c && solid(c.t) }
+    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []; this.hearths = []; this.fireNear = 0; this.skirts = this.mesh(WATER, 64, SKIRTG)
+    // Windows with a lantern or hearth near them glow warm at night: the same glass, with light from inside on the panes.
+    const warm = document.createElement('canvas'); warm.width = warm.height = 16; const wg = warm.getContext('2d'); wg.fillStyle = '#000'; wg.fillRect(0, 0, 16, 16); wg.fillStyle = '#ffc274'; for (const [x, y] of [[2, 2], [9, 2], [2, 9], [9, 9]]) wg.fillRect(x, y, 5, 5); wg.fillStyle = '#ffe0a8'; for (const [x, y] of [[3, 3], [10, 3], [3, 10], [10, 10]]) wg.fillRect(x, y, 2, 1)
+    const wt = new THREE.CanvasTexture(warm); wt.magFilter = wt.minFilter = THREE.NearestFilter; wt.generateMipmaps = false; this.litMat = this.mats[WINDOW].clone(); this.litMat.onBeforeCompile = this.mats[WINDOW].onBeforeCompile; this.litMat.customProgramCacheKey = this.mats[WINDOW].customProgramCacheKey; this.litMat.emissive = new THREE.Color('#ffffff'); this.litMat.emissiveMap = wt; this.litMat.emissiveIntensity = 0
+    this.lit = this.mesh(WINDOW, 16); this.lit.material = this.litMat; this.smoke = new Smoke(scene); this.blocked = (x, y, z) => { const c = this.cells.get(key(Math.floor(x), Math.floor(y), Math.floor(z))); return !!c && solid(c.t) }
     // Where a block would go, and the block you would break.
     const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02).translate(.5, .5, .5))
     this.ghost = new THREE.Group(); this.ghost.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .9, fog: false })), new THREE.Mesh(GEO, new THREE.MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .16, depthWrite: false, fog: false })))
@@ -226,11 +231,16 @@ export class Builds {
     const skirts = []; for (const b of n[WATER]) SIDES.forEach(([dx, dz], k) => { const c = this.cells.get(key(b[0] + dx, b[1], b[2] + dz)); if (!c || (!solid(c.t) && !BLOCKS[c.t].water)) skirts.push([b, k]) })
     if (skirts.length > this.skirts.instanceMatrix.count) { this.scene.remove(this.skirts); this.skirts.dispose(); this.skirts = this.mesh(WATER, skirts.length * 2, SKIRTG) }
     skirts.forEach(([b, k], j) => this.skirts.setMatrixAt(j, M.makeTranslation(b[0] + .5, b[1], b[2] + .5).multiply(M2.makeRotationY(k * Math.PI / 2)).multiply(M2.makeTranslation(-.5, 0, -.5)))); this.skirts.count = skirts.length; this.skirts.visible = skirts.length > 0; this.skirts.instanceMatrix.needsUpdate = true; this.waterN = n[WATER].length
+    // Which windows have a light within a few blocks of them. They move to the warm mesh; the rest stay plain glass.
+    const glowers = [...n[LAMP], ...n[HEARTH]], lit = [], plain = []; for (const b of n[WINDOW]) (glowers.some(l => Math.abs(l[0] - b[0]) <= 4 && Math.abs(l[2] - b[2]) <= 4 && Math.abs(l[1] - b[1]) <= 2) ? lit : plain).push(b)
+    if (lit.length > this.lit.instanceMatrix.count) { this.scene.remove(this.lit); this.lit.dispose(); this.lit = this.mesh(WINDOW, lit.length * 2); this.lit.material = this.litMat }
+    lit.forEach((b, j) => this.lit.setMatrixAt(j, M.makeTranslation(b[0], b[1], b[2]))); this.lit.count = lit.length; this.lit.visible = lit.length > 0; this.lit.instanceMatrix.needsUpdate = true
+    const wm = this.meshes[WINDOW]; plain.forEach((b, j) => wm.setMatrixAt(j, M.makeTranslation(b[0], b[1], b[2]))); wm.count = plain.length; wm.visible = plain.length > 0; wm.instanceMatrix.needsUpdate = true
     // Each hearth's smoke starts above the solid blocks stacked on it: the top of its chimney, if it has one.
     this.hearths = n[HEARTH].map(b => { let y = b[1] + 1; while (y <= TOP + 1 && this.blocked(b[0], y, b[2])) y++; return [b[0] + .5, y + .05, b[2] + .5, b[0] + .5, b[2] + .5] })
   }
   // The water's ripples drift.
-  tick(dt) { if (!this.waterN) return; const o = this.mats[WATER].map.offset; o.x = (o.x + dt * .035) % 1; o.y = (o.y + dt * .02) % 1 }
+  tick(dt) { if (this.lit.count) this.litMat.emissiveIntensity = Math.max(0, U.uNight.value - .35) / .65 * 3.4; if (!this.waterN) return; const o = this.mats[WATER].map.offset; o.x = (o.x + dt * .035) % 1; o.y = (o.y + dt * .02) % 1 }
   // Hearth smoke, and how close the nearest hearth is, for its crackle.
   fire(dt, at, px) {
     if (!this.hearths.length && !(this.smokeT > 0)) { this.fireNear = 0; return } this.smoke.u.px.value = px; this.puffAt = (this.puffAt || 0) - dt; const emit = this.puffAt <= 0; if (emit) this.puffAt = .32; let near = 0
