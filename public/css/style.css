@@ -131,3 +131,9 @@ body.tips #job{display:none}body.zen #tip{display:none}
 body.build #job,body.build #tip{display:none}#tools #b-build.on{background:var(--coral);color:#21110a}
 @media(pointer:coarse){#b-build{display:none}body.build #t-bag,body.build #t-emote{display:none}#hotbar{bottom:212px;gap:3px;padding:5px;max-width:calc(100% - 20px)}#hotbar button{width:37px;height:37px;flex:none}#hotbar canvas{width:31px;height:31px}#hotbar b{display:none}#blockname{bottom:262px}}
 body.build #aim{width:6px;height:6px;margin:-3px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.45);transform:none!important}
+#slots{display:flex;gap:6px}#hotbar{align-items:center}
+#hotbar #blocks-more{width:38px;height:58px;font-size:24px;font-weight:800;background:rgba(255,255,255,.1);color:var(--ink)}
+#blockgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+#blockgrid button{display:grid;justify-items:center;gap:4px;padding:8px 4px;min-height:0;font-size:13px;line-height:1.2;background:rgba(0,0,0,.25)}
+#blockgrid button.on{box-shadow:inset 0 0 0 3px var(--sun)}#blockgrid canvas{width:40px;height:40px;image-rendering:pixelated}
+@media(pointer:coarse){#slots{gap:3px}#hotbar #blocks-more{width:30px;height:37px;font-size:18px}#hotbar{max-width:calc(100% - 12px)}#hotbar button{width:34px;height:34px}#hotbar canvas{width:28px;height:28px}}

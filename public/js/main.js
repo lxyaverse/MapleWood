@@ -23,7 +23,7 @@ import { Audio } from './audio.js'
 import { Focus, dayKey, mmss, streak } from './focus.js'
 import { Lofi, SOUNDS, STYLES } from './lofi.js'
 import { Bobber, FISH, NOTES, inside, pickFish, sizeOf } from './fishing.js'
-import { BLOCKS, Builds, MAX_BLOCKS, TOP, icon, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
+import { BLOCKS, Builds, MAX_BLOCKS, PICKS, SND, SOIL, TOP, icon, isPlant, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
 import { keepOffline } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
@@ -138,7 +138,7 @@ async function boot() {
   // Traffic keeps the streets down to a dusting; the pavements are for you.
   for (const g of city.segs) wearSeg(g)
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
-  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); U.tLight.value = light.texture(); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
+  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onkept = kept; net.onadmin = (m) => { if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
 net.onstatus = () => { playersAt = 0; if (net.closedCity === 4004 && !net.toldClosed) { net.toldClosed = true; hud.big('City closed', 'An admin closed this city. Leave and pick another one.') } if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
@@ -331,7 +331,7 @@ function go(f, b, open) { F.preset(f, b, open); desk = inn?.place || benchDesk()
 function tunes() { const on = F.phase !== 'idle' && save.style !== 'off'; if (on && (!music.playing || music.style !== save.style)) music.play(save.style); else if (!on && music.playing) music.stop(); audio.setMusic(!on && radioOn()) }
 // Runs a dozen times a second: the clock, the music, the pill at the top of the screen.
 function study() {
-  const now = Date.now(), sit = seated(), wantMix = F.phase === 'focus' || $('d-sounds').open; if (wantMix !== mixOn) applyMix(wantMix); music.pump(); F.tick(now)
+  const now = Date.now(), sit = seated(), wantMix = F.phase === 'focus' || $('d-sounds').open; if (wantMix !== mixOn) applyMix(wantMix); music.pump(); F.tick(now); garden(now)
   if (F.phase === 'focus') { if (F.running && !sit) { const shown = F.spent > 2000; F.pause(now); if (shown) hud.say('Paused while you are up. Sit down anywhere to carry on.') } else if (!F.running && sit) { F.start(now); desk = inn ? inn.place : benchDesk() || desk; if (wasUp) hud.say('Back to it.') } wasUp = !sit }
   if (F.phase === 'break' && F.running && !inn && !aired) { aired = true; earn(3); audio.cash(); hud.say('Fresh air. $3 for taking a real break.') }
   if (F.phase === 'break' && F.running && !inn && aired && !parked && [K.PARK, K.ICE].includes(city.kindAt(me.x, me.z))) { parked = true; earn(2); audio.cash(); hud.say('A walk in the park. $2 more.') }
@@ -486,7 +486,7 @@ function play(dt, now, t) {
   beacon.visible = !!to && !inn && Math.hypot(to.x - me.x, to.z - me.z) > 4; if (beacon.visible) { beacon.position.set(to.x, 0, to.z); beacon.material.uniforms.near.value = clamp((Math.hypot(to.x - camera.position.x, to.z - camera.position.z) - 6) / 40, .16, 1) } marks.visible = !!(inn && to); if (marks.visible) { marks.position.set(to.x, to.y + (calm ? 0 : Math.sin(t * 3) * .06), to.z); marks.rotation.y = t * 1.5 } if (props.star) props.star.rotation.y = t
   point(to); const ox = inn ? me.sx : me.x, oz = inn ? me.sz : me.z; if (now > whereAt) { whereAt = now + 300; me.where = city.where(ox, oz) }
   if (now > slowAt) { slowAt = now + 80; study(); reach(); tips(); audio.nature(!!inn, 1 - sky.night, sky.night, nature.near, sky.weather); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : inn ? 0 : nature.fireNear); const e = me.seat ? seated() ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nF  Stand up` : 'F  Stand up' : inn ? 'E  Use what is near\nF  Sit\nM  Map' : 'F  Sit\nM  Map', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
-    hud.frame({ warm: me.warm, feel: me.hot ? 'Cozy from your drink' : me.warm > .7 ? 'Cozy' : me.warm > .4 ? 'Comfy' : me.warm > .25 ? 'A bit chilly' : 'Chilly', weather: w.soon ? `Wind in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: (building ? (coarse ? 'Place or Break on the right' : 'Click  Place\nRight click  Break\n1 to 9  Pick a block\nB  Stop building') : e + '\nI  Bag\nB  Build') + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim || building ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
+    hud.frame({ warm: me.warm, feel: me.hot ? 'Cozy from your drink' : me.warm > .7 ? 'Cozy' : me.warm > .4 ? 'Comfy' : me.warm > .25 ? 'A bit chilly' : 'Chilly', weather: w.soon ? `Wind in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: (building ? (coarse ? 'Place or Break on the right' : 'Click  Place\nRight click  Break\n1 to 9  Pick a block\nTab  All blocks\nCtrl+Z  Undo\nB  Stop building') : e + '\nI  Bag\nB  Build') + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim || building ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
     // The map changes slowly, so it is drawn a few times a second and not at all while something covers it.
     if (turn++ % 2 === 0) { const dots = [...people.values()].filter(a => a.s).map(a => { const p = places[a.s.place - 1] || a.s; return { x: p.x, z: p.z, c: a.actor.color } }), goal = inn ? null : to; map.mx = map.mz = undefined; map.draw($('mini'), ox, oz, me.yaw, 300, dots, goal); if ($('d-map').open) { map.mx = ox; map.mz = oz; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, goal) } } hud.caps[0].tick(.08) }
   if (now > playersAt) { playersAt = now + 1000; shareTimer(); const today = save.focus.days[dayKey()] || 0, note = (g) => Array.isArray(g) && g[0] === 2 ? (g[1] ? `studying: ${str(g[1], 40)}` : 'studying') : g === 1 ? 'on a break' : '', l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), mins: today, me: true, note: note(F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]) }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)), mins: num(net.peers.get(id)?.s.mt, 0, 1440) | 0, note: note(net.peers.get(id)?.s.g) }))].sort((a, b) => b.mins - a.mins || b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
@@ -540,21 +540,23 @@ function wire() {
   }
   addEventListener('keydown', (e) => {
     if (((e.ctrlKey || e.metaKey) && (e.code === 'Slash' || e.key === '/')) || (e.key === '?' && !typing())) { e.preventDefault(); return keysHelp() }
+    if (building && !typing() && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undoBlock(); return }
+    if (building && !typing() && e.code === 'Tab' && !e.repeat) { e.preventDefault(); blocksBox(); return }
     if (typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (/^(Arrow|Space|Tab)/.test(c)) e.preventDefault(); if (e.repeat) return; input.keys.add(c)
     if (c === 'KeyG') { goalsDialog(); open('d-goals') } else if (c === 'KeyF') sitKey(); else if (c === 'KeyE') use(); else if (c === 'KeyH') wave(); else if (c === 'KeyQ') eat(); else if (c === 'KeyC') petPet(); else if (c === 'KeyZ') zen(); else if (c === 'KeyK') photo(); else if (c === 'KeyI') bag(); else if (c === 'KeyN') newJob(); else if (c === 'KeyP') open('d-places'); else if (c === 'KeyM') open('d-map'); else if (c === 'KeyR') open('d-radio'); else if (c === 'KeyT' || c === 'Enter') { e.preventDefault(); release(); $('chat').hidden = false; $('msg').focus() } else if (c === 'KeyX') act(true); else if (c === 'KeyB') toggleBuild(); else if (building && /^Digit[1-9]$/.test(c)) pickBlock(+c[5] - 1); else if (/^Digit[1-5]$/.test(c)) emote(+c[5] - 1)
   })
-  addEventListener('keyup', (e) => { input.keys.delete(e.code); if (e.code === 'KeyF') input.shovel = false; if (e.code === 'KeyX' && !inn) act(false) }); addEventListener('blur', () => { input.keys.clear(); input.shovel = false; input.aim = 0 })
+  addEventListener('keyup', (e) => { input.keys.delete(e.code); if (e.code === 'KeyF') input.shovel = false; if (e.code === 'KeyX' && !inn) act(false) }); addEventListener('blur', () => { holdB = null; input.keys.clear(); input.shovel = false; input.aim = 0 })
   const close = () => { $('msg').value = ''; $('chat').hidden = true; $('view').focus() }; $('chat').addEventListener('submit', (e) => { e.preventDefault(); const m = str($('msg').value, 100); if (m) { net.set({ m: [++chatSeq, m] }); hud.say(m, save.name, COLORS[save.color]); me.actor.say(m); goal('chat') } close() }); $('msg').addEventListener('keydown', (e) => { if (e.key === 'Escape') close() }); $('msg').addEventListener('blur', () => { $('chat').hidden = true })
   const turn = (dx, dy, k) => { cam.yaw -= dx * k; cam.pitch = building ? clamp(cam.pitch + dy * k * .8, -1.2, 1.45) : clamp(cam.pitch + dy * k * .8, -.55, 1.15) }; let drag = null
-  view.addEventListener('pointerdown', (e) => { if (!playing) return; view.focus(); const locked = document.pointerLockElement === view; if (e.pointerType === 'mouse') { if (document.pointerLockElement !== view) { try { view.requestPointerLock()?.catch?.(() => {}) } catch { } drag = [e.clientX, e.clientY] } if (building && !inn) { if (locked) (e.button === 2 ? breakBlock : placeBlock)(); else clickAt = [e.clientX, e.clientY, e.button, performance.now()] } else if (e.button === 0 && !inn) act(true) } else { drag = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId) } })
-  addEventListener('pointermove', (e) => { if (!playing) return; if (document.pointerLockElement === view) turn(e.movementX, e.movementY, .0023); else if (drag) { turn(e.clientX - drag[0], e.clientY - drag[1], .0052); drag = [e.clientX, e.clientY] } }); addEventListener('pointerup', (e) => { if (clickAt && building && Math.hypot(e.clientX - clickAt[0], e.clientY - clickAt[1]) < 6 && performance.now() - clickAt[3] < 450 && document.pointerLockElement !== view) (clickAt[2] === 2 ? breakBlock : placeBlock)(); clickAt = null; drag = null; if (e.pointerType === 'mouse' && playing && input.aim) act(false) })
+  view.addEventListener('pointerdown', (e) => { if (!playing) return; view.focus(); const locked = document.pointerLockElement === view; if (e.pointerType === 'mouse') { if (document.pointerLockElement !== view) { try { view.requestPointerLock()?.catch?.(() => {}) } catch { } drag = [e.clientX, e.clientY] } if (building && !inn) { if (e.button === 1) { e.preventDefault(); pickAimed() } else if (locked) holdStart(e.button === 2 ? breakBlock : placeBlock); else clickAt = [e.clientX, e.clientY, e.button, performance.now()] } else if (e.button === 0 && !inn) act(true) } else { drag = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId) } })
+  addEventListener('pointermove', (e) => { if (!playing) return; if (document.pointerLockElement === view) turn(e.movementX, e.movementY, .0023); else if (drag) { turn(e.clientX - drag[0], e.clientY - drag[1], .0052); drag = [e.clientX, e.clientY] } }); addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') holdB = null; if (clickAt && building && Math.hypot(e.clientX - clickAt[0], e.clientY - clickAt[1]) < 6 && performance.now() - clickAt[3] < 450 && document.pointerLockElement !== view) (clickAt[2] === 2 ? breakBlock : placeBlock)(); clickAt = null; drag = null; if (e.pointerType === 'mouse' && playing && input.aim) act(false) })
   view.addEventListener('contextmenu', e => e.preventDefault())
   $('b-goals').onclick = (e) => { e.currentTarget.blur(); goalsDialog(); open('d-goals') }; $('todo-form').onsubmit = (e) => { e.preventDefault(); const t = str($('todo-in').value, 80).trim(); if (t && save.todo.length < 15) { save.todo.push({ t, d: 0 }); $('todo-in').value = ''; store.set(save); goalsDialog() } }
   $('b-admin').onclick = (e) => { e.currentTarget.blur(); adminList(); open('d-admin') }; $('ad-here').onclick = () => announce(false); $('ad-unbuild').onclick = unbuild; $('ad-all').onclick = () => announce(true)
   for (const k of ['places', 'map', 'radio', 'help']) $('b-' + k).onclick = (e) => { e.currentTarget.blur(); open('d-' + k) }; $('b-study').onclick = (e) => { e.currentTarget.blur(); studyHere() }; for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => view.focus())
   for (const k of ['own', 'yt', 'off']) $('r-' + k).onclick = () => station(k);  $('r-mute').onclick = (e) => { audio.mute(!audio.muted); const sa = document.querySelector('#yt audio'); if (sa) sa.muted = audio.muted; e.currentTarget.textContent = audio.muted ? 'Unmute' : 'Mute everything' }; $('quality').value = String(quality); $('quality').onchange = (e) => { save.quality = Number(e.target.value); store.set(save); location.reload() }
   const st = $('stick'), knob = st.firstElementChild, mv = (e) => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - 62) / 48, y = (e.clientY - r.top - 62) / 48; const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l; input.stick = [x, y]; knob.style.transform = `translate(${x * 40}px,${y * 40}px)` }; st.addEventListener('pointerdown', (e) => { st.setPointerCapture(e.pointerId); mv(e) }); st.addEventListener('pointermove', (e) => { if (st.hasPointerCapture(e.pointerId)) mv(e) }); for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, () => { input.stick = [0, 0]; knob.style.transform = '' })
-  $('t-act').addEventListener('pointerdown', () => act(true)); for (const n of ['pointerup', 'pointercancel']) $('t-act').addEventListener(n, () => act(false)); $('t-use').onclick = use; $('t-place').onclick = placeBlock; $('t-break').onclick = breakBlock; $('t-build').onclick = () => toggleBuild(); $('b-build').onclick = (e) => { e.currentTarget.blur(); toggleBuild() }; addEventListener('wheel', (e) => { if (building && playing && !document.querySelector('dialog[open]') && e.deltaY) pickBlock(slot + Math.sign(e.deltaY)) }, { passive: true }); $('t-emote').onclick = emoteMenu; $('tipx').onclick = () => { tipStop(); hud.say('Tips off. Press ? any time for every key.') }; $('d-sounds').addEventListener('close', () => applyMix(F.phase === 'focus')); $('t-eat').onclick = eat; $('t-bag').onclick = bag; $('t-dig').addEventListener('pointerdown', () => { input.shovel = true }); for (const n of ['pointerup', 'pointercancel']) $('t-dig').addEventListener(n, () => { input.shovel = false }); $('t-jump').addEventListener('pointerdown', () => { input.keys.add('Space'); setTimeout(() => input.keys.delete('Space'), 120) }); addEventListener('pagehide', () => { save.timer = { f: F.f, b: F.b, open: F.open }; store.set(save) })
+  $('t-act').addEventListener('pointerdown', () => act(true)); for (const n of ['pointerup', 'pointercancel']) $('t-act').addEventListener(n, () => act(false)); $('t-use').onclick = use; for (const [id, f] of [['t-place', () => placeBlock()], ['t-break', () => breakBlock()]]) { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); holdStart(f) }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { holdB = null }); b.onclick = (e) => { if (e.detail === 0) f() } } $('blocks-more').onclick = () => blocksBox(); $('t-build').onclick = () => toggleBuild(); $('b-build').onclick = (e) => { e.currentTarget.blur(); toggleBuild() }; addEventListener('wheel', (e) => { if (building && playing && !document.querySelector('dialog[open]') && e.deltaY) pickBlock(slot + Math.sign(e.deltaY)) }, { passive: true }); $('t-emote').onclick = emoteMenu; $('tipx').onclick = () => { tipStop(); hud.say('Tips off. Press ? any time for every key.') }; $('d-sounds').addEventListener('close', () => applyMix(F.phase === 'focus')); $('t-eat').onclick = eat; $('t-bag').onclick = bag; $('t-dig').addEventListener('pointerdown', () => { input.shovel = true }); for (const n of ['pointerup', 'pointercancel']) $('t-dig').addEventListener(n, () => { input.shovel = false }); $('t-jump').addEventListener('pointerdown', () => { input.keys.add('Space'); setTimeout(() => input.keys.delete('Space'), 120) }); addEventListener('pagehide', () => { save.timer = { f: F.f, b: F.b, open: F.open }; store.set(save) })
 }
 boot().catch((e) => { console.error(e); status(/WebGL/i.test(String(e)) ? 'This browser could not start 3D graphics. Turn on hardware acceleration, or try another browser.' : 'The city could not load. Check your connection and refresh. ' + (e.message || '')) })
 
@@ -580,12 +582,13 @@ async function cityChange(c, to) {
 const GOALS = {
   study: (n) => ({ say: `Study for ${n} minutes`, n }), errand: (n) => ({ say: `Finish ${n} ${n === 1 ? 'errand' : 'errands'}`, n }), drink: (n) => ({ say: `Buy ${n} ${n === 1 ? 'drink' : 'drinks'} for your bag`, n }),
   bench: () => ({ say: 'Sit on a park bench', n: 1 }), laptop: (n) => ({ say: `Study ${n} minutes with your laptop open`, n }), chat: () => ({ say: 'Say hello in chat', n: 1 }), fish: (n) => ({ say: `Catch ${n} ${n === 1 ? 'fish' : 'fish'} in the river`, n }), together: (n) => ({ say: `Study ${n} minutes with a friend`, n }),
+  build: (n) => ({ say: `Place ${n} blocks in build mode (B)`, n }), garden: (n) => ({ say: `Pick ${n} ${n === 1 ? 'plant' : 'plants'} from your garden`, n }),
 }
-const GOAL_SIZES = { study: [15, 25, 40], errand: [1, 2, 3], drink: [1, 2], bench: [1], laptop: [10, 20], chat: [1], together: [10, 20], fish: [1, 3] }
+const GOAL_SIZES = { study: [15, 25, 40], errand: [1, 2, 3], drink: [1, 2], bench: [1], laptop: [10, 20], chat: [1], together: [10, 20], fish: [1, 3], build: [10, 25], garden: [1, 3] }
 function todays() {
   const d = dayKey(); if (save.daily?.d !== d) save.daily = { d, p: {}, paid: [], bonus: false }
   let h = 0; for (const ch of d) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  const kinds = Object.keys(GOALS).filter(k => k !== 'fish' || d >= '2026-12-26'), pick = []; while (pick.length < 3) { h = (h * 1103515245 + 12345) >>> 0; const k = kinds[h % kinds.length]; if (!pick.includes(k)) pick.push(k) }
+  const kinds = Object.keys(GOALS).filter(k => !['fish', 'build', 'garden'].includes(k) || d >= '2026-12-26'), pick = []; while (pick.length < 3) { h = (h * 1103515245 + 12345) >>> 0; const k = kinds[h % kinds.length]; if (!pick.includes(k)) pick.push(k) }
   return pick.map((k, i) => { const sz = GOAL_SIZES[k]; return { k, ...GOALS[k](sz[(h >> (i * 3)) % sz.length]) } })
 }
 function goal(k) {
@@ -744,25 +747,37 @@ function soundsDialog() {
 
 // ---- Building: whole-metre blocks, a hotbar of nine, and your builds kept for each city ---------------------------
 // Your blocks are saved on this device for each city, and everyone there sees them while you are in town.
-let clickAt = null, build = null, building = false, slot = num(save.slot, 0, BLOCKS.length - 1) | 0, myBlocks = [], aimAt = null, bkTimer = 0
+let clickAt = null, build = null, building = false, slot = num(save.slot, 0, 8) | 0, myBlocks = [], aimAt = null, bkTimer = 0, holdB = null, undos = [], gardenAt = 0
+// The nine blocks on your hotbar. You can swap any of them for another from the box of blocks (Tab).
+const hb = () => { if (!Array.isArray(save.hotbar) || save.hotbar.length !== 9 || !save.hotbar.every(t => PICKS.includes(t))) save.hotbar = PICKS.slice(0, 9); return save.hotbar }, cur = () => hb()[slot]
 const dir3 = new THREE.Vector3(), REACH_B = 6.5
 // While building you see through your own eyes, so the circle in the middle points exactly where a block goes.
 function eyes(dt) {
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); W.set(me.x, me.y + 1.5, me.z)
   if (cam.pos.distanceTo(W) > 30) cam.pos.copy(W); else cam.pos.lerp(W, Math.min(1, dt * 16)); camera.position.copy(cam.pos); T.set(cam.pos.x - sy * cp, cam.pos.y - sp, cam.pos.z - cy * cp); camera.lookAt(T)
-  me.actor.root.visible = cam.pos.distanceTo(W) > 1.2; if (Math.abs(camera.fov - 70) > .05) { camera.fov += (70 - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix() }; build.held(slot, camera, dt, me.speed)
+  me.actor.root.visible = cam.pos.distanceTo(W) > 1.2; if (Math.abs(camera.fov - 70) > .05) { camera.fov += (70 - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix() }; build.held(cur(), camera, dt, me.speed)
 }
 function toggleBuild(on = !building) {
   if (on && (inn || !playing)) { if (inn) hud.say('Building is for outside. Step out first.'); return }
   building = on; document.body.classList.toggle('build', on); $('hotbar').hidden = !on; for (const id of ['t-place', 't-break']) $(id).hidden = !on; $('t-build').textContent = on ? 'Done' : 'Build'; $('b-build').classList.toggle('on', on)
-  if (on) { stopFishing(''); hotbar(); if (!save.buildTold) { save.buildTold = 1; store.set(save); hud.big('Build mode', coarse ? 'Aim with the circle in the middle, then tap Place or Break.' : 'Aim with the circle. Click to place, right click to break, 1 to 9 or the wheel to pick a block.') } else hud.say(`Building with ${BLOCKS[slot].n.toLowerCase()}. ${myBlocks.length} of ${MAX_BLOCKS} blocks used here.`) }
-  else { aimAt = null; build.show(null, null); build.held(-1); cam.pitch = clamp(cam.pitch, -.55, 1.15) }
+  if (on) { stopFishing(''); hotbar(); if (!save.buildTold) { save.buildTold = 1; store.set(save); hud.big('Build mode', coarse ? 'Aim with the circle in the middle, then tap Place or Break.' : 'Aim with the circle. Click to place, right click to break, 1 to 9 or the wheel to pick a block.') } else hud.say(`Building with ${BLOCKS[cur()].n.toLowerCase()}. ${myBlocks.length} of ${MAX_BLOCKS} blocks used here.`) }
+  else { aimAt = null; holdB = null; build.show(null, null); build.held(-1); cam.pitch = clamp(cam.pitch, -.55, 1.15) }
 }
 function hotbar() {
-  const h = $('hotbar'); if (!h.children.length) h.append(...BLOCKS.map((b, i) => { const e = document.createElement('button'); e.type = 'button'; e.title = `${b.n} (${i + 1})`; e.setAttribute('aria-label', b.n); const n = document.createElement('b'); n.textContent = i + 1; e.append(icon(i), n); e.onclick = (ev) => { ev.currentTarget.blur(); pickBlock(i) }; return e }))
+  const h = $('slots'), list = hb(); if (h.dataset.list !== list.join()) { h.dataset.list = list.join(); h.replaceChildren(...list.map((t, i) => { const b = BLOCKS[t], e = document.createElement('button'); e.type = 'button'; e.title = `${b.n} (${i + 1})`; e.setAttribute('aria-label', b.n); const n = document.createElement('b'); n.textContent = i + 1; e.append(icon(t), n); e.onclick = (ev) => { ev.currentTarget.blur(); pickBlock(i) }; return e })) }
   ;[...h.children].forEach((e, i) => e.classList.toggle('on', i === slot))
 }
-function pickBlock(i) { slot = (i + BLOCKS.length) % BLOCKS.length; save.slot = slot; hotbar(); const n = $('blockname'); n.textContent = BLOCKS[slot].n; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go'); audio.pop(1400, 1, .03, .08) }
+function pickBlock(i) { slot = (i + 9) % 9; save.slot = slot; hotbar(); const n = $('blockname'); n.textContent = BLOCKS[cur()].n; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go'); audio.pop(1400, 1, .03, .08) }
+// The box of every block: choosing one puts it in the slot you have picked.
+function blocksBox() {
+  if (!building) return; const g = $('blockgrid'); if (!g.children.length) g.append(...PICKS.map(t => { const e = document.createElement('button'); e.type = 'button'; e.dataset.t = t; const n = document.createElement('span'); n.textContent = BLOCKS[t].n; e.append(icon(t, 40), n); e.onclick = () => { const list = hb(), was = list.indexOf(t); if (was >= 0) list[was] = list[slot]; list[slot] = t; store.set(save); $('d-blocks').close(); pickBlock(slot) }; return e }))
+  for (const e of g.children) e.classList.toggle('on', +e.dataset.t === cur()); holdB = null; open('d-blocks')
+}
+// Middle click takes the block you are looking at.
+function pickAimed() { const t0 = aimAt?.block?.t; if (t0 === undefined) return; const t = isPlant(t0) ? t0 - BLOCKS[t0].stage : t0, list = hb(), i = list.indexOf(t); if (i >= 0) return pickBlock(i); list[slot] = t; store.set(save); hotbar(); pickBlock(slot) }
+// Holding the button keeps placing or breaking, a few blocks a second.
+function holdStart(f) { f(); holdB = { f, next: performance.now() + 380 } }
+const sound = (t, hit) => { const s = SND[BLOCKS[t]?.snd] || SND.wood; audio.pop(s[0] * (hit ? .6 : 1), s[1], s[2] * (hit ? 1.6 : 1), s[3] * (hit ? 1.1 : 1), s[4]) }
 // Not on the paths, against a building, in front of a door or on a campfire.
 function buildable(x, z) {
   const cx = x + .5, cz = z + .5
@@ -775,19 +790,44 @@ function buildable(x, z) {
 // The block under the circle in the middle of the screen, and where a new one would go. Runs every frame while building.
 function aimBlocks() {
   if (building && inn) toggleBuild(false); if (!building || !playing) return
+  if (holdB && performance.now() > holdB.next) { holdB.next = performance.now() + 220; holdB.f() }
   camera.getWorldDirection(dir3); const r = build.ray(camera.position, dir3, REACH_B + 1), far = (c) => Math.hypot(c[0] + .5 - me.x, c[1] + .5 - me.y - .9, c[2] + .5 - me.z) > REACH_B
   aimAt = r && !far(r.place) && r.place[1] <= TOP ? r : null; if (aimAt?.ground && !inside0(aimAt.place)) aimAt = null; build.show(aimAt?.place || null, aimAt?.block?.o === 'me' ? aimAt.cell : null)
 }
+const say1 = (m) => { if (performance.now() > (say1.at || 0)) { say1.at = performance.now() + 1500; hud.say(m) } }
 function placeBlock() {
-  const r = aimAt; if (!r || !building) return; const [x, y, z] = r.place
-  if (myBlocks.length >= MAX_BLOCKS) return hud.say(`${MAX_BLOCKS} blocks is the most one person can build in a city. Break some to build more.`)
-  const why = buildable(x, z); if (why) return hud.say(why)
-  if (x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + 1 > me.y + .05) return
-  if (build.at(x, y, z)) return; myBlocks.push([x, y, z, slot]); builtChanged(); build.swing(); audio.pop(BLOCKS[slot].glass ? 2600 : 520, 1.2, .07, .3, 'lowpass')
+  const r = aimAt, t = cur(); if (!r || !building) return; const [x, y, z] = r.place
+  if (myBlocks.length >= MAX_BLOCKS) return say1(`${MAX_BLOCKS} blocks is the most one person can build in a city. Break some to build more.`)
+  const why = buildable(x, z); if (why) return say1(why)
+  if (r.block && isPlant(r.block.t)) return
+  if (isPlant(t) && !(y === 0 && city.kindAt(x + .5, z + .5) === K.PARK) && build.at(x, y - 1, z)?.t !== SOIL) return say1('Seeds go on grass or on garden soil.')
+  if (!isPlant(t) && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + 1 > me.y + .05) return
+  if (build.at(x, y, z)) return; const b = [x, y, z, t]; myBlocks.push(b); undos.push(['add', b]); goal('build'); builtChanged(); build.swing(); sound(t)
+  if (isPlant(t) && !save.gardenTold) { save.gardenTold = 1; hud.big('Planted', 'Seeds grow while you focus: a stage every 5 minutes of studying in this city. Pick them when they flower.') }
 }
 function breakBlock() {
-  const r = aimAt; if (!r?.block || !building) return; if (r.block.o !== 'me') { const n = people.get(r.block.o)?.actor.name || build.names.get(r.block.o); return hud.say(`That block is part of ${n ? n + '’s' : 'someone else’s'} build.`) }
-  const [x, y, z] = r.cell, i = myBlocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z); if (i < 0) return; const t = myBlocks[i][3]; myBlocks.splice(i, 1); builtChanged(); build.swing(); puffs.burst(x + .5, y + .5, z + .5, 14, 2.5, .35); audio.pop(BLOCKS[t].glass ? 3200 : 300, .9, .12, .35)
+  const r = aimAt; if (!r?.block || !building) return; if (r.block.o !== 'me') { const n = people.get(r.block.o)?.actor.name || build.names.get(r.block.o); return say1(`That ${isPlant(r.block.t) ? 'plant' : 'block'} is part of ${n ? n + '’s' : 'someone else’s'} ${isPlant(r.block.t) ? 'garden' : 'build'}.`) }
+  const [x, y, z] = r.cell, i = myBlocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z); if (i < 0) return; const b = myBlocks[i], t = b[3]
+  // A plant in flower is picked and starts again from a sprout.
+  if (isPlant(t) && BLOCKS[t].stage === 2) { b[3] = t - 2; builtChanged(); build.swing(); harvest(t, x, y, z); return }
+  myBlocks.splice(i, 1); undos.push(['del', b]); const above = myBlocks.findIndex(q => q[0] === x && q[1] === y + 1 && q[2] === z && isPlant(q[3])); if (above >= 0) myBlocks.splice(above, 1)
+  builtChanged(); build.swing(); puffs.burst(x + .5, y + .5, z + .5, 14, 2.5, .35); sound(t, true)
+}
+function undoBlock() {
+  const u = undos.pop(); if (!u) return say1('Nothing to undo.'); const [op, b] = u, i = myBlocks.findIndex(q => q[0] === b[0] && q[1] === b[1] && q[2] === b[2])
+  if (op === 'add' && i >= 0) myBlocks.splice(i, 1); else if (op === 'del' && i < 0 && !build.at(b[0], b[1], b[2]) && myBlocks.length < MAX_BLOCKS) myBlocks.push(b); else return undoBlock()
+  undos.length > 60 && undos.shift(); builtChanged(); sound(b[3], op === 'add'); say1('Undone.')
+}
+// Picking pays a little, up to $40 a day, and counts for the garden goal.
+function harvest(t, x, y, z) {
+  const d = dayKey(); if (save.gardenPay?.d !== d) save.gardenPay = { d, paid: 0 }; const pay = Math.min(4, 40 - save.gardenPay.paid)
+  if (pay > 0) { save.gardenPay.paid += pay; earn(pay) } goal('garden'); audio.pop(2600, .8, .08, .14, 'highpass'); puffs.burst(x + .5, y + .6, z + .5, 10, 1.6, .22)
+  const n = BLOCKS[t].plant === 'berry' ? 'a handful of strawberries' : BLOCKS[t].plant === 'sun' ? 'a sunflower' : 'some lavender'; say1(`Picked ${n}${pay > 0 ? `. $${pay}` : '. The market is full for today'}. It will grow again.`); store.set(save)
+}
+// Your plants in this city grow a stage for every 5 minutes you spend focusing here.
+function garden(now) {
+  if (F.phase === 'focus' && F.running && gardenAt) { save.grow = (save.grow || 0) + Math.min(5000, now - gardenAt); if (save.grow >= 300e3) { save.grow -= 300e3; let grew = 0, ready = 0; for (const b of myBlocks) if (isPlant(b[3]) && BLOCKS[b[3]].stage < 2) { b[3]++; grew++; if (BLOCKS[b[3]].stage === 2) ready++ } if (grew) { builtChanged(); hud.say(ready ? `Your garden grew while you focused. ${ready} ${ready === 1 ? 'plant is' : 'plants are'} in flower.` : 'Your garden grew a little while you focused.') } } }
+  gardenAt = now
 }
 function builtChanged() {
   build.set('me', myBlocks); if (!save.builds || typeof save.builds !== 'object') save.builds = {}; save.builds[save.code || 'welcome'] = packBlocks(myBlocks); store.set(save)
@@ -801,3 +841,8 @@ function kept(k, bk, n) {
 function clearBuilds() { const n = myBlocks.length; if (!n) return; myBlocks = []; builtChanged(); hud.say(`Cleared your ${n} ${n === 1 ? 'block' : 'blocks'} in this city.`) }
 // The world ends where the map ends.
 const inside0 = (p) => Math.abs(p[0]) < 500 && Math.abs(p[2]) < 500
+// Lanterns you build light the ground around them after dark. The street lights are drawn once; lanterns go on top of a copy.
+function lanterns(light) {
+  const base = document.createElement('canvas'); base.width = light.c.width; base.height = light.c.height; base.getContext('2d').drawImage(light.c, 0, 0); let timer = 0
+  build.onlamps = (list) => { clearTimeout(timer); timer = setTimeout(() => { const g = light.g; g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.drawImage(base, 0, 0); g.globalCompositeOperation = 'lighter'; for (const [x, z] of list) light.add(x + .5, z + .5, 7, '#ffb45a', .5); g.globalAlpha = 1; U.tLight.value.needsUpdate = true }, 300) }
+}

@@ -17,6 +17,24 @@ const leaves = (pal) => (g, R) => { each((x, y) => px(g, x, y, R() < .08 ? '#6a4
 function brick(g, R) { g.fillStyle = '#d8cfc2'; g.fillRect(0, 0, 16, 16); for (let r = 0; r < 4; r++) for (let b = -1; b < 2; b++) { const x0 = b * 8 + (r % 2 ? 4 : 0), c = pick(R, ['#a8452f', '#b5543a', '#9a3d2a']); for (let y = r * 4; y < r * 4 + 3; y++) for (let x = x0; x < x0 + 7; x++) if (x >= 0 && x < 16) px(g, x, y, R() < .15 ? '#8c3424' : c) } }
 function glass(g) { g.clearRect(0, 0, 16, 16); g.fillStyle = 'rgba(200,232,240,.22)'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#e8f6fa'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16); for (const [x, y] of [[3, 4], [4, 3], [5, 2], [10, 9], [11, 8]]) px(g, x, y, 'rgba(255,255,255,.75)') }
 function lantern(g, R) { each((x, y) => px(g, x, y, pick(R, ['#ffcf6a', '#ffc04a', '#ffd98a', '#ffb43c']))); g.fillStyle = '#2b2320'; g.fillRect(0, 0, 16, 2); g.fillRect(0, 14, 16, 2); g.fillRect(0, 0, 2, 16); g.fillRect(14, 0, 2, 16); g.fillRect(7, 0, 2, 16); g.fillRect(0, 7, 16, 2) }
+const woodBoards = (tone, cut, line) => (g, R) => { for (let r = 0; r < 4; r++) { const c = tone[r % tone.length], k = (r % 2 ? 4 : 10); for (let y = r * 4; y < r * 4 + 4; y++) for (let x = 0; x < 16; x++) px(g, x, y, y === r * 4 + 3 ? line : x === k ? cut : R() < .1 ? cut : c) } }
+function birch(g, R) { each((x, y) => px(g, x, y, pick(R, ['#ece2cb', '#e4d8bd', '#f3ead6']))); for (let i = 0; i < 7; i++) { const y = R() * 16 | 0, x = R() * 13 | 0, w = 2 + (R() * 3 | 0); for (let k = 0; k < w; k++) px(g, x + k, y, '#2f2a26') } }
+function cobble(g, R) { each((x, y) => px(g, x, y, '#5d5b57')); for (let i = 0; i < 11; i++) { const cx = R() * 16, cy = R() * 16, r = 2 + R() * 2.2, c = pick(R, ['#8f8d88', '#a19f99', '#7e7c77', '#96938c']); each((x, y) => { const dx = x - cx, dy = y - cy; if (dx * dx + dy * dy < r * r) px(g, x, y, dy < -r * .4 ? '#b4b1aa' : c) }) } }
+function sand(g, R) { each((x, y) => px(g, x, y, y % 5 === 4 ? '#c9b07a' : pick(R, ['#e6d3a3', '#dfca95', '#ead9ad']))) }
+function tile(g, R) { for (let r = 0; r < 4; r++) for (let x = 0; x < 16; x++) for (let y = r * 4; y < r * 4 + 4; y++) { const k = (x + (r % 2) * 2) % 4, edge = y === r * 4 + 3 || (k === 3 && y > r * 4); px(g, x, y, edge ? '#7d3220' : y === r * 4 ? '#cf6e45' : pick(R, ['#b5532f', '#ab4c2b', '#bd5a34'])) } }
+function plaster(g, R) { each((x, y) => px(g, x, y, pick(R, ['#efe9df', '#e9e2d6', '#f4efe7', '#e4dccf']))); for (const [x, y] of [[4, 9], [5, 10], [5, 11], [6, 12]]) px(g, x, y, '#cfc6b8') }
+function shelf(g, R) { g.fillStyle = '#8a5a34'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#6e4826'; g.fillRect(0, 7, 16, 2); g.fillRect(0, 15, 16, 1); for (const top of [1, 9]) { let x = 1; while (x < 15) { const w = 1 + (R() * 2 | 0), h = 5 + (R() < .3 ? -1 : 0), c = pick(R, ['#a8452f', '#3f6e8c', '#5f8f3a', '#d9a51f', '#6b4a8a', '#e8dcc0']); g.fillStyle = c; g.fillRect(x, top + 6 - h, w, h); x += w + (R() < .2 ? 1 : 0) } } }
+function pumpkin(g, R) { each((x, y) => px(g, x, y, x % 4 === 0 ? '#b85a12' : pick(R, ['#e2801f', '#d87518', '#ea8c2a']))); g.fillStyle = '#4e6b25'; g.fillRect(6, 0, 4, 2) }
+function soil(g, R) { each((x, y) => px(g, x, y, y % 4 === 0 ? '#7a5434' : pick(R, ['#5b3b24', '#4e321e', '#644229']))) }
+// Plants are drawn on two crossed panes, with see-through gaps.
+const stem = (g, top, c = '#5f8f3a') => { for (let y = top; y < 16; y++) px(g, 7, y, c); for (let y = top + 2; y < 16; y += 3) { px(g, 6, y, '#6fa443'); px(g, 5, y - 1, '#6fa443'); px(g, 8, y + 1, '#6fa443'); px(g, 9, y, '#6fa443') } }
+const sprout = (g) => { g.clearRect(0, 0, 16, 16); for (let y = 12; y < 16; y++) px(g, 7, y, '#5f8f3a'); for (const [x, y] of [[5, 11], [6, 12], [8, 12], [9, 11], [4, 11], [10, 11]]) px(g, x, y, '#7cb84a') }
+const PLANTS = {
+  sun: [sprout, (g) => { g.clearRect(0, 0, 16, 16); stem(g, 5); g.fillStyle = '#7cb84a'; g.fillRect(6, 3, 3, 3) }, (g) => { g.clearRect(0, 0, 16, 16); stem(g, 6); g.fillStyle = '#f2c230'; g.fillRect(4, 0, 7, 7); g.fillStyle = '#ffd95a'; g.fillRect(5, 1, 5, 5); g.fillStyle = '#6b4220'; g.fillRect(6, 2, 3, 3) }],
+  lav: [sprout, (g) => { g.clearRect(0, 0, 16, 16); for (const x of [4, 7, 10]) for (let y = 7 + (x % 3); y < 16; y++) px(g, x, y, '#6f9a52') }, (g, R) => { g.clearRect(0, 0, 16, 16); for (const x of [3, 5, 7, 9, 11, 13]) { const top = 3 + (R() * 4 | 0); for (let y = top; y < 16; y++) px(g, x, y, y < top + 5 ? pick(R, ['#9a7fd1', '#8a6cc4', '#b39ae0']) : '#6f9a52') } }],
+  berry: [sprout, (g, R) => { g.clearRect(0, 0, 16, 16); each((x, y) => { if (y > 8 && Math.abs(x - 7.5) < 7 - (15 - y) * .4 && R() < .8) px(g, x, y, pick(R, ['#5f8f3a', '#6fa443', '#4e7a2f'])) }); for (const [x, y] of [[4, 10], [10, 11], [7, 9]]) px(g, x, y, '#fff6e0') }, (g, R) => { g.clearRect(0, 0, 16, 16); each((x, y) => { if (y > 7 && Math.abs(x - 7.5) < 7.5 - (15 - y) * .4 && R() < .85) px(g, x, y, pick(R, ['#5f8f3a', '#6fa443', '#4e7a2f'])) }); for (const [x, y] of [[3, 11], [6, 9], [10, 10], [12, 13], [7, 13], [4, 14]]) { g.fillStyle = '#d8323a'; g.fillRect(x, y, 2, 2); px(g, x, y, '#ff7a7a') } }],
+}
+const NAMES = { sun: 'Sunflower', lav: 'Lavender', berry: 'Strawberries' }, SEEDS = { sun: 'Sunflower seeds', lav: 'Lavender seeds', berry: 'Strawberry seeds' }, STAGES = ['sprout', 'growing', 'ready to pick']
 function hay(g, R) { each((x, y) => px(g, x, y, (y === 6 || y === 9) ? '#8a6a2a' : pick(R, x % 3 ? ['#d9b04a', '#e2bc58'] : ['#c89a35', '#d0a43e']))) }
 export const BLOCKS = [
   { k: 'plank', n: 'Maple planks', paint: planks },
@@ -27,14 +45,32 @@ export const BLOCKS = [
   { k: 'brick', n: 'Red brick', paint: brick },
   { k: 'glass', n: 'Glass', paint: glass, glass: true },
   { k: 'lamp', n: 'Lantern', paint: lantern, glow: true },
-  { k: 'hay', n: 'Hay bale', paint: hay },
+  { k: 'hay', n: 'Hay bale', paint: hay, snd: 'soft' },
+  { k: 'birch', n: 'Birch log', paint: birch },
+  { k: 'walnut', n: 'Walnut planks', paint: woodBoards(['#5a3a22', '#4f321d', '#63412a', '#553620'], '#3b2414', '#2e1c10') },
+  { k: 'cobble', n: 'Cobblestone', paint: cobble, snd: 'stone' },
+  { k: 'sand', n: 'Sandstone', paint: sand, snd: 'stone' },
+  { k: 'tile', n: 'Roof tiles', paint: tile, snd: 'stone' },
+  { k: 'plaster', n: 'White plaster', paint: plaster, snd: 'stone' },
+  { k: 'shelf', n: 'Bookshelf', paint: shelf },
+  { k: 'pumpkin', n: 'Pumpkin', paint: pumpkin, snd: 'soft' },
+  { k: 'rust', n: 'Rust leaves', paint: leaves(LEAVES[1]), snd: 'leaf' },
+  { k: 'soil', n: 'Garden soil', paint: soil, snd: 'soft' },
+  ...Object.entries(PLANTS).flatMap(([k, list]) => list.map((paint, stage) => ({ k: k + stage, n: stage ? `${NAMES[k]}, ${STAGES[stage]}` : SEEDS[k], paint, plant: k, stage, snd: 'plant' }))),
 ]
+// What each sort sounds like when it goes down: [pitch, sharpness, length, loudness, filter].
+export const SND = { wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
+for (const b of BLOCKS) b.snd ||= b.glass || b.glow ? 'glass' : /gold|bloom/.test(b.k) ? 'leaf' : /stone|moss|brick/.test(b.k) ? 'stone' : 'wood'
+export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant
+// The hotbar starts with these; the rest are in the box of blocks.
+export const PICKS = BLOCKS.map((b, i) => i).filter(i => !BLOCKS[i].plant || BLOCKS[i].stage === 0)
 export const MAX_BLOCKS = 400, TOP = 24
 const canvases = BLOCKS.map((b, i) => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); b.paint(g, rnd(i * 7919 + 17)); return c })
 
 // A small cube for the hotbar: the top, then the two sides a little darker.
 export function icon(i, size = 48) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), t = canvases[i], s = size / 48; g.imageSmoothingEnabled = false
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), t = canvases[BLOCKS[i].plant ? i - BLOCKS[i].stage + 2 : i], s = size / 48; g.imageSmoothingEnabled = false
+  if (BLOCKS[i].plant) { g.drawImage(t, 6 * s, 4 * s, 36 * s, 36 * s); g.fillStyle = '#6b4a2c'; g.fillRect(8 * s, 38 * s, 32 * s, 6 * s); return c }
   for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 4], 0], [[1.25, .625, 0, 1.375, 4, 14], .18], [[1.25, -.625, 0, 1.375, 24, 24], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } }
   return c
 }
@@ -51,11 +87,13 @@ export function unpack(s) {
 const key = (x, y, z) => ((x + 512) * 1024 + (z + 512)) * 32 + y, col = (x, z) => (x + 512) * 1024 + (z + 512)
 
 const GEO = new THREE.BoxGeometry(1, 1, 1).translate(.5, .5, .5), M = new THREE.Matrix4()
+// Two panes crossing corner to corner, lit from above so both sides look alike.
+const CROSS = (() => { const g = new THREE.BufferGeometry(), a = .08, b = .92, p = [a, 0, a, b, 0, b, b, 1, b, a, 1, a, a, 0, b, b, 0, a, b, 1, a, a, 1, b]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); return g })()
 export class Builds {
   constructor(scene) {
     this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.cols = new Map(); this.count = 0
-    this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, side: b.glass ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.glow ? 1.6 : 0 })) })
-    this.meshes = BLOCKS.map((b, i) => this.mesh(i, 256))
+    this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant ? .5 : 0, side: b.glass || b.plant ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.glow ? 1.6 : 0 })) })
+    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant ? 32 : 64))
     // Where a block would go, and the block you would break.
     const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02).translate(.5, .5, .5))
     this.ghost = new THREE.Group(); this.ghost.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .9, fog: false })), new THREE.Mesh(GEO, new THREE.MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .16, depthWrite: false, fog: false })))
@@ -63,13 +101,13 @@ export class Builds {
     this.hand = new THREE.Mesh(GEO, this.mats[0]); this.hand.visible = false; this.hand.scale.setScalar(.2); this.hand.renderOrder = 7; this.swingT = 0; scene.add(this.hand); this.bob = 0
     this.mark = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#ff8a6a', fog: false })); this.ghost.visible = this.mark.visible = false; this.ghost.renderOrder = this.mark.renderOrder = 6; scene.add(this.ghost, this.mark)
   }
-  mesh(i, cap) { const m = new THREE.InstancedMesh(GEO, this.mats[i], cap); m.count = 0; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
+  mesh(i, cap) { const m = new THREE.InstancedMesh(BLOCKS[i].plant ? CROSS : GEO, this.mats[i], cap); m.count = 0; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
   // Someone's whole list of blocks, or null when they leave. 'me' is you.
   set(owner, list, name) { if (list?.length) this.owners.set(owner, list); else this.owners.delete(owner); if (name) this.names.set(owner, name); this.rebuild() }
   rebuild() {
     this.cells.clear(); this.cols.clear(); const n = BLOCKS.map(() => [])
-    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]); if (this.cells.has(k)) continue; this.cells.set(k, { t: b[3], o }); const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1]); n[b[3]].push(b) }
-    this.count = this.cells.size
+    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]); if (this.cells.has(k)) continue; this.cells.set(k, { t: b[3], o }); n[b[3]].push(b); if (BLOCKS[b[3]].plant) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1]) }
+    this.count = this.cells.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
     n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } list.forEach((b, j) => m.setMatrixAt(j, M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.instanceMatrix.needsUpdate = true })
   }
   at(x, y, z) { return this.cells.get(key(x, y, z)) }
@@ -97,7 +135,7 @@ export class Builds {
   }
   swing() { this.swingT = .22 }
   held(i, camera, dt = 0, speed = 0) {
-    const h = this.hand; h.visible = i >= 0; if (i < 0) return; h.material = this.mats[i]; this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
+    const h = this.hand; h.visible = i >= 0 && !BLOCKS[i].plant; if (!h.visible) return; h.material = this.mats[i]; this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
     h.position.set(.44, -.36 + Math.abs(Math.sin(this.bob)) * .025 + s * .05, -.78 - s * .1).applyQuaternion(camera.quaternion).add(camera.position); h.quaternion.copy(camera.quaternion); h.rotateY(-.6 + s * .3); h.rotateX(.18 - s * .6); h.translateX(-.1); h.translateY(-.1); h.translateZ(-.1)
   }
   show(place, cell) { this.ghost.visible = !!place; if (place) this.ghost.position.set(...place); this.mark.visible = !!cell; if (cell) this.mark.position.set(...cell) }
