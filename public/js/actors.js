@@ -7,6 +7,8 @@ import { HELD, person, snowman } from './shapes.js'
 // Bodies have bones and the things they hold do not. Each kind has a material of its own, because switching one back and forth is slow.
 const cloth = () => dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), { cap: .25 }), plain = cloth(); person.mat = cloth()
 const G = {}, geo = (k, f) => G[k] ||= f()
+// Where a pet stands outdoors: on top of any block under it, so it can follow you onto your builds. Set by the game.
+export const petFloor = { f: null, scene: null }
 const label = (text, color) => { const c = document.createElement('canvas'); c.width = 384; c.height = 80; const g = c.getContext('2d'); g.font = '700 38px Overpass, Arial, sans-serif'; const w = Math.min(360, g.measureText(text).width + 56); g.fillStyle = 'rgba(24,23,22,.82)'; g.beginPath(); g.roundRect(192 - w / 2, 10, w, 60, 30); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(192 - w / 2 + 26, 40, 8, 0, 7); g.fill(); g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 202, 43, 320); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, toneMapped: false })); s.scale.set(1.9, .4, 1); s.renderOrder = 9; return s }
 
 export class Actor {
@@ -67,7 +69,7 @@ export class Actor {
     const go = d > .25 ? Math.min(d, Math.max(2.2, d * 3.2) * dt) : 0; if (go) { p.position.x += dx / d * go; p.position.z += dz / d * go; p.rotation.y += angle(Math.atan2(-dx, -dz) - p.rotation.y) * Math.min(1, dt * 10) } else p.rotation.y += angle(s.yaw - p.rotation.y) * Math.min(1, dt * 3)
     u.idle = go ? 0 : (u.idle || 0) + dt; const rest = s.sit && u.idle > 1.5; u.lie = (u.lie || 0) + ((rest ? 1 : 0) - (u.lie || 0)) * Math.min(1, dt * 3); p.scale.set(1.7, 1.7 * (1 - u.lie * .4), 1.7 * (1 + u.lie * .12)); if (!go && !rest && u.idle > 2) p.rotation.y += Math.sin(u.idle * .9) * dt * .6;
     const h = this.hearts; if (h?.parent) { h.userData.t -= dt; h.position.y = .7 + (1.6 - h.userData.t) * .25; h.material.opacity = Math.min(1, h.userData.t); if (h.userData.t <= 0) h.removeFromParent() }
-    u.hop += go ? dt * (this.petKind === 'bunny' ? 9 : 14) : 0; p.position.y = (s.y > .3 && !s.sit ? s.y : 0) + (go ? Math.abs(Math.sin(u.hop)) * (this.petKind === 'bunny' ? .14 : .04) : 0)
+    u.hop += go ? dt * (this.petKind === 'bunny' ? 9 : 14) : 0; p.position.y = (petFloor.f && this.scene === petFloor.scene ? petFloor.f(p.position.x, p.position.z, s.y) : s.y > .3 && !s.sit ? s.y : 0) + (go ? Math.abs(Math.sin(u.hop)) * (this.petKind === 'bunny' ? .14 : .04) : 0)
   }
   remove() { this.pet?.removeFromParent(); this.scene.remove(this.root); this.body.skeleton.dispose(); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose() } }
 }
