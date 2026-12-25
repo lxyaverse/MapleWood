@@ -24,7 +24,7 @@ import { Focus, dayKey, mmss, streak } from './focus.js'
 import { Lofi, SOUNDS, STYLES } from './lofi.js'
 import { Bobber, FISH, NOTES, inside, pickFish, sizeOf } from './fishing.js'
 import { Wild } from './wild.js'
-import { BLOCKS, Builds, DOOR, MAX_BLOCKS, chairFor, isFlat, PICKS, SND, SOIL, TOP, doorFor, heightOf, icon, isPlant, kindOf, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
+import { BLOCKS, Builds, DOOR, MAX_BLOCKS, WATER, chairFor, isFlat, PICKS, SND, SOIL, TOP, doorFor, heightOf, icon, isPlant, kindOf, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
 import { keepOffline } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
@@ -171,7 +171,8 @@ function control(dt) {
   const k = input.keys, on = (...c) => c.some(x => k.has(x)); let f = (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0) - input.stick[1], s = (on('KeyA', 'ArrowLeft') ? 1 : 0) - (on('KeyD', 'ArrowRight') ? 1 : 0) - input.stick[0]; f = clamp(f, -1, 1); s = clamp(s, -1, 1); if (busy) f = s = 0
   if (me.frozen > 0) { me.frozen -= dt; if (me.frozen <= 0) { me.frozen = 0; me.chill = 0; puffs.burst(me.x, me.y + 1, me.z, 40, 5, .5); audio.splat(.5) } f = s = 0 } else me.chill = Math.max(0, me.chill - dt * .16)
   me.wave = Math.max(0, me.wave - dt); me.quick = Math.max(0, me.quick - dt); warmth(dt); if (me.seat) { if (Math.abs(f) + Math.abs(s) > .3 || on('Space')) standUp(); else { me.speed = 0; me.vx = me.vz = 0; return } }
-  const run = me.fly ? 1.5 : on('ShiftLeft', 'ShiftRight') || Math.hypot(...input.stick) > .95 ? 1.7 : 1, d = inn ? 0 : snow.depth(me.x, me.z), v = (inn ? 2.9 : 4.3) * (inn ? Math.min(run, 1.35) : run) * (1 - clamp((d - 25) / 110, 0, .5) * GEAR.boots.val[save.gear.boots]) * (.78 + .22 * smooth(0, .3, me.warm)) * (me.quick ? 1.12 : 1), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), l = Math.max(1, Math.hypot(f, s)), ice = !inn && city.kindAt(me.x, me.z) === K.ICE, skates = ice && save.skates === dayKey(), g = ice ? skates ? 1.55 : .7 : 1, q = Math.min(1, dt * (ice ? skates ? 2.2 : 1.2 : 10))
+  me.wade = !inn && !me.fly && build.count > 0 && build.at(Math.floor(me.x), Math.floor(me.y + .25), Math.floor(me.z))?.t === WATER; if (me.wade && me.speed > .8 && performance.now() > (me.splashAt || 0)) { me.splashAt = performance.now() + 380; audio.pop(820 + Math.random() * 360, .8, .14, .07, 'bandpass') }
+  const run = me.fly ? 1.5 : on('ShiftLeft', 'ShiftRight') || Math.hypot(...input.stick) > .95 ? 1.7 : 1, d = inn ? 0 : snow.depth(me.x, me.z), v = (inn ? 2.9 : 4.3) * (inn ? Math.min(run, 1.35) : run) * (1 - clamp((d - 25) / 110, 0, .5) * GEAR.boots.val[save.gear.boots]) * (.78 + .22 * smooth(0, .3, me.warm)) * (me.quick ? 1.12 : 1) * (me.wade ? .6 : 1), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), l = Math.max(1, Math.hypot(f, s)), ice = !inn && city.kindAt(me.x, me.z) === K.ICE, skates = ice && save.skates === dayKey(), g = ice ? skates ? 1.55 : .7 : 1, q = Math.min(1, dt * (ice ? skates ? 2.2 : 1.2 : 10))
   if (ice !== !!me.onIce) { me.onIce = ice; if (ice && performance.now() > (me.iceSaid || 0)) { me.iceSaid = performance.now() + 60e3; hud.say(skates ? 'On the ice. Push off and glide.' : 'Slippery! Skates from the rental stall make it easy.') } }
   me.vx += ((-sy * f - cy * s) / l * v * g - me.vx) * q; me.vz += ((-cy * f + sy * s) / l * v * g - me.vz) * q; const x = me.x, z = me.z
   if (inn) inn.plan.solid.move(me, me.vx * dt, me.vz * dt, MOVE); else { city.move(me, me.vx * dt, me.vz * dt, R); for (const t of traffic.cars) if (Math.abs(me.x - t.x) + Math.abs(me.z - t.z) < 5) outOfBox(me, R, t.x, t.z, t.dx, t.dz, 2.35, .95); for (const m of men) if (Math.abs(me.x - m.x) < 1 && Math.abs(me.z - m.z) < 1) outOfCircle(me, R + .45, m.x, m.z); if (build.count) build.push(me, R, me.y) }
@@ -450,7 +451,7 @@ function look(dt, t) {
 function street(dt, t, sec) {
   flyBalls(dt); look(dt, t); cull(camera); const f = playing ? me : { x: camera.position.x, z: camera.position.z - 25 }, block = []; block.x = f.x; block.z = f.z; if (playing) block.push([me.x, me.z]); for (const a of people.values()) if (a.s && !a.s.place) block.push([a.s.x, a.s.z])
   traffic.update(t, dt, .36, block, snow); traffic.tracks(f.x, f.z, snow, dt); props.walk(t, snow, f.x, f.z); props.setSignals(avenueGreen(t), amber(t)); wear(dt)
-  snow.fall(dt, sky.weather.fall, f.x, f.z); snow.upload(renderer, tSnow); sky.update(dt, dayTime(), camera, f, sky.px || 700, weatherAt(sec)); ground.follow(f.x, f.z); puffs.u.col.value.copy(sky.fill.color).lerp(sky.sun.color, .3).multiplyScalar(lerp(1.15, .75, sky.night)); puffs.update(dt); nature.update(dt, t, f, sky.night, sky.weather, sky.px || 700); if (playing) wild.update(dt, t, me, me.speed > 5.2, sky.night); if (build.doorList.length) build.doors(dt, [me, ...[...people.values()].map(p => p.actor.root.position)]); build.fire(dt, me, sky.px || 700)
+  snow.fall(dt, sky.weather.fall, f.x, f.z); snow.upload(renderer, tSnow); sky.update(dt, dayTime(), camera, f, sky.px || 700, weatherAt(sec)); ground.follow(f.x, f.z); puffs.u.col.value.copy(sky.fill.color).lerp(sky.sun.color, .3).multiplyScalar(lerp(1.15, .75, sky.night)); puffs.update(dt); nature.update(dt, t, f, sky.night, sky.weather, sky.px || 700); if (playing) wild.update(dt, t, me, me.speed > 5.2, sky.night); if (build.doorList.length) build.doors(dt, [me, ...[...people.values()].map(p => p.actor.root.position)]); build.fire(dt, me, sky.px || 700); build.tick(dt)
   if (frames++ % (lean ? 16 : [9, 4, 2][quality]) === 0) renderer.shadowMap.needsUpdate = true; approach()
 }
 // A few steps from a door the room behind it is made ready, a little each frame, so going in does not stop the picture.
@@ -809,7 +810,7 @@ function placeBlock() {
   const why = buildable(x, z, y); if (why) return say1(why)
   if (r.block && isPlant(r.block.t)) return
   if (isPlant(t) && !(y === 0 && city.kindAt(x + .5, z + .5) === K.PARK) && build.at(x, y - 1, z)?.t !== SOIL) return say1('Seeds go on grass or on garden soil.')
-  if (!isPlant(t) && !BLOCKS[t].door && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + heightOf(t) > me.y + .05) return
+  if (!isPlant(t) && !BLOCKS[t].door && !BLOCKS[t].water && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + heightOf(t) > me.y + .05) return
   if (!build.free(x, y, z, t)) return; const b = [x, y, z, t]; if (!isPlant(t)) puffs.burst(x + .5, y + .1, z + .5, 5, 1.2, .18); myBlocks.push(b)
   // A door gets its upper half too, when there is room above.
   if (BLOCKS[t].door && !BLOCKS[t].up && y < TOP && !build.at(x, y + 1, z) && myBlocks.length < MAX_BLOCKS) { const u = [x, y + 1, z, t + 2]; myBlocks.push(u); undos.push(['group', [b, u]]) } else undos.push(['add', b]); goal('build'); builtChanged(); build.swing(); sound(t)
@@ -860,7 +861,7 @@ function lanterns(light) {
 function blockSeat() {
   if (!build?.count || inn) return null; const cx = Math.floor(me.x), cz = Math.floor(me.z), fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw); let best = null, score = -2
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]) for (let y = Math.floor(me.y + .1); y >= Math.floor(me.y) - 1 && y >= 0; y--) {
-    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || BLOCKS[b.t].door || BLOCKS[b.t].table || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
+    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || BLOCKS[b.t].door || BLOCKS[b.t].table || BLOCKS[b.t].water || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
     // A chair: sit in the middle of it, facing the way it faces.
     const chair = BLOCKS[b.t].rot, top = y + heightOf(b.t); if ((!dx && !dz && chair === undefined) || top < me.y + (chair !== undefined ? -.15 : .3) || top > me.y + 1.25) continue; const sx = chair !== undefined ? x + .5 : x + .5 - dx * .3, sz = chair !== undefined ? z + .5 : z + .5 - dz * .3, d = Math.hypot(sx - me.x, sz - me.z); if (d > 1.6) continue
     const k = (chair !== undefined ? 1.5 : dx * fx + dz * fz) - d * .3; if (k > score && ![...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - sx, a.s.z - sz) < .5)) { score = k; best = { x: sx, z: sz, y: top, yaw: chair !== undefined ? chair * Math.PI / 2 : Math.atan2(dx, dz), d, chair: chair !== undefined } }

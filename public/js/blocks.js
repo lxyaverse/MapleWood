@@ -50,6 +50,8 @@ function stoneBricks(g, R) { g.fillStyle = '#5f5d5a'; g.fillRect(0, 0, 16, 16); 
 // Fairy lights on a dark green strand, drawn on crossed panes. Only the bulbs glow.
 function lights(g, R) { g.clearRect(0, 0, 16, 16); const C = ['#ff5a4a', '#ffd45a', '#5aa0ff', '#6ae06a', '#ff8ad0']; for (let x = 0; x < 16; x++) { const y = Math.round(3 + Math.sin(x / 15 * Math.PI) * 3), y2 = Math.round(10 + Math.sin(x / 15 * Math.PI) * 3); px(g, x, y, '#2f4a2a'); px(g, x, y2, '#2f4a2a') } let k = R() * 5 | 0; for (const x of [1, 5, 9, 13]) { const y = Math.round(3 + Math.sin(x / 15 * Math.PI) * 3) + 1; g.fillStyle = C[k++ % 5]; g.fillRect(x, y, 2, 2) } for (const x of [3, 7, 11, 15]) { const y = Math.round(10 + Math.sin(x / 15 * Math.PI) * 3) + 1; g.fillStyle = C[k++ % 5]; g.fillRect(x - 1, y, 2, 2) } }
 function gift(g, R) { each((x, y) => px(g, x, y, R() < .1 ? '#a8382c' : pick(R, ['#c0443a', '#b83e34', '#c94b40']))); g.fillStyle = '#e8b83a'; g.fillRect(7, 0, 2, 16); g.fillRect(0, 7, 16, 2); g.fillStyle = '#f6d36a'; g.fillRect(7, 0, 1, 16); g.fillRect(0, 7, 16, 1) }
+// Water: see-through blue with lighter ripples. Its picture drifts slowly, so the surface seems to move.
+function water(g, R) { g.clearRect(0, 0, 16, 16); each((x, y) => { const w = Math.sin((x + y * .5) * .9) + Math.sin((x * .4 - y) * 1.3); px(g, x, y, w > 1.35 ? 'rgba(222,240,250,.86)' : w > .7 ? 'rgba(124,182,216,.8)' : pick(R, ['rgba(52,110,160,.7)', 'rgba(46,100,150,.7)', 'rgba(58,118,168,.7)'])) }) }
 function hay(g, R) { each((x, y) => px(g, x, y, (y === 6 || y === 9) ? '#8a6a2a' : pick(R, x % 3 ? ['#d9b04a', '#e2bc58'] : ['#c89a35', '#d0a43e']))) }
 export const BLOCKS = [
   { k: 'plank', n: 'Maple planks', paint: planks },
@@ -106,19 +108,21 @@ export const BLOCKS = [
   // Stairs rise away from you as you put them down: walk up them a half step at a time, or line a roof with them.
   ...[0, 1, 2, 3].map(r => ({ k: 'pstair' + r, n: 'Maple stairs', paint: planks, shape: 'stairs', h: .5, rot: r, turn: Math.PI, stairs: true, hide: r > 0 })),
   ...[0, 1, 2, 3].map(r => ({ k: 'tstair' + r, n: 'Roof tile stairs', paint: tile, shape: 'stairs', h: .5, rot: r, turn: Math.PI, stairs: true, snd: 'stone', hide: r > 0 })),
+  // Water for ponds and fountains: wade through it, slowly. Ring it with blocks to hold it in.
+  { k: 'water', n: 'Water', paint: water, glass: true, water: true, snd: 'water' },
 ]
 // What each sort sounds like when it goes down: [pitch, sharpness, length, loudness, filter].
-export const SND = { wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
+export const SND = { water: [760, .7, .24, .26, 'lowpass'], wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
 for (const b of BLOCKS) b.snd ||= b.glass || b.glow ? 'glass' : /gold|bloom/.test(b.k) ? 'leaf' : /stone|moss|brick/.test(b.k) ? 'stone' : 'wood'
 export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant, DOOR = BLOCKS.findIndex(b => b.k === 'door'), FENCE = BLOCKS.findIndex(b => b.k === 'fence')
 // Which kind a door half turns into for a given way of facing, and which kind stands for it in the box and the hotbar.
-export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0'), HEARTH = BLOCKS.findIndex(b => b.k === 'hearth')
+export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0'), HEARTH = BLOCKS.findIndex(b => b.k === 'hearth'), WATER = BLOCKS.findIndex(b => b.k === 'water')
 export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot : isPlant(t) ? t - BLOCKS[t].stage : t
 // Turned for someone looking along yaw: a chair faces the way you look (put it in front of a desk and it faces the desk), stairs rise away from you.
 export const chairFor = (t, yaw) => BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot + ((Math.round((yaw + BLOCKS[t].turn) / (Math.PI / 2)) % 4) + 4) % 4 : t
 // Which way each turn of stairs rises.
 const RISE = [[0, 1], [1, 0], [0, -1], [-1, 0]]
-const solid = (t) => !BLOCKS[t].plant && !BLOCKS[t].door && !BLOCKS[t].cross
+const solid = (t) => !BLOCKS[t].plant && !BLOCKS[t].door && !BLOCKS[t].cross && !BLOCKS[t].water
 // Rugs lie under things: a rug and a block can share a cell.
 export const isFlat = (t) => (BLOCKS[t]?.h || 1) < .1
 // The hotbar starts with these; the rest are in the box of blocks.
@@ -169,7 +173,9 @@ const DOORG = boxes([[1, 1, .14, .5, .5, .5]]), POSTG = boxes([[.25, 1, .25, .5,
 const SHAPES = { chair: boxes([[.76, .1, .76, .5, .45, .5], [.1, .4, .1, .17, .2, .17], [.1, .4, .1, .83, .2, .17], [.1, .4, .1, .17, .2, .83], [.1, .4, .1, .83, .2, .83], [.76, .62, .1, .5, .81, .83]]),
   table: boxes([[1, .1, 1, .5, .9, .5], [.16, .85, .16, .5, .425, .5], [.56, .06, .56, .5, .03, .5]]),
   stairs: boxes([[1, .5, 1, .5, .25, .5], [1, .5, .5, .5, .75, .75]]) }
-const geoOf = (b) => b.plant || b.cross ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.shape ? SHAPES[b.shape] : b.h ? slab(b.h) : GEO
+// The water's surface sits a little below the top of its cell; its sides show only where open air is next to it.
+const WATERG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(.5, .88, .5), SKIRTG = new THREE.PlaneGeometry(1, .88).rotateY(Math.PI).translate(.5, .44, 0), SIDES = [[0, -1], [-1, 0], [0, 1], [1, 0]]
+const geoOf = (b) => b.water ? WATERG : b.plant || b.cross ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.shape ? SHAPES[b.shape] : b.h ? slab(b.h) : GEO
 // Two panes crossing corner to corner, lit from above so both sides look alike.
 const CROSS = (() => { const g = new THREE.BufferGeometry(), a = .08, b = .92, p = [a, 0, a, b, 0, b, b, 1, b, a, 1, a, a, 0, b, b, 0, a, b, 1, a, a, 1, b]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); return g })()
 // Soft grey puffs that drift up and away on the wind, and stop at any block in their way.
@@ -190,7 +196,7 @@ export class Builds {
   constructor(scene) {
     this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.flats = new Map(); this.cols = new Map(); this.stairs = new Map(); this.count = 0
     this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant || b.cross ? .5 : 0, side: b.glass || b.plant || b.cross ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.hot ? -2.4 : b.glow ? 1.6 : 0 })) })
-    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []; this.hearths = []; this.fireNear = 0; this.smoke = new Smoke(scene); this.blocked = (x, y, z) => { const c = this.cells.get(key(Math.floor(x), Math.floor(y), Math.floor(z))); return !!c && solid(c.t) }
+    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []; this.hearths = []; this.fireNear = 0; this.skirts = this.mesh(WATER, 64, SKIRTG); this.smoke = new Smoke(scene); this.blocked = (x, y, z) => { const c = this.cells.get(key(Math.floor(x), Math.floor(y), Math.floor(z))); return !!c && solid(c.t) }
     // Where a block would go, and the block you would break.
     const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02).translate(.5, .5, .5))
     this.ghost = new THREE.Group(); this.ghost.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .9, fog: false })), new THREE.Mesh(GEO, new THREE.MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .16, depthWrite: false, fog: false })))
@@ -213,9 +219,15 @@ export class Builds {
     if (rails.length > this.rails.instanceMatrix.count) { this.scene.remove(this.rails); this.rails.dispose(); this.rails = this.mesh(FENCE, rails.length * 2, RAILG) }
     rails.forEach(([b, z], j) => this.rails.setMatrixAt(j, z ? M.makeTranslation(b[0], b[1], b[2] + 1).multiply(M2.makeRotationY(Math.PI / 2)) : M.makeTranslation(b[0], b[1], b[2]))); this.rails.count = rails.length; this.rails.visible = rails.length > 0; this.rails.instanceMatrix.needsUpdate = true
     this.doorList = []; for (let i = DOOR; i < DOOR + 4; i++) n[i].forEach((b, j) => this.doorList.push({ b, i, j, k: key(b[0], b[1], b[2]) }))
+    // Sides for water wherever the cell beside it is open: not water, and not a solid block.
+    const skirts = []; for (const b of n[WATER]) SIDES.forEach(([dx, dz], k) => { const c = this.cells.get(key(b[0] + dx, b[1], b[2] + dz)); if (!c || (!solid(c.t) && !BLOCKS[c.t].water)) skirts.push([b, k]) })
+    if (skirts.length > this.skirts.instanceMatrix.count) { this.scene.remove(this.skirts); this.skirts.dispose(); this.skirts = this.mesh(WATER, skirts.length * 2, SKIRTG) }
+    skirts.forEach(([b, k], j) => this.skirts.setMatrixAt(j, M.makeTranslation(b[0] + .5, b[1], b[2] + .5).multiply(M2.makeRotationY(k * Math.PI / 2)).multiply(M2.makeTranslation(-.5, 0, -.5)))); this.skirts.count = skirts.length; this.skirts.visible = skirts.length > 0; this.skirts.instanceMatrix.needsUpdate = true; this.waterN = n[WATER].length
     // Each hearth's smoke starts above the solid blocks stacked on it: the top of its chimney, if it has one.
     this.hearths = n[HEARTH].map(b => { let y = b[1] + 1; while (y <= TOP + 1 && this.blocked(b[0], y, b[2])) y++; return [b[0] + .5, y + .05, b[2] + .5, b[0] + .5, b[2] + .5] })
   }
+  // The water's ripples drift.
+  tick(dt) { if (!this.waterN) return; const o = this.mats[WATER].map.offset; o.x = (o.x + dt * .035) % 1; o.y = (o.y + dt * .02) % 1 }
   // Hearth smoke, and how close the nearest hearth is, for its crackle.
   fire(dt, at, px) {
     if (!this.hearths.length && !(this.smokeT > 0)) { this.fireNear = 0; return } this.smoke.u.px.value = px; this.puffAt = (this.puffAt || 0) - dt; const emit = this.puffAt <= 0; if (emit) this.puffAt = .32; let near = 0
@@ -262,7 +274,7 @@ export class Builds {
   }
   swing() { this.swingT = .22 }
   held(i, camera, dt = 0, speed = 0) {
-    const h = this.hand; h.visible = i >= 0 && !BLOCKS[i].plant && !BLOCKS[i].cross; if (!h.visible) return; h.material = this.mats[i]; h.geometry = BLOCKS[i].fence ? GEO : geoOf(BLOCKS[i]); this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
+    const h = this.hand; h.visible = i >= 0 && !BLOCKS[i].plant && !BLOCKS[i].cross && !BLOCKS[i].water; if (!h.visible) return; h.material = this.mats[i]; h.geometry = BLOCKS[i].fence ? GEO : geoOf(BLOCKS[i]); this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
     h.position.set(.44, -.36 + Math.abs(Math.sin(this.bob)) * .025 + s * .05, -.78 - s * .1).applyQuaternion(camera.quaternion).add(camera.position); h.quaternion.copy(camera.quaternion); h.rotateY(-.6 + s * .3); h.rotateX(.18 - s * .6); h.translateX(-.1); h.translateY(-.1); h.translateZ(-.1)
   }
   show(place, cell, ph = 1, ch = 1) { this.ghost.visible = !!place; if (place) this.ghost.position.set(...place); this.ghost.scale.y = ph; this.mark.visible = !!cell; if (cell) this.mark.position.set(...cell); this.mark.scale.y = ch }
