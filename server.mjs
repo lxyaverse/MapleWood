@@ -28,6 +28,7 @@ const server = http.createServer((req, res) => {
   if (p === '/admin/city' && req.method === 'POST') { cityAdmin(req, res); return }
   if (p.startsWith('/auth/')) { auth.handle(req, res, p).catch(() => { if (!res.headersSent) res.writeHead(500).end() }); return }
   // Studying happens in the game now: sit down in any café or library. The old study page sends you there.
+  if (p === '/privacy') { res.writeHead(301, { location: '/privacy.html', 'cache-control': 'no-cache' }).end(); return }
   if (p === '/study' || p === '/study.html') { res.writeHead(302, { location: '/', 'cache-control': 'no-cache' }).end(); return }
   const file = path.join(ROOT, p === '/' ? 'index.html' : p)
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return }
