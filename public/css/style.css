@@ -83,3 +83,5 @@ dialog,#card,#city,#maparea,#job,#focus,#who,#tools :is(button,a){box-shadow:0 0
 #card{border:0}
 h1{text-shadow:4px 4px 0 #6b3d1f,8px 8px 0 rgba(20,15,11,.55);letter-spacing:.01em}
 #go button:first-child,#play{background:#c9772f}#go button:first-child:hover,#play:hover{background:#d9893c}
+
+#decos{gap:6px}#decos label{position:relative;cursor:pointer}#decos input{position:absolute;opacity:0;inset:0;cursor:pointer}#decos span{display:block;padding:7px 11px;background:rgba(255,255,255,.08);box-shadow:inset 0 -3px 0 rgba(0,0,0,.35);font-size:14px}#decos input:checked+span{background:var(--coral);color:#1b1a19}#decos input:focus-visible+span{outline:3px solid var(--sun)}

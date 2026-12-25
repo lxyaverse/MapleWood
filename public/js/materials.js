@@ -8,7 +8,7 @@ export const LIB = /* glsl */`
   uniform sampler2D tSnow, tMask, tLight, tNoise; uniform float uNight, uTime, uFlurry; uniform vec3 uSky;
   float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec2 cuv(vec3 w){ return (w.xz + ${HALF.toFixed(1)}) / ${(HALF * 2).toFixed(1)}; }
-  vec3 leafC(float g){ return g < .3 ? vec3(.86, .6, .16) : g < .55 ? vec3(.8, .4, .11) : g < .75 ? vec3(.5, .28, .1) : g < .9 ? vec3(.62, .17, .08) : g < .96 ? vec3(.93, .74, .3) : vec3(.9, .6, .7); }
+  vec3 leafC(float g){ return g < .26 ? vec3(.86, .6, .16) : g < .46 ? vec3(.8, .4, .11) : g < .62 ? vec3(.5, .28, .1) : g < .74 ? vec3(.62, .17, .08) : g < .8 ? vec3(.93, .74, .3) : g < .93 ? vec3(.92, .62, .72) : vec3(.97, .86, .9); }
   vec3 cityLight(vec3 w){ vec3 c = texture2D(tLight, cuv(w)).rgb; return c * c * 2.6 * (.12 + .88 * uNight) * exp(-max(w.y - 2.5, 0.) * .085); }
 `
 export function noiseTexture(d) { const t = new THREE.DataTexture(d, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t }

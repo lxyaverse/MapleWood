@@ -7,7 +7,7 @@ export const K = { WALK: 0, ROAD: 1, PARK: 2, ICE: 3, WALL: 4 }
 export const BASE = [54, 46, 78, 4, 0]   // settled snow for each kind of ground
 export const CLEAR = 17          // a road cell below this counts as open
 export const DAY = 960           // seconds in a game day
-export const SONG = { id: '73QwtBFmZq8', title: 'Golden Brown x Wahdon', by: 'Juan' }
+export const SONG = { id: 'PxdVJNh0eyI', title: 'Salamuri Chill', by: 'KARTVELIAN' }
 
 export const COLORS = ['#d97757', '#3f8f8b', '#e0b040', '#7a6bd0', '#c44f6d', '#4f86c6', '#6f9a4a', '#efe9dd']
 // Bought in a supermarket. val: how much deep snow slows you, and how wide a shovel cuts.

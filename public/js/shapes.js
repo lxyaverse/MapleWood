@@ -58,16 +58,22 @@ export function snowman() { const k = new Kit(), L = ['#e0a531', '#c9701f', '#9a
 
 // A person is one mesh and one draw call. The limbs are bones, each part hangs on exactly one, and they swing at the hip and shoulder.
 const JOINTS = [[0, 0, 0], [-.12, .8, 0], [.12, .8, 0], [-.31, 1.36, 0], [.31, 1.36, 0], [0, 0, 0]], REST = JOINTS.map(j => new THREE.Matrix4().makeTranslation(-j[0], -j[1], -j[2])), BODIES = new Map(), HERE = new THREE.Matrix4(), REACH = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 1.7)
-function figure(coat, scarf) {
-  const key = coat + scarf; if (BODIES.has(key)) return BODIES.get(key); const parts = JOINTS.map(() => new Kit()), [k, l, r, al, ar, h] = parts
+function figure(coat, scarf, deco = 0) {
+  const key = coat + scarf + deco; if (BODIES.has(key)) return BODIES.get(key); const parts = JOINTS.map(() => new Kit()), [k, l, r, al, ar, h] = parts
   k.box(.5, .66, .3, coat, 0, 1.1, 0).box(.52, .08, .32, '#2a2622', 0, .84, 0).box(.54, .12, .34, scarf, 0, 1.44, 0).box(.12, .3, .05, scarf, .12, 1.24, -.18).box(.38, .44, .16, '#33363d', 0, 1.13, .23).box(.3, .1, .05, '#4a4e57', 0, 1.25, .32)
-  h.box(.38, .38, .38, '#d9a27e', 0, 1.67, 0).box(.42, .16, .42, coat, 0, 1.9, 0).box(.43, .06, .43, scarf, 0, 1.82, 0).box(.13, .13, .13, scarf, 0, 2.03, 0).box(.06, .06, .03, '#cf8a68', 0, 1.63, -.2); for (const x of [-.085, .085]) h.box(.065, .065, .02, '#1a1514', x, 1.69, -.19).box(.065, .025, .02, '#f2ede6', x - Math.sign(x) * .0, 1.735, -.19)
+  h.box(.38, .38, .38, '#d9a27e', 0, 1.67, 0).box(.06, .06, .03, '#cf8a68', 0, 1.63, -.2); const ring = (cs, y = 1.9) => { h.box(.4, .07, .4, '#4a3323', 0, 1.88, 0); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; h.box(.11, .09, .11, cs[i % cs.length], Math.sin(a) * .2, y + (i % 2) * .03, Math.cos(a) * .2) } }
+  if (deco === 1) ring(['#e0a531', '#c9701f', '#9a441c', '#f0bf45', '#b85a24'])
+  else if (deco === 2) ring(['#f2a7c0', '#fbe1ea', '#e889a8', '#fbe1ea', '#6f9a4a'])
+  else if (deco === 3) h.box(.72, .05, .72, '#8a6a3c', 0, 1.88, 0).box(.42, .22, .42, '#9c7a46', 0, 2.0, 0).box(.43, .06, .43, scarf, 0, 1.93, 0)
+  else if (deco === 4) h.box(.4, .08, .4, '#c96a2b', 0, 1.89, 0).box(.12, .16, .06, '#c96a2b', -.13, 2.0, 0).box(.12, .16, .06, '#c96a2b', .13, 2.0, 0).box(.06, .08, .02, '#f3e4d0', -.13, 1.99, -.035).box(.06, .08, .02, '#f3e4d0', .13, 1.99, -.035)
+  else if (deco === 5) { h.box(.52, .14, .52, '#c8382c', 0, 1.92, 0).box(.32, .1, .32, '#c8382c', 0, 2.03, 0); for (const [x, z] of [[-.16, -.2], [.12, -.22], [.22, .05], [-.2, .12], [0, .21]]) h.box(.08, .05, .05, '#f6efe4', x, 1.95, z); h.box(.06, .04, .06, '#f6efe4', .05, 2.08, -.03) }
+  else h.box(.42, .16, .42, coat, 0, 1.9, 0).box(.43, .06, .43, scarf, 0, 1.82, 0).box(.13, .13, .13, scarf, 0, 2.03, 0); for (const x of [-.085, .085]) h.box(.065, .065, .02, '#1a1514', x, 1.69, -.19).box(.065, .025, .02, '#f2ede6', x - Math.sign(x) * .0, 1.735, -.19)
   for (const [q, [x, y]] of [[l, JOINTS[1]], [r, JOINTS[2]]]) q.box(.2, .62, .22, '#2c3340', x, y - .34, 0).box(.22, .16, .3, '#4a3323', x, y - .72, -.04); for (const [q, [x, y]] of [[al, JOINTS[3]], [ar, JOINTS[4]]]) q.box(.16, .52, .18, coat, x + Math.sign(x) * .025, y - .25, 0).box(.17, .12, .19, scarf, x + Math.sign(x) * .025, y - .55, 0)
   const g = new Kit().build(parts.flatMap(p => p.parts)), n = g.attributes.position.count, bone = new Uint8Array(n * 4), hold = new Uint8Array(n * 4); let at = 0; parts.forEach((p, b) => { for (const q of p.parts) for (let e = at + q.n; at < e; at++) { bone[at * 4] = b; hold[at * 4] = 255 } })
   g.setAttribute('skinIndex', new THREE.BufferAttribute(bone, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(hold, 4, true)); g.boundingSphere = REACH; BODIES.set(key, g); return g
 }
-export function person(coat, scarf = '#efe9dd', mat = person.mat) {
-  const m = new THREE.SkinnedMesh(figure(coat, scarf), mat), bones = JOINTS.map(j => { const b = new THREE.Bone(); b.position.set(...j); m.add(b); return b }); m.castShadow = true; m.boundingSphere = REACH
+export function person(coat, scarf = '#efe9dd', mat = person.mat, deco = 0) {
+  const m = new THREE.SkinnedMesh(figure(coat, scarf, deco), mat), bones = JOINTS.map(j => { const b = new THREE.Bone(); b.position.set(...j); m.add(b); return b }); m.castShadow = true; m.boundingSphere = REACH
   m.bind(new THREE.Skeleton(bones, REST), HERE); const [, l, r, al, ar, head] = bones; m.userData = { l, r, al, ar, head }; m.customDepthMaterial = shade(m); return m
 }
 // What people carry in their right hand.

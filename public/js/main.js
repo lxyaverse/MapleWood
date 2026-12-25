@@ -37,7 +37,7 @@ save.tried = Array.isArray(save.tried) ? save.tried.filter(n => [...DRINKS, ...S
 
 // ---- Start screen --------------------------------------------------------------------------------------------
 const cap = new SnowCap($('card'), { max: 38, grow: 1.6, seed: 2, live: true }); let playing = false, last = performance.now()
-COLORS.forEach((c, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('i'); r.type = 'radio'; r.name = 'color'; r.value = i; r.id = 'color-' + i; r.checked = i === save.color; r.setAttribute('aria-label', ['Coral', 'Teal', 'Gold', 'Violet', 'Rose', 'Blue', 'Green', 'Cream'][i]); s.style.background = c; l.append(r, s); $('colors').append(l) })
+const DECOS = ['Beanie', 'Leaf crown', 'Blossom crown', 'Sun hat', 'Fox ears', 'Mushroom cap']; DECOS.forEach((n, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span'); r.type = 'radio'; r.name = 'deco'; r.value = i; r.id = 'deco-' + i; r.checked = i === (save.deco || 0); s.textContent = n; l.append(r, s); $('decos').append(l) }); COLORS.forEach((c, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('i'); r.type = 'radio'; r.name = 'color'; r.value = i; r.id = 'color-' + i; r.checked = i === save.color; r.setAttribute('aria-label', ['Coral', 'Teal', 'Gold', 'Violet', 'Rose', 'Blue', 'Green', 'Cream'][i]); s.style.background = c; l.append(r, s); $('colors').append(l) })
 $('name').value = save.name; $('code').value = str(new URLSearchParams(location.search).get('city') || save.code || '', 24)
 // The city code as the game uses it. Sign in with Discord carries it there and back, so a friend's link still lands you in their city.
 const cityOf = (v) => str(v, 24).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), signinLink = () => { const c = cityOf($('code').value); $('signin').href = '/auth/discord' + (c ? '?city=' + c : '') }
@@ -141,11 +141,11 @@ const clock = () => (Date.now() - born) / 1000, dayTime = () => clock() + DAY * 
 
 // ---- Joining and leaving -------------------------------------------------------------------------------------
 function begin() {
-  if (playing) return; save.name = str($('name').value, 16) || 'Leaf walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'midtown'; save.code = code; keepCity(code); store.set(save)
+  if (playing) return; save.name = str($('name').value, 16) || 'Leaf walker'; save.color = Number(document.querySelector('[name=color]:checked')?.value ?? 0); save.deco = Number(document.querySelector('[name=deco]:checked')?.value ?? 0); const code = cityOf($('code').value) || 'midtown'; save.code = code; keepCity(code); store.set(save)
   born = Date.now(); playing = true; document.body.classList.remove('menu'); audio.start(); $('view').focus()
   const s = city.streets.find(q => q.n === '6th Avenue'), z = 118 - (Math.random() * 6 | 0) * 4; me.x = city.at(s, z)[0] + s.w / 2 + 2.6; me.z = z; city.move(me, 0, 0, R); me.yaw = cam.yaw = 0; me.actor = new Actor(scene, save.name, save.color, false)
   cam.pos.copy(camera.position); hud.big(xmas() ? 'Merry Christmas' : 'Maplewood', coarse ? 'Walk with the left thumb, look with the right' : 'W A S D to walk, Shift to run, ? for every key'); jobs.wait = 5
-  net.set({ n: save.name, c: save.color, t0: born }); net.pass = discordPass; net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
+  net.set({ n: save.name, c: save.color, d: save.deco || 0, t0: born }); net.pass = discordPass; net.connect(code).then(() => { const m = net.memo; if (m && !net.peers.size) adoptClock(m.t0) })
 }
 function adoptClock(t0) { if (typeof t0 === 'number' && t0 < born && t0 > Date.now() - 12 * 36e5) { born = t0; net.set({ t0: born }) } }
 function join(p) { const s = p.s; if (people.has(p.id)) return; const a = { id: p.id, track: new Track(), actor: new Actor(scene, str(s.n, 16) || 'Guest', num(s.c, 0, 7) | 0, true), s: null, seen: {}, first: true, hi: playing }; people.set(p.id, a); playersAt = sendAt = 0 }
@@ -377,7 +377,7 @@ function refreshMen() { men.length = 0; if (!menMesh) return; const add = (l) =>
 // ---- Other players -------------------------------------------------------------------------------------------
 function others(dt, t) {
   for (const [id, a] of people) {
-    const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook(str(s.n, 16) || 'Guest', num(s.c, 0, 7) | 0); if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
+    const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook(str(s.n, 16) || 'Guest', num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
     if (Array.isArray(s.p) && s.p.length >= 9 && s.p.every(Number.isFinite)) a.track.push(s.p.map((v, i) => i < 2 ? clamp(v, -500, 500) : i === 2 ? clamp(v, -1, 60) : i === 4 ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, places.length) : v))
     if (a.sm !== s.sm) { a.sm = s.sm; refreshMen() }
     const q = a.track.get(); if (!q) { a.actor.root.visible = false; a.first = false; continue } const fl = num(s.p[6], 0, 1023) | 0; q.frozen = !!(fl & 2); q.shovel = !!(fl & 4); q.aim = !!(fl & 8); q.sit = !!(fl & 16); q.wave = !!(fl & 32); q.hold = ['', 'cup', 'book', 'bag', 'laptop'][fl >> 6 & 7] || ''; q.wide = GEAR.shovel.val[num(s.w, 0, 2) | 0]
