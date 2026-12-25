@@ -5,6 +5,8 @@
 import crypto from 'node:crypto'
 
 const DAY = 864e5, AUTHORIZE = 'https://discord.com/oauth2/authorize'
+// A city code the way the game writes it, or '' if there is none worth keeping.
+const city = (s) => { const c = String(s || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24); return /^[a-z0-9][a-z0-9-]{0,23}$/.test(c) ? c : '' }
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 16) || 'Snow walker'
 
 export function makeAuth(env = process.env) {
@@ -30,20 +32,22 @@ export function makeAuth(env = process.env) {
     if (!p.startsWith('/auth/')) return false
     if (!on) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Sign-in is not set up here'); return true }
     if (p === '/auth/discord') {
-      const state = crypto.randomBytes(16).toString('base64url')
-      go(res, `${AUTHORIZE}?${new URLSearchParams({ client_id: id, redirect_uri: back, response_type: 'code', scope: 'identify', state, prompt: 'none' })}`, cookie('sd_state', state, 600)); return true
+      // The city code from the link rides along in a short cookie, so a friend's link still lands you in their city after Discord.
+      const state = crypto.randomBytes(16).toString('base64url'), c = city(new URL(req.url, 'http://x').searchParams.get('city'))
+      go(res, `${AUTHORIZE}?${new URLSearchParams({ client_id: id, redirect_uri: back, response_type: 'code', scope: 'identify', state, prompt: 'none' })}`, [cookie('sd_state', state, 600), cookie('sd_city', c, c ? 600 : 0)]); return true
     }
     if (p === '/auth/discord/callback') {
-      const q = new URL(req.url, 'http://x').searchParams, state = cookies(req).sd_state, code = q.get('code'), forget = cookie('sd_state', '', 0)
-      if (!code || !state || !same(q.get('state') || '', state)) { go(res, '/?signin=failed', forget); return true }
+      const q = new URL(req.url, 'http://x').searchParams, got = cookies(req), state = got.sd_state, code = q.get('code'), c = city(got.sd_city), forget = [cookie('sd_state', '', 0), cookie('sd_city', '', 0)]
+      const home = c ? `/?city=${c}` : '/', failed = c ? `/?signin=failed&city=${c}` : '/?signin=failed'
+      if (!code || !state || !same(q.get('state') || '', state)) { go(res, failed, forget); return true }
       try {
         const t = await fetch(api + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'authorization_code', code, redirect_uri: back }), signal: AbortSignal.timeout(10e3) })
         if (!t.ok) throw new Error('token ' + t.status); const { access_token: token } = await t.json()
         const r = await fetch(api + '/users/@me', { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(10e3) }); if (!r.ok) throw new Error('me ' + r.status)
         const d = await r.json(); if (!/^\d{5,25}$/.test(String(d.id))) throw new Error('no id')
         const u = { id: String(d.id), n: clean(d.global_name || d.username), a: /^(a_)?[0-9a-f]{32}$/.test(d.avatar || '') ? `https://cdn.discordapp.com/avatars/${d.id}/${d.avatar}.png?size=64` : null, exp: Date.now() + 30 * DAY }
-        const body = Buffer.from(JSON.stringify(u)).toString('base64url'); go(res, '/', [cookie('sd_session', body + '.' + sign(body), 30 * 86400), forget])
-      } catch (e) { console.error('Discord sign-in failed:', e.message); go(res, '/?signin=failed', forget) }
+        const body = Buffer.from(JSON.stringify(u)).toString('base64url'); go(res, home, [cookie('sd_session', body + '.' + sign(body), 30 * 86400), ...forget])
+      } catch (e) { console.error('Discord sign-in failed:', e.message); go(res, failed, forget) }
       return true
     }
     if (p === '/auth/logout') { if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }).end(); return true } go(res, '/', cookie('sd_session', '', 0)); return true }

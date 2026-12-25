@@ -50,6 +50,14 @@ try {
     const r = await get(`/auth/discord/callback?code=good-code&state=${state.split('=')[1]}`, { cookie: state }); assert.equal(r.status, 302); assert.equal(r.h.location, '/')
     session = cookieOf(r, 'sd_session'); assert.ok(session); assert.match(r.h['set-cookie'].join(), /sd_session=[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=2592000/); assert.ok(!seen.some(s => s.url.includes('secret')))
   })
+  await test("a friend's city code survives the trip to Discord and back", async () => {
+    const r = await get('/auth/discord?city=Snow%20Fort!'), st = cookieOf(r, 'sd_state'), c = cookieOf(r, 'sd_city'); assert.equal(c, 'sd_city=snow-fort')
+    const ok = await get(`/auth/discord/callback?code=good-code&state=${st.split('=')[1]}`, { cookie: `${st}; ${c}` }); assert.equal(ok.h.location, '/?city=snow-fort'); assert.ok(cookieOf(ok, 'sd_session')); assert.match(ok.h['set-cookie'].join(), /sd_city=; Path=\/; HttpOnly; SameSite=Lax; Max-Age=0/)
+    assert.equal((await get(`/auth/discord/callback?code=good-code&state=other`, { cookie: `${st}; ${c}` })).h.location, '/?signin=failed&city=snow-fort')
+    // A cookie someone tampered with can only ever add a plain city code to the home page, never send you elsewhere.
+    for (const bad of ['%2F%2Fevil.example', 'x"><script>', '-', '']) { const to = (await get(`/auth/discord/callback?code=good-code&state=${st.split('=')[1]}`, { cookie: `${st}; sd_city=${bad}` })).h.location; assert.match(to, /^\/(\?city=[a-z0-9][a-z0-9-]*)?$/, to) }
+    assert.equal(cookieOf(await get('/auth/discord'), 'sd_city'), 'sd_city=')
+  })
   await test('the site knows your Discord name and picture, cleaned of tricks', async () => {
     const u = JSON.parse((await get('/auth/me', { cookie: session })).body).user; assert.equal(u.name, 'Nelly in snow'); assert.equal(u.avatar, 'https://cdn.discordapp.com/avatars/80351110224678912/8342729096ea3675442027381ff50dfe.png?size=64')
   })
