@@ -99,6 +99,8 @@ wss.on('connection', (ws, req) => {
     const text = typeof m.text === 'string' ? m.text.trim().slice(0, 140) : '', from = me.state.n || 'Admin'
     if (m.x === 'say' && text) for (const r of m.all ? rooms.values() : [room]) shout(r, { t: 'admin', say: text, from })
     if (m.x === 'unbuild') { room.kept.clear(); shout(room, { t: 'kept', k: '', bk: null }) }
+    // An admin can take away one person's builds here: their game clears its own copy.
+    if (m.x === 'unbuildp') { const p = room.peers.get(String(m.who)); if (p && p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'admin', clear: 1, from: me.state.n || 'Admin' })) }
     if (m.x === 'kick') { const p = room.peers.get(String(m.who)); if (p && !p.admin) p.ws.close(4003, 'removed') }
   }
   ws.on('error', () => {})

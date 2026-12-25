@@ -113,7 +113,7 @@ export class Builds {
     this.hand = new THREE.Mesh(GEO, this.mats[0]); this.hand.visible = false; this.hand.scale.setScalar(.2); this.hand.renderOrder = 7; this.swingT = 0; scene.add(this.hand); this.bob = 0
     this.mark = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#ff8a6a', fog: false })); this.ghost.visible = this.mark.visible = false; this.ghost.renderOrder = this.mark.renderOrder = 6; scene.add(this.ghost, this.mark)
   }
-  mesh(i, cap) { const m = new THREE.InstancedMesh(BLOCKS[i].plant ? CROSS : BLOCKS[i].h ? HALFG : GEO, this.mats[i], cap); m.count = 0; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
+  mesh(i, cap) { const m = new THREE.InstancedMesh(BLOCKS[i].plant ? CROSS : BLOCKS[i].h ? HALFG : GEO, this.mats[i], cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
   // Someone's whole list of blocks, or null when they leave. 'me' is you.
   set(owner, list, name) { if (list?.length) this.owners.set(owner, list); else this.owners.delete(owner); if (name) this.names.set(owner, name); this.rebuild() }
   rebuild() {
@@ -122,7 +122,7 @@ export class Builds {
     this.count = this.cells.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
     // The top of each column, for the map.
     const top = new Map(); for (const [k, c] of this.cells) { const cc = Math.floor(k / 32), y = k % 32, t = top.get(cc); if (!t || t[1] < y) top.set(cc, [c.t, y]) } this.tops = [...top].map(([cc, [t]]) => [Math.floor(cc / 1024) - 512, (cc % 1024) - 512, TINT[t]]); this.version = (this.version || 0) + 1
-    n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } list.forEach((b, j) => m.setMatrixAt(j, M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.instanceMatrix.needsUpdate = true })
+    n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } list.forEach((b, j) => m.setMatrixAt(j, M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.visible = list.length > 0; m.instanceMatrix.needsUpdate = true })
   }
   at(x, y, z) { return this.cells.get(key(x, y, z)) }
   // The highest block top under a circle of radius r at height y or a little above, or -Infinity.

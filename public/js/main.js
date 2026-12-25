@@ -141,7 +141,7 @@ async function boot() {
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
   const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); wild = new Wild(scene, city, (x, z) => snow.ground(x, z), build); wild.onquack = (v) => { if (!inn) audio.quack(v) }; U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.blocks = build; map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get wild() { return wild }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
-  size(); wire(); net.onjoin = join; net.onleave = leave; net.onkept = kept; net.onadmin = (m) => { if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
+  size(); wire(); net.onjoin = join; net.onleave = leave; net.onkept = kept; net.onadmin = (m) => { if (m.clear) { const n = myBlocks.length; clearBuilds(); hud.big('Builds cleared', `An admin took away your ${n} ${n === 1 ? 'block' : 'blocks'} in this city.`); return } if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
 net.onstatus = () => { playersAt = 0; if (net.closedCity === 4004 && !net.toldClosed) { net.toldClosed = true; hud.big('City closed', 'An admin closed this city. Leave and pick another one.') } if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
   status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Maplewood and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? ($('signin-g').hidden ? 'Sign in with Discord to go out.' : 'Sign in with Discord or Google to go out.') : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : location.reload() })
 }
@@ -513,7 +513,7 @@ function leaveCity(e) {
 // Every place you can walk into, nearest first.
 function list() {
   const x = inn ? me.sx : me.x, z = inn ? me.sz : me.z; $('placelist').replaceChildren(...Object.entries(KINDS).flatMap(([k, K]) => { const h = document.createElement('h3'), u = document.createElement('ul'); h.textContent = K.many; h.style.setProperty('--c', K.color); u.append(...places.filter(p => p.kind === k).map(p => ({ p, d: Math.hypot(p.x - x, p.z - z) })).sort((a, b) => a.d - b.d).slice(0, 5).map(({ p, d }) => { const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), b = document.createElement('button'), w = city.where(p.x, p.z); n.textContent = p.n; m.textContent = me.place === p.i ? 'You are here' : `${Math.round(d)} m, ${w.main}`; b.textContent = 'Show the way'; b.disabled = me.place === p.i; b.onclick = () => { way = p; $('d-places').close(); hud.say(`Follow the light to ${p.n}.`) }; a.append(n, m); li.append(a, b); return li })); return [h, u] }))
-  parkList(x, z)
+  parkList(x, z); buildList(x, z)
 }
 // Parks in the Places list too: the rink and market, then every other park with benches, nearest first.
 function parkList(x, z) {
@@ -537,7 +537,7 @@ function wire() {
     outsideLinks()
     setInterval(() => {
       const where = inn?.place?.n, code = save.code || 'welcome', focusing = F.phase !== 'idle' && F.phase !== 'break'
-      const what = !playing ? 'Choosing a city' : focusing ? `Studying at ${desk?.n || where || 'a café'}` : F.phase === 'break' ? 'On a study break' : where ? `At ${where}` : me?.onIce ? 'Skating at Bryant Park' : 'Walking through the autumn forest'
+      const what = !playing ? 'Choosing a city' : building ? 'Building with blocks' : focusing ? `Studying at ${desk?.n || where || 'a café'}` : F.phase === 'break' ? 'On a study break' : where ? `At ${where}` : me?.onIce ? 'Skating at Bryant Park' : 'Walking through the autumn forest'
       presence(what, playing ? `City: ${code}` : 'Maplewood', playing ? 1 + net.peers.size : 0, born || Date.now())
     }, 3000)
   }
@@ -567,7 +567,8 @@ boot().catch((e) => { console.error(e); status(/WebGL/i.test(String(e)) ? 'This 
 function announce(all) { const t = str($('ad-msg').value, 140).trim(); if (!t) return; net.command({ x: 'say', all, text: t }); $('ad-msg').value = ''; hud.say(all ? 'Sent to every city' : 'Sent to this city') }
 function adminList() { const l = $('ad-people'); l.replaceChildren(); if (!people.size) { const p = document.createElement('p'); p.textContent = 'Nobody else is in this city right now.'; l.append(p); return }
   for (const [id, a] of people) { const r = document.createElement('div'); r.className = 'ad-row'; const n = document.createElement('span'); n.textContent = a.actor.name; const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Go to'; go.onclick = () => { const q = a.s; if (!q) return; if (inn || q.place) { hud.say('You can only go to people outside.'); return } me.x = q.x + 1.5; me.z = q.z; me.y = q.y; $('d-admin').close() }
-    const out = document.createElement('button'); out.type = 'button'; out.textContent = 'Send out'; out.onclick = () => { net.command({ x: 'kick', who: id }); r.remove() }; r.append(n, go, out); l.append(r) } }
+    const out = document.createElement('button'); out.type = 'button'; out.textContent = 'Send out'; out.onclick = () => { net.command({ x: 'kick', who: id }); r.remove() }
+    const ub = document.createElement('button'); ub.type = 'button'; ub.textContent = 'Clear build'; ub.disabled = !build.owners.has(id); ub.onclick = () => { net.command({ x: 'unbuildp', who: id }); ub.disabled = true; hud.say(`Cleared ${a.actor.name}’s builds here.`) }; r.append(n, go, ub, out); l.append(r) } }
 // Admin: take away the builds left behind by people who have gone. Builds of people still here stay.
 function unbuild() { const n = [...build.owners.keys()].filter(o => o.startsWith('k:')).length; if (!n) return hud.say('No builds left behind in this city.'); net.command({ x: 'unbuild' }); hud.say(`Cleared ${n} ${n === 1 ? 'build' : 'builds'} left behind here.`) }
 
@@ -807,7 +808,7 @@ function placeBlock() {
   if (r.block && isPlant(r.block.t)) return
   if (isPlant(t) && !(y === 0 && city.kindAt(x + .5, z + .5) === K.PARK) && build.at(x, y - 1, z)?.t !== SOIL) return say1('Seeds go on grass or on garden soil.')
   if (!isPlant(t) && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + heightOf(t) > me.y + .05) return
-  if (build.at(x, y, z)) return; const b = [x, y, z, t]; myBlocks.push(b); undos.push(['add', b]); goal('build'); builtChanged(); build.swing(); sound(t)
+  if (build.at(x, y, z)) return; const b = [x, y, z, t]; if (!isPlant(t)) puffs.burst(x + .5, y + .1, z + .5, 5, 1.2, .18); myBlocks.push(b); undos.push(['add', b]); goal('build'); builtChanged(); build.swing(); sound(t)
   if (isPlant(t) && !save.gardenTold) { save.gardenTold = 1; hud.big('Planted', 'Seeds grow while you focus: a stage every 5 minutes of studying in this city. Pick them when they flower.') }
 }
 function breakBlock() {
@@ -896,4 +897,11 @@ function planPlace() {
   for (const [x, y, z, t] of list) { const b = [ox + x, oy + y, oz + z, t], k = b.slice(0, 3).join(); if (myBlocks.length >= MAX_BLOCKS || b[1] > TOP || seen.has(k) || build.at(b[0], b[1], b[2]) || buildable(b[0], b[2], b[1]) || Math.abs(b[0]) > 500 || Math.abs(b[2]) > 500) { skip++; continue } seen.add(k); myBlocks.push(b); added.push(b) }
   $('d-plan').close(); if (!added.length) return hud.say('No room for that build here. Find an open patch of grass.'); undos.push(['paste', added]); builtChanged(); audio.pop(520, 1.2, .1, .3, 'lowpass')
   hud.say(`Built ${added.length} ${added.length === 1 ? 'block' : 'blocks'}${skip ? `, ${skip} did not fit` : ''}. Ctrl+Z takes it away.`)
+}
+// Builds in the Places list: yours and everyone else's in this city, biggest first, with the way there.
+function buildList(x, z) {
+  const spots = []; for (const [o, list] of build.owners) { if (list.length < 3) continue; let sx = 0, sz = 0; for (const b of list) { sx += b[0] + .5; sz += b[2] + .5 } const n = o === 'me' ? 'Your build' : `${people.get(o)?.actor.name || build.names.get(o) || 'Someone'}’s build`; spots.push({ n, x: sx / list.length, z: sz / list.length, size: list.length, away: o.startsWith('k:') }) }
+  if (!spots.length) return; const h = document.createElement('h3'), u = document.createElement('ul'); h.textContent = 'Builds'; h.style.setProperty('--c', '#c98a4a')
+  u.append(...spots.sort((a, b) => b.size - a.size).slice(0, 6).map(s => { const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), b = document.createElement('button'), d = Math.hypot(s.x - x, s.z - z); n.textContent = s.n; m.textContent = `${Math.round(d)} m. ${s.size} blocks${s.away ? ', built by someone who has gone' : ''}`; b.textContent = 'Show the way'; b.onclick = () => { way = { n: s.n, x: s.x, z: s.z + 3, i: -1 }; $('d-places').close(); hud.say(`Follow the light to ${s.n.toLowerCase().startsWith('your') ? 'your build' : s.n}.`) }; a.append(n, m); li.append(a, b); return li }))
+  $('placelist').append(h, u)
 }
