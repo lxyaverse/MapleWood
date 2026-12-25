@@ -137,3 +137,4 @@ body.build #aim{width:6px;height:6px;margin:-3px;border:0;border-radius:50%;back
 #blockgrid button{display:grid;justify-items:center;gap:4px;padding:8px 4px;min-height:0;font-size:13px;line-height:1.2;background:rgba(0,0,0,.25)}
 #blockgrid button.on{box-shadow:inset 0 0 0 3px var(--sun)}#blockgrid canvas{width:40px;height:40px;image-rendering:pixelated}
 @media(pointer:coarse){#slots{gap:3px}#hotbar #blocks-more{width:30px;height:37px;font-size:18px}#hotbar{max-width:calc(100% - 12px)}#hotbar button{width:34px;height:34px}#hotbar canvas{width:28px;height:28px}}
+#d-plan textarea{width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,Consolas,monospace;background:rgba(0,0,0,.3);color:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:8px;resize:vertical;word-break:break-all}#d-plan label{display:block;margin-top:10px;font-weight:700}

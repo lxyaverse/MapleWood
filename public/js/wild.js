@@ -39,6 +39,12 @@ export class Wild {
     return null
   }
   dry(x, z) { const c = this.city, k = c.kindAt(x, z); return (k === K.PARK || k === K.WALK) && c.wall(x, z) > 2.5 && !this.wet(x, z) && !this.build.at(Math.floor(x), 0, Math.floor(z)) }
+  nearDuck(x, z, r) { return this.list.some(a => a.kind === 'duck' && a.m.visible && near(a, x, z) < r) }
+  // Crumbs on the water: every duck close by paddles over and stays a while.
+  feed(x, z) {
+    let n = 0; for (const a of this.list) if (a.kind === 'duck' && a.home && near(a, x, z) < 22) { let tx = a.x, tz = a.z; for (let k = 1; k <= 12; k++) { const px = a.x + (x - a.x) * k / 12, pz = a.z + (z - a.z) * k / 12; if (!this.wet(px, pz)) break; tx = px; tz = pz } a.tx = tx + (Math.random() - .5) * 1.5; a.tz = tz + (Math.random() - .5) * 1.5; a.wait = 0; a.fed = 9; n++ }
+    return n
+  }
   ok(a, x, z) { return a.water ? this.wet(x, z) : this.dry(x, z) }
   update(dt, t, me, quick) {
     if (t > this.checkAt) { this.checkAt = t + 1.5
@@ -54,6 +60,7 @@ export class Wild {
       } else {
         const fear = a.shy ? (quick ? a.shy : a.shy * .5) : 0
         if (fear && d < fear) { a.run = 2.2; const ax = a.x - me.x, az = a.z - me.z, l = Math.hypot(ax, az) || 1; a.tx = a.x + ax / l * 14; a.tz = a.z + az / l * 14 }
+        else if (a.fed > 0) { a.fed -= dt; if (Math.hypot(a.tx - a.x, a.tz - a.z) < .3) a.wait = 1 }
         else if (a.water && d < 14 && d > 2.5 && !quick && Math.random() < dt * .3) { a.tx = me.x + (Math.random() - .5) * 3; a.tz = me.z + (Math.random() - .5) * 3; a.wait = 0 } // curious ducks paddle over
         a.run = Math.max(0, a.run - dt); a.wait -= dt
         const dx = a.tx - a.x, dz = a.tz - a.z, l = Math.hypot(dx, dz)
