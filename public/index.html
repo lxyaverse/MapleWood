@@ -56,7 +56,7 @@
   <h1><img id="logo" src="icons/icon-128.png" alt="" width="128" height="128">Maplewood</h1>
   <form id="card">
     <p id="lede">A calm study town in a golden autumn forest of maples and cherry blossoms. Study in a café or the library, take your breaks on the forest paths and by the river, and spend what you earn on Christmas drinks and sweets. Bring your friends.</p>
-    <div id="who" hidden><img id="who-pic" alt="" width="40" height="40"><span>Signed in with Discord as <b id="who-name"></b></span><button type="button" id="signout">Sign out</button></div>
+    <div id="who" hidden><img id="who-pic" alt="" width="40" height="40"><span>Signed in with <span id="who-via">Discord</span> as <b id="who-name"></b></span><button type="button" id="signout">Sign out</button></div>
     <div class="row">
       <label for="name">Your name<input id="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Leaf walker"></label>
       <label for="code">City code<input id="code" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="welcome"></label>
@@ -64,7 +64,7 @@
     <div id="cities"><button type="button" id="cities-all">All cities</button><div id="city-list" role="group" aria-label="Cities open now, and your recent ones"></div></div>
     <fieldset id="colors"><legend>Coat colour</legend></fieldset>
     <fieldset id="decos"><legend>On your head</legend></fieldset>
-    <div id="go"><button type="submit" id="play" disabled>Go out into the forest</button><button type="button" id="study-go" disabled>Start studying</button><a id="signin" href="/auth/discord" hidden>Sign in with Discord</a></div>
+    <div id="go"><button type="submit" id="play" disabled>Go out into the forest</button><button type="button" id="study-go" disabled>Start studying</button><a id="signin" href="/auth/discord" hidden>Sign in with Discord</a><a id="signin-g" href="/auth/google" hidden><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</a></div>
     <p id="load" role="status">Loading the city</p>
   </form>
   <p id="credit">Start studying takes you straight to a seat in a café. Or sit down in any café or library and press E.<br>Friends who enter the same city code share your streets. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>

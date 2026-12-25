@@ -40,7 +40,7 @@ const cap = new SnowCap($('card'), { max: 38, grow: 1.6, seed: 2, live: true });
 const DECOS = ['Beanie', 'Leaf crown', 'Blossom crown', 'Sun hat', 'Fox ears', 'Mushroom cap']; DECOS.forEach((n, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span'); r.type = 'radio'; r.name = 'deco'; r.value = i; r.id = 'deco-' + i; r.checked = i === (save.deco || 0); s.textContent = n; l.append(r, s); $('decos').append(l) }); COLORS.forEach((c, i) => { const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('i'); r.type = 'radio'; r.name = 'color'; r.value = i; r.id = 'color-' + i; r.checked = i === save.color; r.setAttribute('aria-label', ['Coral', 'Teal', 'Gold', 'Violet', 'Rose', 'Blue', 'Green', 'Cream'][i]); s.style.background = c; l.append(r, s); $('colors').append(l) })
 $('name').value = save.name; $('code').value = str(new URLSearchParams(location.search).get('city') || 'welcome', 24)
 // The city code as the game uses it. Sign in with Discord carries it there and back, so a friend's link still lands you in their city.
-const cityOf = (v) => str(v, 24).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), signinLink = () => { const c = cityOf($('code').value); $('signin').href = '/auth/discord' + (c ? '?city=' + c : '') }
+const cityOf = (v) => str(v, 24).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''), signinLink = () => { const c = cityOf($('code').value); $('signin').href = '/auth/discord' + (c ? '?city=' + c : ''); $('signin-g').href = '/auth/google' + (c ? '?city=' + c : '') }
 signinLink(); $('code').addEventListener('input', () => { signinLink(); pickedCity() })
 // The cities open right now, from the server, as buttons under the city code: tap one to go there. Refreshed while you are on this screen.
 // Your cities, like a list of worlds: every city you made or went out in, newest first, kept in this browser.
@@ -52,7 +52,7 @@ let openNow = [], cityBoss = false
 // Joining a city from the list goes straight there, the way a world opens in a game: signed out, through Discord first.
 const joinCity = (c) => {
   $('code').value = c; $('code').dispatchEvent(new Event('input')); $('d-cities').close()
-  if (!account.ok) { if (account.on) location.href = $('signin').href; return } if ($('play').disabled) return status(`Still loading the city. Then go out into ${c}.`); $('card').requestSubmit()
+  if (!account.ok) { if (account.on) location.href = $($('signin').hidden ? 'signin-g' : 'signin').href; return } if ($('play').disabled) return status(`Still loading the city. Then go out into ${c}.`); $('card').requestSubmit()
 }
 function cityDialog() {
   const box = $('citylist'), mine = new Map(save.cities.map(x => [x.c, x])), open = new Map(openNow.map(x => [x.c ?? x.code, x])), here = (c) => { const o = open.get(c), n = num(o?.here, 0, 99), k = num(o?.studying, 0, 99); return n ? `${n} here now${k ? `, ${k} studying` : ''}` : 'Nobody here right now' }
@@ -103,9 +103,9 @@ let discordPass = null
 const viaDiscord = () => joinDiscord().then(d => { discordPass = d.pass; if (!new URLSearchParams(location.search).has('city')) { $('code').value = cityFor(d.instance); $('code').dispatchEvent(new Event('input')) } return { on: true, user: d.user } }, (e) => { console.warn('Discord sign-in:', e?.message || e); return { on: true, user: null, failed: true } })
 const account = { on: false, user: null, ok: true }, signedIn = (inDiscord ? viaDiscord() : fetch('/auth/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)).then(a => {
   account.on = !!a?.on; account.user = a?.user || null; account.ok = !account.on || !!account.user
-  if (account.on) { $('name').readOnly = true; $('name').value = account.user?.name || ''; $('name').placeholder = 'From Discord'; $('name').title = 'Your Discord name' }
-  if (account.user) { $('who').hidden = false; $('who-name').textContent = account.user.name; if (account.user.avatar) $('who-pic').src = account.user.avatar; else $('who-pic').hidden = true }
-  if (!account.ok) { $('play').hidden = $('study-go').hidden = true; $('signin').hidden = inDiscord }
+  if (account.on) { $('name').readOnly = true; $('name').value = account.user?.name || ''; $('name').placeholder = 'From your sign-in'; $('name').title = 'The name from your sign-in' }
+  if (account.user) { $('who').hidden = false; $('who-name').textContent = account.user.name; $('who-via').textContent = account.user.via || 'Discord'; if (account.user.avatar) $('who-pic').src = account.user.avatar; else $('who-pic').hidden = true }
+  if (!account.ok) { $('play').hidden = $('study-go').hidden = true; $('signin').hidden = inDiscord || a?.discord === false; $('signin-g').hidden = inDiscord || !a?.google }
   if (inDiscord) { $('signout').hidden = true; account.failed = !!a?.failed }
   if (new URLSearchParams(location.search).has('signin')) { const c = cityOf(new URLSearchParams(location.search).get('city')); history.replaceState(null, '', location.pathname + (c ? '?city=' + c : '')); account.failed = !account.ok }
 })

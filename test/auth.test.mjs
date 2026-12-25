@@ -19,11 +19,14 @@ const discord = http.createServer((req, res) => {
       return res.writeHead(ok ? 200 : 400, { 'content-type': 'application/json' }).end(JSON.stringify(ok ? { access_token: 'tok-1', token_type: 'Bearer' } : { error: 'invalid_grant' }))
     }
     if (req.url === '/api/users/@me' && req.headers.authorization === 'Bearer tok-1') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: '80351110224678912', username: 'nelly', global_name: 'Nelly\u202e in snow', avatar: '8342729096ea3675442027381ff50dfe' }))
+    // The stand-in Google: the same, for one code, and it never hands out an email.
+    if (req.method === 'POST' && req.url === '/g/token') { const q = new URLSearchParams(body), ok = q.get('client_secret') === 'g-secret' && q.get('code') === 'g-code' && q.get('redirect_uri') === base + '/auth/google/callback'; return res.writeHead(ok ? 200 : 400, { 'content-type': 'application/json' }).end(JSON.stringify(ok ? { access_token: 'gtok' } : { error: 'invalid_grant' })) }
+    if (req.url === '/g/me' && req.headers.authorization === 'Bearer gtok') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ sub: '110248495921238986420', given_name: 'Ada', name: 'Ada L', picture: 'https://lh3.googleusercontent.com/a/abc=s96-c' }))
     res.writeHead(401).end()
   })
 })
 await new Promise(r => discord.listen(0, '127.0.0.1', r))
-const env = { ...process.env, PORT, DISCORD_CLIENT_ID: '1234567', DISCORD_CLIENT_SECRET: 'test-secret', DISCORD_API: `http://127.0.0.1:${discord.address().port}/api`, PUBLIC_URL: base }
+const env = { ...process.env, PORT, DISCORD_CLIENT_ID: '1234567', DISCORD_CLIENT_SECRET: 'test-secret', DISCORD_API: `http://127.0.0.1:${discord.address().port}/api`, GOOGLE_CLIENT_ID: 'g-id', GOOGLE_CLIENT_SECRET: 'g-secret', GOOGLE_TOKEN_URL: `http://127.0.0.1:${discord.address().port}/g/token`, GOOGLE_USERINFO_URL: `http://127.0.0.1:${discord.address().port}/g/me`, PUBLIC_URL: base }
 const srv = spawn(process.execPath, ['server.mjs'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] })
 await new Promise((r, j) => { srv.stdout.once('data', r); srv.once('exit', () => j(new Error('server exited'))) })
 
@@ -36,7 +39,7 @@ let passed = 0; const test = async (name, f) => { await f(); passed++; console.l
 
 try {
   let state, session, activityPass
-  await test('sign-in is on, and nobody is signed in yet', async () => { const r = await get('/auth/me'); assert.equal(r.h['cache-control'], 'no-store'); assert.deepEqual(JSON.parse(r.body), { on: true, user: null }) })
+  await test('sign-in is on, and nobody is signed in yet', async () => { const r = await get('/auth/me'); assert.equal(r.h['cache-control'], 'no-store'); assert.deepEqual(JSON.parse(r.body), { on: true, discord: true, google: true, user: null }) })
   await test('without signing in you cannot join a city', async () => { assert.equal((await dial()).code, 4401) })
   await test('Sign in with Discord goes to Discord, asking only who you are', async () => {
     const r = await get('/auth/discord'), to = new URL(r.h.location); assert.equal(r.status, 302); assert.equal(to.origin + to.pathname, 'https://discord.com/oauth2/authorize')
@@ -93,6 +96,13 @@ try {
     assert.equal(b.got.filter(d => d.t === 'up' && d.up[a.hi.id]).map(d => d.up[a.hi.id]).at(-1).n, 'Nelly in snow'); a.ws.close(); b.ws.close()
     const [body, sig] = activityPass.split('.'), u = JSON.parse(Buffer.from(body, 'base64url')); u.id = '1'
     assert.equal((await ws(Buffer.from(JSON.stringify(u)).toString('base64url') + '.' + sig)).code, 4401); assert.equal((await ws('nonsense')).code, 4401)
+  })
+  await test('Sign in with Google asks only for a name and picture, and signs you in under that name', async () => {
+    const r = await get('/auth/google?city=oak-lane'), to = new URL(r.h.location); assert.equal(r.status, 302); assert.equal(to.host, 'accounts.google.com'); assert.equal(to.searchParams.get('scope'), 'openid profile'); assert.equal(to.searchParams.get('redirect_uri'), base + '/auth/google/callback')
+    const jar = ['sd_state', 'sd_city'].map(n => cookieOf(r, n)).join('; '), back = await get(`/auth/google/callback?code=g-code&state=${to.searchParams.get('state')}`, { cookie: jar }); assert.equal(back.h.location, '/?city=oak-lane')
+    const session = cookieOf(back, 'sd_session'), me = JSON.parse((await get('/auth/me', { cookie: session })).body).user; assert.deepEqual(me, { name: 'Ada', avatar: 'https://lh3.googleusercontent.com/a/abc=s96-c', via: 'Google' })
+    const bad = await get(`/auth/google/callback?code=nope&state=${to.searchParams.get('state')}`, { cookie: jar }); assert.equal(bad.h.location, '/?signin=failed&city=oak-lane')
+    const { ws, hi } = await dial({ cookie: session, origin: base }); assert.ok(hi.id); ws.close()
   })
   await test('the game itself still loads for everyone, signed in or not', async () => { assert.equal((await get('/')).status, 200); assert.equal((await get('/js/main.js')).status, 200); assert.equal((await get('/auth/nothing')).status, 404) })
   console.log(`${passed} passed`)
