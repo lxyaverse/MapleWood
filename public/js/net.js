@@ -37,7 +37,7 @@ export class Net {
         else if (m.t === 'admin') this.onadmin(m)
         else if (m.t === 'up') { for (const [id, s] of Object.entries(m.up)) if (id !== this.id) this.put(id, s, true); for (const id of m.left) this.drop(id) }
       }
-      ws.onclose = (e) => { if (e.code === 4003) { this.kicked = true; this.online = false; this.mode = 'solo'; this.onstatus(); done() } else if (e.code === 4001) { this.full = true; this.online = false; this.onstatus(); done() } else if (e.code === 4401) { this.signin = true; this.online = false; this.mode = 'solo'; for (const id of [...this.peers.keys()]) this.drop(id); this.onstatus(); done() } else retry() }
+      ws.onclose = (e) => { if (e.code === 4004 || e.code === 4005) { this.closedCity = e.code; this.online = false; this.mode = 'solo'; this.onstatus(); done() } else if (e.code === 4003) { this.kicked = true; this.online = false; this.mode = 'solo'; this.onstatus(); done() } else if (e.code === 4001) { this.full = true; this.online = false; this.onstatus(); done() } else if (e.code === 4401) { this.signin = true; this.online = false; this.mode = 'solo'; for (const id of [...this.peers.keys()]) this.drop(id); this.onstatus(); done() } else retry() }
       ws.onerror = () => {}
     }; dial(0) })
   }

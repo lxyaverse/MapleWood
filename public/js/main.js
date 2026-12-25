@@ -48,7 +48,7 @@ save.cities = (Array.isArray(save.cities) ? save.cities : []).filter(x => x && t
 const keepCity = (c, made) => { save.cities = [{ c, t: Date.now(), m: !!made || !!save.cities.find(x => x.c === c)?.m }, ...save.cities.filter(x => x.c !== c)].slice(0, 30) }
 const ago = (t) => { const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : 'a while ago' }
 const WORDS = [['autumn', 'leafy', 'cozy', 'quiet', 'amber', 'silver', 'starlit', 'velvet', 'maple', 'misty', 'golden', 'northern'], ['lantern', 'library', 'corner', 'harbor', 'garden', 'attic', 'chestnut', 'cocoa', 'ember', 'avenue', 'rooftop', 'bakery']]
-let openNow = []
+let openNow = [], cityBoss = false
 // Joining a city from the list goes straight there, the way a world opens in a game: signed out, through Discord first.
 const joinCity = (c) => {
   $('code').value = c; $('code').dispatchEvent(new Event('input')); $('d-cities').close()
@@ -60,6 +60,12 @@ function cityDialog() {
     const li = document.createElement('li'), a = document.createElement('div'), n = document.createElement('strong'), m = document.createElement('span'), btns = document.createElement('span'), go = document.createElement('button')
     n.textContent = c; m.textContent = note; go.textContent = 'Join'; go.onclick = () => joinCity(c); btns.append(go)
     if (forget) { const f = document.createElement('button'); f.className = 'forget'; f.textContent = 'Remove'; f.title = `Take ${c} off your list. The city itself stays open to anyone with the code.`; f.onclick = () => { save.cities = save.cities.filter(x => x.c !== c); store.set(save); cityDialog(); openCities() }; btns.append(f) }
+    if (cityBoss && c !== 'welcome') {
+      const rn = document.createElement('button'), del = document.createElement('button'); rn.className = del.className = 'forget'; rn.textContent = 'Rename'; del.textContent = 'Delete'; let armed = false
+      del.onclick = () => { if (!armed) { armed = true; del.textContent = 'Sure? Tap again'; setTimeout(() => { armed = false; del.textContent = 'Delete' }, 4000); return } cityChange(c, '') }
+      rn.onclick = () => { if (n.querySelector('input')) { const to = cityOf(n.querySelector('input').value); if (to && to !== c) cityChange(c, to); return } const i = document.createElement('input'); i.value = c; i.maxLength = 24; i.setAttribute('aria-label', 'New code for ' + c); n.replaceChildren(i); i.focus(); i.select(); rn.textContent = 'Save'; i.onkeydown = (e) => { if (e.key === 'Enter') rn.onclick() } }
+      btns.append(rn, del)
+    }
     a.append(n, m); li.append(a, btns); return li
   }
   const part = (title, rows, empty) => { const h = document.createElement('h3'); h.textContent = title; if (!rows.length) { const p = document.createElement('p'); p.textContent = empty; return [h, p] } const u = document.createElement('ul'); u.append(...rows); return [h, u] }
@@ -78,7 +84,7 @@ $('city-new').onclick = () => {
 const pickedCity = () => { const c = cityOf($('code').value) || 'welcome'; for (const b of $('city-list').children) b.setAttribute('aria-pressed', b.dataset.code === c) }
 const openCities = async () => {
   if (playing || document.hidden) return; const r = await fetch('/cities', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (!Array.isArray(r?.cities) || playing) return
-  openNow = r.cities.filter(c => c && typeof c.code === 'string' && cityOf(c.code) === c.code).slice(0, 12); if ($('d-cities').open) cityDialog()
+  cityBoss = r.admin === true; openNow = r.cities.filter(c => c && typeof c.code === 'string' && cityOf(c.code) === c.code).slice(0, 12); if ($('d-cities').open) cityDialog()
   // The buttons: cities with people in them, then your own latest few.
   const yours = save.cities.filter(x => !openNow.some(o => o.code === x.c)).slice(0, 3).map(x => ({ code: x.c, here: 0, yours: true }))
   $('city-list').replaceChildren(...[...openNow, ...yours].map(c => {
@@ -131,8 +137,8 @@ async function boot() {
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
   const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); U.tLight.value = light.texture(); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
-  size(); wire(); net.onjoin = join; net.onleave = leave; net.onadmin = (m) => { if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
-net.onstatus = () => { playersAt = 0; if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
+  size(); wire(); net.onjoin = join; net.onleave = leave; net.onadmin = (m) => { if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
+net.onstatus = () => { playersAt = 0; if (net.closedCity === 4004 && !net.toldClosed) { net.toldClosed = true; hud.big('City closed', 'An admin closed this city. Leave and pick another one.') } if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
   status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Maplewood and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? 'Sign in with Discord to go out. The city is open to Discord accounts only.' : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : location.reload() })
 }
 function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.1, 1.6][quality]) * tuner.scale; renderer.setPixelRatio(d); renderer.setSize(w, h, false); post.setPixelRatio(d); post.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const f = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); if (props) props.glowU.px.value = f; puffs.u.px.value = f; sky.px = f }
@@ -528,3 +534,12 @@ function announce(all) { const t = str($('ad-msg').value, 140).trim(); if (!t) r
 function adminList() { const l = $('ad-people'); l.replaceChildren(); if (!people.size) { const p = document.createElement('p'); p.textContent = 'Nobody else is in this city right now.'; l.append(p); return }
   for (const [id, a] of people) { const r = document.createElement('div'); r.className = 'ad-row'; const n = document.createElement('span'); n.textContent = a.actor.name; const go = document.createElement('button'); go.type = 'button'; go.textContent = 'Go to'; go.onclick = () => { const q = a.s; if (!q) return; if (inn || q.place) { hud.say('You can only go to people outside.'); return } me.x = q.x + 1.5; me.z = q.z; me.y = q.y; $('d-admin').close() }
     const out = document.createElement('button'); out.type = 'button'; out.textContent = 'Send out'; out.onclick = () => { net.command({ x: 'kick', who: id }); r.remove() }; r.append(n, go, out); l.append(r) } }
+
+// Admin: delete a city, or give it a new code. Everyone in it is told; your own list follows.
+async function cityChange(c, to) {
+  const r = await fetch('/admin/city', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: c, to }) }).catch(() => null)
+  if (!r?.ok) { status(r?.status === 403 ? 'Only admins can do that.' : 'That did not work. Try again.'); return }
+  save.cities = save.cities.flatMap(x => x.c !== c ? [x] : to ? [{ ...x, c: to }] : []); if (save.code === c) save.code = to || 'welcome'; store.set(save)
+  if ($('code').value === c) { $('code').value = to || 'welcome'; $('code').dispatchEvent(new Event('input')) }
+  status(to ? `${c} is now called ${to}.` : `${c} is deleted. Nobody can go there until the server restarts.`); await openCities(); cityDialog()
+}

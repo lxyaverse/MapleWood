@@ -22,8 +22,10 @@ const server = http.createServer((req, res) => {
     const list = [...rooms].filter(([, r]) => r.peers.size).map(([code, r]) => ({ code, here: r.peers.size, studying: [...r.peers.values()].filter(q => Array.isArray(q.state.g) && q.state.g[0] === 2).length }))
     if (!list.some(c => c.code === 'welcome')) list.push({ code: 'welcome', here: 0, studying: 0 })
     list.sort((a, b) => b.here - a.here || (b.code === 'welcome') - (a.code === 'welcome') || a.code.localeCompare(b.code))
-    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ cities: list.slice(0, 12) })); return
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ cities: list.slice(0, 12), ...(isAdmin(auth.user(req)) ? { admin: true } : {}) })); return
   }
+  // Admins can close a city for good (until the server restarts) or give it a new code. Only from this site, only signed-in admins.
+  if (p === '/admin/city' && req.method === 'POST') { cityAdmin(req, res); return }
   if (p.startsWith('/auth/')) { auth.handle(req, res, p).catch(() => { if (!res.headersSent) res.writeHead(500).end() }); return }
   // Studying happens in the game now: sit down in any café or library. The old study page sends you there.
   if (p === '/study' || p === '/study.html') { res.writeHead(302, { location: '/', 'cache-control': 'no-cache' }).end(); return }
@@ -38,6 +40,20 @@ const rooms = new Map()
 // Admins are Discord ids listed in ADMIN_DISCORD_IDS. Only the server decides who is one; a player cannot claim it.
 const ADMINS = new Set((process.env.ADMIN_DISCORD_IDS || '').split(',').map(s => s.trim()).filter(Boolean))
 const isAdmin = (user) => user ? ADMINS.has(String(user.id)) : !auth.on && process.env.ADMIN_LOCAL === '1'
+const closed = new Set(), CODE = /^[a-z0-9][a-z0-9-]{0,23}$/
+function cityAdmin(req, res) {
+  const json = (n, o) => res.writeHead(n, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(o)), from = (() => { try { return new URL(req.headers.origin).host } catch { return '' } })()
+  if (!isAdmin(auth.user(req)) || from !== req.headers.host) return json(403, { error: 'admins only' })
+  let body = ''; req.on('data', (d) => { body += d; if (body.length > 1024) req.destroy() }); req.on('end', () => {
+    let m; try { m = JSON.parse(body) } catch { return json(400, { error: 'bad request' }) }
+    const code = String(m?.code || '').toLowerCase(), to = m?.to ? String(m.to).toLowerCase() : ''
+    if (!CODE.test(code) || code === 'welcome' || (to && (!CODE.test(to) || to === code))) return json(400, { error: 'that city cannot be changed' })
+    const room = rooms.get(code)
+    if (room) { shout(room, to ? { t: 'admin', move: to } : { t: 'admin', say: 'An admin closed this city.', from: 'Maplewood' }); for (const p of room.peers.values()) p.ws.close(to ? 4005 : 4004, to ? 'city renamed' : 'city closed'); rooms.delete(code) }
+    closed.add(code); if (to) closed.delete(to)
+    json(200, { ok: true })
+  })
+}
 const shout = (r, m) => { const s = JSON.stringify(m); for (const p of r.peers.values()) if (p.ws.readyState === 1) p.ws.send(s) }
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
 const KEY = /^[a-z][a-z0-9]{0,7}$/i
@@ -46,6 +62,7 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG })
 wss.on('connection', (ws, req) => {
   const code = (new URL(req.url, 'http://x').searchParams.get('room') || 'welcome').toLowerCase()
   if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(code)) return ws.close(4000, 'bad room')
+  if (closed.has(code)) return ws.close(4004, 'city closed')
   // With sign-in on, only signed-in players get in, only from this site, and always under their Discord name.
   // Inside Discord the game is on Discord's own address and brings its pass by hand, so where it comes from does not matter there.
   const given = new URL(req.url, 'http://x').searchParams.get('pass'), user = given ? auth.check(given) : auth.user(req), from = req.headers.origin, host = (() => { try { return new URL(from).host } catch { return '' } })()
