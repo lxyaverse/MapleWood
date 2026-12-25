@@ -140,7 +140,7 @@ async function boot() {
   for (const g of city.segs) wearSeg(g)
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
   const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); wild = new Wild(scene, city, (x, z) => snow.ground(x, z), build); U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
-  props.park.hang?.(save.ornaments); map = new MiniMap(city); map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get wild() { return wild }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
+  props.park.hang?.(save.ornaments); map = new MiniMap(city); map.blocks = build; map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get wild() { return wild }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onkept = kept; net.onadmin = (m) => { if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
 net.onstatus = () => { playersAt = 0; if (net.closedCity === 4004 && !net.toldClosed) { net.toldClosed = true; hud.big('City closed', 'An admin closed this city. Leave and pick another one.') } if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
   status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Maplewood and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? ($('signin-g').hidden ? 'Sign in with Discord to go out.' : 'Sign in with Discord or Google to go out.') : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : location.reload() })
@@ -222,9 +222,9 @@ function buy(o) {
 function sitKey() {
   if (!playing || me.frozen || busy) return; if (me.seat) { standUp(); hud.say('You stand up.'); return }
   if (inn) { let d = 2.6, k = -1; inn.plan.seats.forEach((q, i) => { const e = Math.hypot(q.x - me.x, q.z - me.z); if (e < d && !taken(i)) { d = e; k = i } }); if (k >= 0) sitDown(k); else hud.say('No free seat nearby. Walk up to a chair.'); return }
-  let d = 3.5, best = null; for (const b of props.park.benches) { const e = Math.hypot(b.x - me.x, b.z - me.z); if (e < d && !benchTaken(b)) { d = e; best = b } } if (best) sitBench(best); else hud.say('No bench nearby. Find one in a park, or sit inside a café or the library.')
+  let d = 3.5, best = null; for (const b of props.park.benches) { const e = Math.hypot(b.x - me.x, b.z - me.z); if (e < d && !benchTaken(b)) { d = e; best = b } } const s = blockSeat(); if (s && (!best || s.d < d)) sitBlock(s); else if (best) sitBench(best); else { hud.say('No bench nearby. Find one in a park, sit on the edge of a block, or sit inside a café or the library.') }
 }
-function standUp() { const q = me.seat; me.seat = null; if (me.hold === 'laptop') { me.hold = ''; hud.say('You close your laptop and put it in your bag.') } if (q.out) { me.x = q.out.x; me.z = q.out.z } me.y = 0 }
+function standUp() { const q = me.seat; me.seat = null; if (me.hold === 'laptop') { me.hold = ''; hud.say('You close your laptop and put it in your bag.') } if (q.out) { me.x = q.out.x; me.z = q.out.z } me.y = q.out?.y ?? 0; me.gy = undefined }
 
 // ---- What is within reach ------------------------------------------------------------------------------------
 // Fills in `near`: what E does now, and the words for it.
@@ -846,4 +846,19 @@ const inside0 = (p) => Math.abs(p[0]) < 500 && Math.abs(p[2]) < 500
 function lanterns(light) {
   const base = document.createElement('canvas'); base.width = light.c.width; base.height = light.c.height; base.getContext('2d').drawImage(light.c, 0, 0); let timer = 0
   build.onlamps = (list) => { clearTimeout(timer); timer = setTimeout(() => { const g = light.g; g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.drawImage(base, 0, 0); g.globalCompositeOperation = 'lighter'; for (const [x, z] of list) light.add(x + .5, z + .5, 7, '#ffb45a', .5); g.globalAlpha = 1; U.tLight.value.needsUpdate = true }, 300) }
+}
+// Any block about waist high is a seat: you sit on its edge, facing out, and can study there like on a bench.
+function blockSeat() {
+  if (!build?.count || inn) return null; const cx = Math.floor(me.x), cz = Math.floor(me.z), fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw); let best = null, score = -2
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let y = Math.floor(me.y + .1); y >= Math.floor(me.y) - 1 && y >= 0; y--) {
+    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
+    const top = y + 1; if (top < me.y + .3 || top > me.y + 1.25) continue; const sx = x + .5 - dx * .3, sz = z + .5 - dz * .3, d = Math.hypot(sx - me.x, sz - me.z); if (d > 1.6) continue
+    const k = dx * fx + dz * fz - d * .3; if (k > score && ![...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - sx, a.s.z - sz) < .5)) { score = k; best = { x: sx, z: sz, y: top, yaw: Math.atan2(dx, dz), d } }
+  }
+  return best
+}
+function sitBlock(s) {
+  if (building) toggleBuild(false); const own = build.at(Math.floor(s.x), s.y - 1, Math.floor(s.z))?.o === 'me', bench = { x: s.x, z: s.z, yaw: s.yaw, park: own ? 'your build' : 'a build' }
+  me.seat = { x: s.x, z: s.z, y: s.y, yaw: s.yaw, bench, out: { x: me.x, z: me.z, y: me.y } }; me.x = s.x; me.z = s.z; me.yaw = s.yaw; me.y = s.y; me.hop = 0; me.vx = me.vz = 0; me.gy = undefined
+  hud.say(own ? 'Sitting on your build. Press E to study here.' : 'Sitting on the edge. Press E to study here.')
 }

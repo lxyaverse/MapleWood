@@ -66,6 +66,8 @@ export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BL
 export const PICKS = BLOCKS.map((b, i) => i).filter(i => !BLOCKS[i].plant || BLOCKS[i].stage === 0)
 export const MAX_BLOCKS = 400, TOP = 24
 const canvases = BLOCKS.map((b, i) => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); b.paint(g, rnd(i * 7919 + 17)); return c })
+// One colour for each, for the map: the average of its picture.
+export const TINT = canvases.map(c => { const d = c.getContext('2d').getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++ } n ||= 1; return `rgb(${r / n | 0},${g / n | 0},${b / n | 0})` })
 
 // A small cube for the hotbar: the top, then the two sides a little darker.
 export function icon(i, size = 48) {
@@ -108,6 +110,8 @@ export class Builds {
     this.cells.clear(); this.cols.clear(); const n = BLOCKS.map(() => [])
     for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]); if (this.cells.has(k)) continue; this.cells.set(k, { t: b[3], o }); n[b[3]].push(b); if (BLOCKS[b[3]].plant) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1]) }
     this.count = this.cells.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
+    // The top of each column, for the map.
+    const top = new Map(); for (const [k, c] of this.cells) { const cc = Math.floor(k / 32), y = k % 32, t = top.get(cc); if (!t || t[1] < y) top.set(cc, [c.t, y]) } this.tops = [...top].map(([cc, [t]]) => [Math.floor(cc / 1024) - 512, (cc % 1024) - 512, TINT[t]]); this.version = (this.version || 0) + 1
     n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } list.forEach((b, j) => m.setMatrixAt(j, M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.instanceMatrix.needsUpdate = true })
   }
   at(x, y, z) { return this.cells.get(key(x, y, z)) }

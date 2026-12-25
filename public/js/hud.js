@@ -31,10 +31,11 @@ export class MiniMap {
   // Asking the page how big something is can be slow, so the size is noted when it changes.
   room(cv) { if (!cv.box) { cv.box = [cv.clientWidth, cv.clientHeight]; new ResizeObserver(() => { cv.box = [cv.clientWidth, cv.clientHeight] }).observe(cv) } return cv.box }
   draw(cv, x, z, yaw, span, dots, job) {
-    const [w, h] = this.room(cv); if (!w) return; const key = [x, z, this.mx ?? 0, this.mz ?? 0, yaw * 25, ...dots.flatMap(p => [p.x, p.z, p.c]), job?.x, job?.z, w].map(v => v?.toFixed ? v.toFixed(1) : v).join(); if (this.seen.get(cv) === key) return; this.seen.set(cv, key)
+    const [w, h] = this.room(cv); if (!w) return; const key = [x, z, this.mx ?? 0, this.mz ?? 0, yaw * 25, this.blocks?.version || 0, ...dots.flatMap(p => [p.x, p.z, p.c]), job?.x, job?.z, w].map(v => v?.toFixed ? v.toFixed(1) : v).join(); if (this.seen.get(cv) === key) return; this.seen.set(cv, key)
     const d = Math.min(2, devicePixelRatio); if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d) } const g = cv.getContext('2d'), k = w / span, at = (a, b) => [(a - x) * k + w / 2, (b - z) * k + h / 2], [ox, oy] = at(-HALF, -HALF)
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#33312e'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(this.sheet(k, d, span > 600 ? 9 : 8), ox * d, oy * d); g.setTransform(d, 0, 0, d, 0, 0)
     if (job) { let [a, b] = at(job.x, job.z); a = clamp(a, 12, w - 12); b = clamp(b, 12, h - 12); g.fillStyle = '#ffd23c'; g.strokeStyle = '#1b1a19'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(a, b - 9); g.lineTo(a + 8, b); g.lineTo(a, b + 9); g.lineTo(a - 8, b); g.closePath(); g.stroke(); g.fill() }
+    if (this.blocks?.tops?.length) { const s = Math.max(1.6, k); for (const [bx, bz, c] of this.blocks.tops) { const [a, b] = at(bx + .5, bz + .5); if (a < -s || b < -s || a > w + s || b > h + s) continue; g.fillStyle = c; g.fillRect(a - s / 2, b - s / 2, s, s) } }
     for (const p of dots) { let [a, b] = at(p.x, p.z); a = clamp(a, 7, w - 7); b = clamp(b, 7, h - 7); g.fillStyle = p.c; g.strokeStyle = '#1b1a19'; g.lineWidth = 2; g.beginPath(); g.arc(a, b, 5.5, 0, 7); g.stroke(); g.fill() }
     const me = at(this.mx ?? x, this.mz ?? z); g.save(); g.translate(...me); g.rotate(-yaw); g.fillStyle = '#fff'; g.strokeStyle = '#1b1a19'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.stroke(); g.fill(); g.restore()
   }
