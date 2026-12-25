@@ -96,13 +96,16 @@ export const BLOCKS = [
   { k: 'wcoal', n: 'Charcoal wool', paint: wool('#4a4644', '#3a3634', '#5a5654'), snd: 'soft' },
   // Furniture for a study room of your own: tables join into a long desk, and a chair faces the way you look as you put it down.
   { k: 'table', n: 'Walnut table', paint: woodBoards(['#5a3a22', '#4f321d', '#63412a', '#553620'], '#3b2414', '#2e1c10'), shape: 'table', h: .95, table: true },
-  ...[0, 1, 2, 3].map(r => ({ k: 'chair' + r, n: 'Maple chair', paint: planks, shape: 'chair', h: .5, rot: r, hide: r > 0 })),
+  ...[0, 1, 2, 3].map(r => ({ k: 'chair' + r, n: 'Maple chair', paint: planks, shape: 'chair', h: .5, rot: r, turn: 0, hide: r > 0 })),
   // Smoke from a hearth rises out of the top of a chimney built straight over it.
   { k: 'hearth', n: 'Stone hearth', paint: hearth, glow: true, hot: true, snd: 'stone' },
   { k: 'window', n: 'Window', paint: windowPane, glass: true },
   { k: 'sbrick', n: 'Stone bricks', paint: stoneBricks, snd: 'stone' },
   { k: 'lights', n: 'Fairy lights', paint: lights, cross: true, glow: true, hot: true, snd: 'glass' },
   { k: 'gift', n: 'Gift box', paint: gift, snd: 'soft' },
+  // Stairs rise away from you as you put them down: walk up them a half step at a time, or line a roof with them.
+  ...[0, 1, 2, 3].map(r => ({ k: 'pstair' + r, n: 'Maple stairs', paint: planks, shape: 'stairs', h: .5, rot: r, turn: Math.PI, stairs: true, hide: r > 0 })),
+  ...[0, 1, 2, 3].map(r => ({ k: 'tstair' + r, n: 'Roof tile stairs', paint: tile, shape: 'stairs', h: .5, rot: r, turn: Math.PI, stairs: true, snd: 'stone', hide: r > 0 })),
 ]
 // What each sort sounds like when it goes down: [pitch, sharpness, length, loudness, filter].
 export const SND = { wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
@@ -110,9 +113,11 @@ for (const b of BLOCKS) b.snd ||= b.glass || b.glow ? 'glass' : /gold|bloom/.tes
 export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant, DOOR = BLOCKS.findIndex(b => b.k === 'door'), FENCE = BLOCKS.findIndex(b => b.k === 'fence')
 // Which kind a door half turns into for a given way of facing, and which kind stands for it in the box and the hotbar.
 export const CHAIR = BLOCKS.findIndex(b => b.k === 'chair0'), HEARTH = BLOCKS.findIndex(b => b.k === 'hearth')
-export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? CHAIR : isPlant(t) ? t - BLOCKS[t].stage : t
-// A chair turned to face the way you are looking: put it down in front of a desk and it faces the desk.
-export const chairFor = (t, yaw) => BLOCKS[t]?.rot !== undefined ? CHAIR + ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4 : t
+export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot : isPlant(t) ? t - BLOCKS[t].stage : t
+// Turned for someone looking along yaw: a chair faces the way you look (put it in front of a desk and it faces the desk), stairs rise away from you.
+export const chairFor = (t, yaw) => BLOCKS[t]?.rot !== undefined ? t - BLOCKS[t].rot + ((Math.round((yaw + BLOCKS[t].turn) / (Math.PI / 2)) % 4) + 4) % 4 : t
+// Which way each turn of stairs rises.
+const RISE = [[0, 1], [1, 0], [0, -1], [-1, 0]]
 const solid = (t) => !BLOCKS[t].plant && !BLOCKS[t].door && !BLOCKS[t].cross
 // Rugs lie under things: a rug and a block can share a cell.
 export const isFlat = (t) => (BLOCKS[t]?.h || 1) < .1
@@ -127,6 +132,7 @@ export const TINT = canvases.map(c => { const d = c.getContext('2d').getImageDat
 export function icon(i, size = 48) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), t = canvases[BLOCKS[i].plant && BLOCKS[i].plant !== 'tree' ? i - BLOCKS[i].stage + 2 : i], s = size / 48; g.imageSmoothingEnabled = false
   if (BLOCKS[i].door) { g.drawImage(canvases[i + 2], 13 * s, 2 * s, 22 * s, 22 * s); g.drawImage(canvases[i], 13 * s, 24 * s, 22 * s, 22 * s); return c }
+  if (BLOCKS[i].stairs) { g.fillStyle = '#2e1c10'; g.fillRect(5 * s, 23 * s, 38 * s, 21 * s); g.fillRect(23 * s, 5 * s, 20 * s, 20 * s); g.drawImage(t, 6 * s, 24 * s, 36 * s, 19 * s); g.drawImage(t, 24 * s, 6 * s, 18 * s, 18 * s); return c }
   if (BLOCKS[i].shape) { const P = BLOCKS[i].table ? [[2, 12, 44, 6], [20, 18, 8, 22], [12, 40, 24, 4]] : [[12, 2, 6, 40], [12, 22, 26, 6], [32, 22, 6, 18], [12, 26, 4, 16]], dark = BLOCKS[i].table ? '#2e1c10' : '#6e4826', light = BLOCKS[i].table ? '#5a3a22' : '#b9814a'; g.fillStyle = dark; for (const [x, y, w, h] of P) g.fillRect((x - 1) * s, (y - 1) * s, (w + 2) * s, (h + 2) * s); g.fillStyle = light; for (const [x, y, w, h] of P) g.fillRect(x * s, y * s, w * s, h * s); return c }
   if (BLOCKS[i].fence) { g.fillStyle = '#6e4826'; for (const [x, y, w, h] of [[9, 4, 8, 40], [31, 4, 8, 40], [4, 13, 40, 7], [4, 27, 40, 7]]) g.fillRect(x * s, y * s, w * s, h * s); g.fillStyle = '#b9814a'; for (const [x, y, w, h] of [[10, 5, 6, 38], [32, 5, 6, 38], [5, 14, 38, 5], [5, 28, 38, 5]]) g.fillRect(x * s, y * s, w * s, h * s); return c }
   if (BLOCKS[i].h) { const h = BLOCKS[i].h, dr = 24 * (1 - h); for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 4 + dr], 0], [[1.25, .625, 0, 1.375 * h, 4, 14 + dr], .18], [[1.25, -.625, 0, 1.375 * h, 24, 24 + dr], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } } return c }
@@ -161,7 +167,8 @@ function boxes(list) {
 }
 const DOORG = boxes([[1, 1, .14, .5, .5, .5]]), POSTG = boxes([[.25, 1, .25, .5, .5, .5]]), RAILG = boxes([[1, .12, .09, 1, .4, .5], [1, .12, .09, 1, .78, .5]])
 const SHAPES = { chair: boxes([[.76, .1, .76, .5, .45, .5], [.1, .4, .1, .17, .2, .17], [.1, .4, .1, .83, .2, .17], [.1, .4, .1, .17, .2, .83], [.1, .4, .1, .83, .2, .83], [.76, .62, .1, .5, .81, .83]]),
-  table: boxes([[1, .1, 1, .5, .9, .5], [.16, .85, .16, .5, .425, .5], [.56, .06, .56, .5, .03, .5]]) }
+  table: boxes([[1, .1, 1, .5, .9, .5], [.16, .85, .16, .5, .425, .5], [.56, .06, .56, .5, .03, .5]]),
+  stairs: boxes([[1, .5, 1, .5, .25, .5], [1, .5, .5, .5, .75, .75]]) }
 const geoOf = (b) => b.plant || b.cross ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.shape ? SHAPES[b.shape] : b.h ? slab(b.h) : GEO
 // Two panes crossing corner to corner, lit from above so both sides look alike.
 const CROSS = (() => { const g = new THREE.BufferGeometry(), a = .08, b = .92, p = [a, 0, a, b, 0, b, b, 1, b, a, 1, a, a, 0, b, b, 0, a, b, 1, a, a, 1, b]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); return g })()
@@ -181,7 +188,7 @@ class Smoke {
 }
 export class Builds {
   constructor(scene) {
-    this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.flats = new Map(); this.cols = new Map(); this.count = 0
+    this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.flats = new Map(); this.cols = new Map(); this.stairs = new Map(); this.count = 0
     this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant || b.cross ? .5 : 0, side: b.glass || b.plant || b.cross ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.hot ? -2.4 : b.glow ? 1.6 : 0 })) })
     this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []; this.hearths = []; this.fireNear = 0; this.smoke = new Smoke(scene); this.blocked = (x, y, z) => { const c = this.cells.get(key(Math.floor(x), Math.floor(y), Math.floor(z))); return !!c && solid(c.t) }
     // Where a block would go, and the block you would break.
@@ -195,8 +202,8 @@ export class Builds {
   // Someone's whole list of blocks, or null when they leave. 'me' is you.
   set(owner, list, name) { if (list?.length) this.owners.set(owner, list); else this.owners.delete(owner); if (name) this.names.set(owner, name); this.rebuild() }
   rebuild() {
-    this.cells.clear(); this.flats.clear(); this.cols.clear(); const n = BLOCKS.map(() => [])
-    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]), store = isFlat(b[3]) ? this.flats : this.cells; if (store.has(k)) continue; store.set(k, { t: b[3], o }); n[b[3]].push(b); if (!solid(b[3])) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1], b[1] + heightOf(b[3])) }
+    this.cells.clear(); this.flats.clear(); this.cols.clear(); this.stairs.clear(); const n = BLOCKS.map(() => [])
+    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]), store = isFlat(b[3]) ? this.flats : this.cells; if (store.has(k)) continue; store.set(k, { t: b[3], o }); n[b[3]].push(b); if (!solid(b[3])) continue; const c = col(b[0], b[2]); if (BLOCKS[b[3]].stairs) { if (!this.stairs.has(c)) this.stairs.set(c, []); this.stairs.get(c).push(b[1], BLOCKS[b[3]].rot); continue } if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1], b[1] + heightOf(b[3])) }
     this.count = this.cells.size + this.flats.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && !BLOCKS[c.t].cross && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
     // The top of each column, for the map.
     const top = new Map(); for (const [k, c] of [...this.flats, ...this.cells]) { const cc = Math.floor(k / 32), y = k % 32, t = top.get(cc); if (!t || t[1] < y) top.set(cc, [c.t, y]) } this.tops = [...top].map(([cc, [t]]) => [Math.floor(cc / 1024) - 512, (cc % 1024) - 512, TINT[t]]); this.version = (this.version || 0) + 1
@@ -229,12 +236,16 @@ export class Builds {
   free(x, y, z, t) { return !(isFlat(t) ? this.flats : this.cells).has(key(x, y, z)) }
   // The highest block top under a circle of radius r at height y or a little above, or -Infinity.
   floor(x, z, y, r) {
-    let top = -Infinity; for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) { const c = this.cols.get(col(i, j)); if (c) for (let k = 1; k < c.length; k += 2) if (c[k] <= y + .6 && c[k] > top) top = c[k] }
+    let top = -Infinity; for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++) for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) { const c = this.cols.get(col(i, j)); if (c) for (let k = 1; k < c.length; k += 2) if (c[k] <= y + .6 && c[k] > top) top = c[k]
+      // Stairs: the low step covers the cell, the high step only its back half.
+      const s = this.stairs.get(col(i, j)); if (s) for (let k = 0; k < s.length; k += 2) { const lo = s[k] + .5, hi = s[k] + 1, [rx, rz] = RISE[s[k + 1]]; if (lo <= y + .6 && lo > top) top = lo
+        if (hi <= y + .6 && hi > top && x + r > i + (rx > 0 ? .5 : 0) && x - r < i + (rx < 0 ? .5 : 1) && z + r > j + (rz > 0 ? .5 : 0) && z - r < j + (rz < 0 ? .5 : 1)) top = hi } }
     return top
   }
   // Pushes p out of any block beside it at height y. Blocks under the feet and over the head do not count.
   push(p, r, y) {
-    const cx = Math.floor(p.x), cz = Math.floor(p.z); for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) { const c = this.cols.get(col(i, j)); if (c) for (let k = 0; k < c.length; k += 2) if (c[k + 1] > y + .55 && c[k] < y + 1.6) outOfBox(p, r, i + .5, j + .5, 1, 0, .5, .5) }
+    const cx = Math.floor(p.x), cz = Math.floor(p.z); for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) { const c = this.cols.get(col(i, j)); if (c) for (let k = 0; k < c.length; k += 2) if (c[k + 1] > y + .55 && c[k] < y + 1.6) outOfBox(p, r, i + .5, j + .5, 1, 0, .5, .5)
+      const s = this.stairs.get(col(i, j)); if (s) for (let k = 0; k < s.length; k += 2) { const y0 = s[k], [rx, rz] = RISE[s[k + 1]]; if (y0 >= y + 1.6) continue; if (y0 + .5 > y + .55) outOfBox(p, r, i + .5, j + .5, 1, 0, .5, .5); else if (y0 + 1 > y + .55) outOfBox(p, r, i + .5 + rx * .25, j + .5 + rz * .25, rx, rz, .25, .5) } }
   }
   // Steps through the grid along a ray. Returns the first block or the ground it meets, and the cell just before it.
   ray(o, d, max, solidOnly) {
