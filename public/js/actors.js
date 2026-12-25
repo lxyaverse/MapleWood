@@ -36,13 +36,22 @@ export class Actor {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.renderOrder = 10; s.userData.until = performance.now() + 6500; this.root.add(s)
   }
   // A pet that trots after you: '', 'cat', 'fox' or 'bunny'.
-  setPet(k) { if ((k || '') === (this.petKind || '')) return; this.petKind = k || ''; this.pet?.removeFromParent(); this.pet = null; if (k && HELD[k]) { this.pet = new THREE.Mesh(geo(k, HELD[k]), this.stuff); this.pet.castShadow = true; this.pet.scale.setScalar(1.7); this.pet.userData = { snap: true, hop: 0 }; this.scene.add(this.pet) } }
+  setPet(k) { if ((k || '') === (this.petKind || '')) return; this.petKind = k || ''; this.pet?.removeFromParent(); this.pet = null; this.petLabel = null; if (k && HELD[k]) { this.pet = new THREE.Mesh(geo(k, HELD[k]), this.stuff); this.pet.castShadow = true; this.pet.scale.setScalar(1.7); this.pet.userData = { snap: true, hop: 0 }; this.scene.add(this.pet) } }
+  // A small name tag over the pet, and hearts when someone pets it.
+  setPetName(n) { n = n || ''; if (n === this.petLabel) return; this.petLabel = n; this.petTag?.material.map.dispose(); this.petTag?.material.dispose(); this.petTag?.removeFromParent(); this.petTag = null; if (n && this.pet) { this.petTag = word(n, 'rgba(30,22,18,.7)', '#ffe9c9'); this.petTag.scale.set(.5, .16, 1); this.petTag.position.y = .62; this.pet.add(this.petTag) } }
+  petHearts() { if (!this.pet) return; const h = this.hearts || (this.hearts = word('♥ ♥', 'rgba(0,0,0,0)', '#ff6b8b')); h.scale.set(.42, .14, 1); this.pet.add(h); h.position.y = .7; h.userData.t = 1.6; h.material.opacity = 1 }
   petStep(dt, s) {
-    const p = this.pet; if (!p) return; p.visible = this.root.visible && !s.frozen; const u = p.userData, side = s.sit ? 1.05 : .95, back = s.sit ? .35 : -.15
+    const p = this.pet; if (!p) return; p.visible = this.root.visible && !s.frozen; const u = p.userData, side = s.sit ? 1.3 : .95, back = s.sit ? -.1 : -.15
     const tx = s.x + Math.sin(s.yaw) * back + Math.cos(s.yaw) * side, tz = s.z + Math.cos(s.yaw) * back - Math.sin(s.yaw) * side, dx = tx - p.position.x, dz = tz - p.position.z, d = Math.hypot(dx, dz)
     if (u.snap || d > 9) { p.position.set(tx, s.y > .3 && !s.sit ? s.y : 0, tz); p.rotation.y = s.yaw; u.snap = false; return }
+    // Indoors, a seated owner's pet hops up and curls up on the table beside them.
+    if (s.sit && this.petOnTable) { const r = this.root.position, sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), k = Math.min(1, dt * 5), ty = r.y + .31
+      p.position.x += (r.x - sy * .5 + cy * .42 - p.position.x) * k; p.position.z += (r.z - cy * .5 - sy * .42 - p.position.z) * k; p.position.y += (ty - p.position.y) * k
+      p.rotation.y += angle(s.yaw + 1.2 - p.rotation.y) * k; u.idle = (u.idle || 0) + dt; u.lie = (u.lie || 0) + (1 - (u.lie || 0)) * Math.min(1, dt * 2); p.scale.set(1.05, 1.05 * (1 - u.lie * .4), 1.05 * (1 + u.lie * .12)); u.table = true; return }
+    if (u.table) { u.table = false; u.snap = true }
     const go = d > .25 ? Math.min(d, Math.max(2.2, d * 3.2) * dt) : 0; if (go) { p.position.x += dx / d * go; p.position.z += dz / d * go; p.rotation.y += angle(Math.atan2(-dx, -dz) - p.rotation.y) * Math.min(1, dt * 10) } else p.rotation.y += angle(s.yaw - p.rotation.y) * Math.min(1, dt * 3)
     u.idle = go ? 0 : (u.idle || 0) + dt; const rest = s.sit && u.idle > 1.5; u.lie = (u.lie || 0) + ((rest ? 1 : 0) - (u.lie || 0)) * Math.min(1, dt * 3); p.scale.set(1.7, 1.7 * (1 - u.lie * .4), 1.7 * (1 + u.lie * .12)); if (!go && !rest && u.idle > 2) p.rotation.y += Math.sin(u.idle * .9) * dt * .6;
+    const h = this.hearts; if (h?.parent) { h.userData.t -= dt; h.position.y = .7 + (1.6 - h.userData.t) * .25; h.material.opacity = Math.min(1, h.userData.t); if (h.userData.t <= 0) h.removeFromParent() }
     u.hop += go ? dt * (this.petKind === 'bunny' ? 9 : 14) : 0; p.position.y = (s.y > .3 && !s.sit ? s.y : 0) + (go ? Math.abs(Math.sin(u.hop)) * (this.petKind === 'bunny' ? .14 : .04) : 0)
   }
   remove() { this.pet?.removeFromParent(); this.scene.remove(this.root); this.body.skeleton.dispose(); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose() } }
@@ -66,4 +75,14 @@ export class Puffs {
   add(x, y, z, vx, vy, vz, size = .3, life = 1) { const i = this.i = (this.i + 1) % this.n; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.l[i * 2] = life; this.l[i * 2 + 1] = size }
   burst(x, y, z, n, s, size) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, r = Math.random() * s; this.add(x, y, z, Math.cos(a) * r, Math.random() * s, Math.sin(a) * r, size * (.6 + Math.random() * .8), .5 + Math.random() * .5) } }
   update(dt) { const { p, v, l, n } = this, d = Math.exp(-dt * 1.6); for (let i = 0; i < n; i++) { if (l[i * 2] <= 0) continue; l[i * 2] -= dt * .95; const j = i * 3; v[j + 1] -= 6.5 * dt; v[j] *= d; v[j + 2] *= d; p[j] += v[j] * dt; p[j + 1] = Math.max(.05, p[j + 1] + v[j + 1] * dt); p[j + 2] += v[j + 2] * dt } this.m.geometry.attributes.position.needsUpdate = this.m.geometry.attributes.l.needsUpdate = true }
+}
+
+// A text sprite, used for pet names and hearts.
+function word(text, bg, fg) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d')
+  g.font = '700 44px system-ui, sans-serif'; const w = Math.min(248, g.measureText(text).width + 36)
+  if (bg !== 'rgba(0,0,0,0)') { g.fillStyle = bg; g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 64, 32); g.fill() }
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 42)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.renderOrder = 5; return sp
 }

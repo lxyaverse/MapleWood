@@ -97,6 +97,8 @@
   <div id="yt"></div><p>Your song: <a id="songlink" target="_blank" rel="noopener"><span id="song"></span></a></p></dialog>
 <dialog id="d-goal" aria-labelledby="h-goal"><h2 id="h-goal">What are you working on?</h2><button class="x">Close</button>
   <form id="goalform"><input id="goal" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Chapter 4, an essay draft, flashcards" aria-label="What you are working on"><p>Friends in your city see it next to your name while you focus. Leave it empty to keep it to yourself.</p><button type="submit">Save</button></form></dialog>
+<dialog id="d-petname" aria-labelledby="h-petname"><h2 id="h-petname">Name your pet</h2><button class="x">Close</button>
+  <form id="petform"><input id="petname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Maple, Biscuit, Mochi" aria-label="Your pet's name"><p>Everyone in your city sees the name over your pet. Leave it empty for no name.</p><button type="submit">Save</button></form></dialog>
 <dialog id="d-cities" aria-labelledby="h-cities"><h2 id="h-cities">Cities</h2><button class="x">Close</button><p>Every city is the same autumn forest town, with its own people in it. Join one, or make a new one and send its code to your friends.</p><button type="button" id="city-new">Make a new city</button><div id="citylist"></div></dialog>
 <dialog id="d-week" aria-labelledby="h-week"><h2 id="h-week">Your study week</h2><button class="x">Close</button><p id="weeknote"></p><ol id="weekbars"></ol></dialog>
 <dialog id="d-help" aria-labelledby="h-help"><h2 id="h-help">How it works</h2><button class="x">Close</button>
@@ -108,7 +110,7 @@
   <li>Walk in with <b>E</b>, sit down in any free chair with <b>E</b>, then press <b>E</b> again. Pick 25, 50 or 90 minutes, or no timer. Study music starts.</li>
   <li>The clock runs while you sit. Get up and it waits for you. Every focused minute pays $1.</li>
   <li>When the break starts, go outside and walk: through Bryant Park, past the big tree at Rockefeller Center, or to another café. A real break pays $3. When it ends, the light shows the way back to your seat.</li>
-  <li><b>Study together:</b> when a friend in your city starts a timer, you get a note. Sit down, press <b>E</b> and pick <b>Study with</b> their name to share the same minutes and the same break.</li></ol>
+  <li><b>Study together:</b> when a friend in your city starts a timer, you get a note. Sit down, press <b>E</b> and pick <b>Study with</b> their name to share the same minutes and the same break. Every minute together pays 50 cents more.</li></ol>
   <h3>Where to go</h3>
   <ul><li><b>14 cafés</b>: a seat to study in, a fire to sit by, and a Christmas menu.</li>
   <li><b>The Public Library and 3 bookshops</b>: long reading tables, quiet, and books to read in a chair.</li>
@@ -124,7 +126,7 @@
   <h3>Ways to earn</h3>
   <p>Studying and real breaks, errands around the city (deliveries, groceries for a neighbour, library books), shifts behind a café counter, putting library books back, stocking supermarket shelves. The cozy bar slowly drops while you are outside: a warm room, a seat by the fire or a hot drink fills it again.</p>
   <h3 id="h-keys">Keys</h3>
-  <dl><dt>? or Ctrl + /</dt><dd>Show these keys, any time</dd><dt>W A S D</dt><dd>Walk. Hold Shift to run</dd><dt>Mouse</dt><dd>Look around</dd><dt>E</dt><dd>Go in, sit down, order, take, pay. Sitting in a café or library: start the focus timer</dd><dt>G</dt><dd>Daily goals, top studiers today and your to-do list</dd><dt>F</dt><dd>Sit on the nearest free chair or bench, or stand up again</dd><dt>Click</dt><dd>Look around</dd><dt>I</dt><dd>Your bag: take out your laptop (studying pays more with it open), drink a coffee to go, or adopt a pet that follows you</dd><dt>Q</dt><dd>Eat something from your pocket</dd><dt>Space, H</dt><dd>Jump, wave</dd><dt>N</dt><dd>Ask for a different errand</dd><dt>P, M, R</dt><dd>Places, map, radio</dd><dt>T</dt><dd>Chat</dd><dt>Esc</dt><dd>Free the mouse</dd></dl>
+  <dl><dt>? or Ctrl + /</dt><dd>Show these keys, any time</dd><dt>W A S D</dt><dd>Walk. Hold Shift to run</dd><dt>Mouse</dt><dd>Look around</dd><dt>E</dt><dd>Go in, sit down, order, take, pay. Sitting in a café or library: start the focus timer</dd><dt>G</dt><dd>Daily goals, top studiers today and your to-do list</dd><dt>F</dt><dd>Sit on the nearest free chair or bench, or stand up again</dd><dt>Click</dt><dd>Look around</dd><dt>I</dt><dd>Your bag: take out your laptop (studying pays more with it open), drink a coffee to go, or adopt a pet that follows you</dd><dt>C</dt><dd>Pet your pet</dd><dt>Q</dt><dd>Eat something from your pocket</dd><dt>Space, H</dt><dd>Jump, wave</dd><dt>N</dt><dd>Ask for a different errand</dd><dt>P, M, R</dt><dd>Places, map, radio</dd><dt>T</dt><dd>Chat</dd><dt>Esc</dt><dd>Free the mouse</dd></dl>
   <p>To leave the city, open this guide and press Leave city at the top. You go back to the first screen, where All cities lists every city to join or make.</p>
   
   <label for="quality">Graphics<select id="quality"><option value="2">High</option><option value="1">Medium</option><option value="0">Low</option></select></label></dialog>
