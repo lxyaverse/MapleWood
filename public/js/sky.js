@@ -32,14 +32,18 @@ export class Sky {
     this.scene = scene; this.fog = scene.fog = new THREE.FogExp2('#fff', .003)
     this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.castShadow = quality > 0; const s = this.sun.shadow; s.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); Object.assign(s.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 10, far: 620 }); s.bias = -.0006; s.normalBias = .35
     this.fill = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(this.sun, this.sun.target, this.fill)
-    this.u = { top: { value: C('#000') }, low: { value: C('#000') }, sunC: { value: C('#000') }, dir: { value: new THREE.Vector3() }, storm: { value: 0 }, night: U.uNight, time: U.uTime, tNoise: U.tNoise }
+    this.u = { top: { value: C('#000') }, low: { value: C('#000') }, sunC: { value: C('#000') }, dir: { value: new THREE.Vector3() }, storm: { value: 0 }, shoot: { value: new THREE.Vector4(0, 0, 1, -99) }, night: U.uNight, time: U.uTime, tNoise: U.tNoise }
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
       vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 top, low, sunC, dir; uniform float storm, night, time; uniform sampler2D tNoise;
+      fragmentShader: `varying vec3 d; uniform vec3 top, low, sunC, dir; uniform vec4 shoot; uniform float storm, night, time; uniform sampler2D tNoise;
         void main(){ vec3 v = normalize(d); float y = max(v.y, 0.); vec3 c = mix(low, top, pow(smoothstep(0., .75, y), .62));
-          float s = max(dot(v, normalize(dir)), 0.); vec3 sd = normalize(dir), st = normalize(cross(sd, vec3(0., 1., 0.)) + vec3(1e-4)), sb = cross(st, sd); vec2 sq = abs(vec2(dot(v, st), dot(v, sb))); c += sunC * (pow(s, 7.) * .28 + step(max(sq.x, sq.y), .045) * step(0., dot(v, sd)) * 1.3) * (1. - night * .75);
+          float s = max(dot(v, normalize(dir)), 0.); vec3 sd = normalize(dir), st = normalize(cross(sd, vec3(0., 1., 0.)) + vec3(1e-4)), sb = cross(st, sd); vec2 sq = abs(vec2(dot(v, st), dot(v, sb))); float disk = step(max(sq.x, sq.y), .045) * step(0., dot(v, sd)); c += sunC * (pow(s, 7.) * .28 + disk * 1.3) * (1. - night * .75);
+          // By night the same square is a blocky moon with a few darker patches.
+          vec2 mp = floor(vec2(dot(v, st), dot(v, sb)) * 100.); c = mix(c, vec3(.9, .91, .88) - step(.76, fract(sin(dot(mp, vec2(12.9, 78.2))) * 43758.5)) * .1, disk * smoothstep(.75, 1., night));
           vec2 p = floor(v.xz / (v.y + .22) * 7. + vec2(time * .02, 0.)) / 7.; float cl = textureLod(tNoise, p * .11, 0.).r * .65 + textureLod(tNoise, p * .31, 0.).g * .35;
           c = mix(c, mix(low, sunC, .18) * 1.12 + .04, step(.56, cl) * smoothstep(.02, .3, y) * .7);
+          float ph = (time - shoot.w) / 1.3; if (ph > 0. && ph < 1.) { vec2 a = vec2(atan(v.z, v.x), asin(clamp(v.y, -1., 1.))), dr = normalize(vec2(shoot.z, -.55)), ab = dr * .15, q = a - shoot.xy - dr * ph * .5 + ab; q.x = mod(q.x + 3.14159, 6.28318) - 3.14159; float ca = cos(a.y); q.x *= ca; ab.x *= ca; float tt = clamp(dot(q, ab) / dot(ab, ab), 0., 1.);
+            c += vec3(1., .94, .82) * smoothstep(.003, .0, length(q - ab * tt)) * tt * tt * sin(ph * 3.14159) * 2. * smoothstep(.6, .9, night) * (1. - step(.56, cl) * .55); }
           c += step(.9975, fract(sin(dot(floor(v.xz / (v.y + .4) * 190.), vec2(12.9, 78.2))) * 43758.5)) * smoothstep(.8, 1., night) * smoothstep(.5, .35, cl) * y;
           gl_FragColor = vec4(mix(c, low, storm * .8), 1.);
 #include <tonemapping_fragment>
@@ -74,6 +78,9 @@ export class Sky {
     this.fog.color.copy(u.low.value).lerp(u.top.value, .12); this.fog.density = (lerp(.0026, .0195, w.storm) + (w.fall > .5 ? .0007 : 0)) * (1 - (w.calm || 0) * .45) + (w.snow || 0) * .002; if (w.snow) this.fog.color.lerp(WHITE, w.snow * .3); this.fu.snowy.value = w.snow || 0; this.fu.bloom.value = w.bloom || 0; U.uSky.value.copy(u.low.value).lerp(u.top.value, .45)
     const g = 6; focus = { x: Math.round(focus.x / g) * g, z: Math.round(focus.z / g) * g }; this.sun.target.position.set(focus.x, 0, focus.z); this.sun.position.copy(u.dir.value); this.sun.position.y = Math.max(.24, this.sun.position.y); this.sun.position.normalize().multiplyScalar(330).add(this.sun.target.position)
     this.dome.position.copy(cam.position); const wind = lerp(.9, 11, w.storm); this.fu.off.value.x += wind * dt; this.fu.off.value.z += wind * .35 * dt; this.fu.off.value.y -= lerp(lerp(1.5, 4.5, w.storm), 1.1, w.snow || 0) * dt
-    this.fu.amt.value += (clamp(w.fall * .5, .06, 1) - this.fu.amt.value) * Math.min(1, dt); this.snow.geometry.setDrawRange(0, Math.ceil(this.snow.geometry.attributes.position.count * this.fu.amt.value)); this.fu.px.value = height; this.fu.col.value.set('#fff').lerp(this.fog.color, .2).multiplyScalar(lerp(1, .8, night)); this.night = night
+    this.fu.amt.value += (clamp(w.fall * .5, .06, 1) - this.fu.amt.value) * Math.min(1, dt); this.snow.geometry.setDrawRange(0, Math.ceil(this.snow.geometry.attributes.position.count * this.fu.amt.value)); this.fu.px.value = height
+    // Now and then on a clear night, a shooting star a little above where you are looking.
+    const now = U.uTime.value; if (night > .85 && w.storm < .2 && !w.snow) { if (!this.shootAt || this.shootAt - now > 120) this.shootAt = now + 15 + Math.random() * 25; else if (now > this.shootAt) { this.shootAt = now + 30 + Math.random() * 60; const f = cam.getWorldDirection(this.dirV ||= new THREE.Vector3()); this.u.shoot.value.set(Math.atan2(f.z, f.x) + (Math.random() - .5) * .8, clamp(Math.asin(f.y) + .28 + Math.random() * .12, .2, 1.1), Math.random() < .5 ? 1 : -1, now); this.onshoot?.() } } else this.shootAt = 0
+    this.fu.col.value.set('#fff').lerp(this.fog.color, .2).multiplyScalar(lerp(1, .8, night)); this.night = night
   }
 }

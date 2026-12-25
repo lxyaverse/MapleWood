@@ -1,4 +1,5 @@
-// Wild animals around you: ducks with their ducklings on the river, deer grazing in the woods and rabbits in the grass.
+// Wild animals around you: ducks with their ducklings on the river, deer grazing in the woods, rabbits in the grass,
+// and butterflies by day that visit the flowers people plant.
 // Each player sees their own; they live near you, and anything left far behind comes back somewhere ahead.
 import * as THREE from 'three'
 import { K, angle } from './config.js'
@@ -16,6 +17,10 @@ const deer = () => { const k = new Kit().box(.36, .34, .8, '#a8703f', 0, .84, 0)
 const rabbit = () => new Kit().box(.22, .2, .3, '#9c7a58', 0, .14, 0).box(.18, .17, .17, '#a5825f', 0, .28, -.17).box(.05, .2, .04, '#9c7a58', -.05, .46, -.15).box(.05, .2, .04, '#9c7a58', .05, .46, -.15)
   .box(.03, .14, .01, '#d9b0a0', -.05, .46, -.172).box(.03, .14, .01, '#d9b0a0', .05, .46, -.172).box(.035, .035, .01, '#1d1a18', -.05, .31, -.257).box(.035, .035, .01, '#1d1a18', .05, .31, -.257).box(.1, .1, .08, '#f4ece0', 0, .2, .17).build()
 
+const wing = (c1, c2, s) => new Kit().box(.15, .008, .11, c1, s * .085, 0, -.025).box(.11, .008, .085, c2, s * .07, 0, .075).box(.035, .01, .035, '#2a2420', s * .13, 0, -.06).build()
+const WINGS = [['#e8892a', '#c9641a'], ['#f4f0e6', '#e2dccd'], ['#6a9ad8', '#4a78b8'], ['#f2d34a', '#ddb526']]
+// Blossom blocks and flowering crops: butterflies stop on these.
+const FLOWER = new Set([4, 20, 21, 23, 24, 26, 27])
 const near = (a, x, z) => Math.hypot(a.x - x, a.z - z)
 export class Wild {
   constructor(scene, city, ground, build) {
@@ -27,6 +32,29 @@ export class Wild {
     for (let i = 0; i < 5; i++) { const mom = add('duck', 1.5, { water: true }); let lead = mom; for (let j = 0, n = 2 + (i % 3); j < n; j++) lead = add('duckling', 1.45, { water: true, follow: lead }) }
     for (let i = 0; i < 6; i++) add('deer', 1.05, { shy: 9 })
     for (let i = 0; i < 10; i++) add('rabbit', 1.35, { shy: 6, hop: true })
+    const body = new Kit().box(.03, .03, .15, '#2a2420', 0, 0, 0).build(), WG = WINGS.map(([a, b]) => [wing(a, b, -1), wing(a, b, 1)]); this.flies = []
+    for (let i = 0; i < 9; i++) { const g = new THREE.Group(), l = new THREE.Mesh(WG[i % 4][0], mat), r = new THREE.Mesh(WG[i % 4][1], mat); g.add(new THREE.Mesh(body, mat), l, r); g.scale.setScalar(1.15); g.visible = false; scene.add(g); this.flies.push({ g, l, r, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, home: false, rest: 0, to: 0, ph: Math.random() * 9, yaw: 0, sp: .9 + Math.random() * .6 }) }
+  }
+  // A spot over grass r0 to r1 m from you, or null.
+  air(px, pz, r0, r1) { for (let i = 0; i < 20; i++) { const r = r0 + Math.random() * (r1 - r0), an = Math.random() * 6.283, x = px + Math.cos(an) * r, z = pz + Math.sin(an) * r; if (this.dry(x, z)) return [x, z] } return null }
+  // The nearest flower block within 9 m with open air above it.
+  flower(x, z) { let best = null, bd = 9; for (const list of this.build.owners.values()) for (const b of list) if (FLOWER.has(b[3])) { const d = Math.hypot(b[0] + .5 - x, b[2] + .5 - z); if (d < bd && !this.build.at(b[0], b[1] + 1, b[2])) { bd = d; best = b } } return best }
+  base(x, z) { return Math.max(this.ground(x, z), this.build.floor(x, z, 60, .1)) }
+  flutter(dt, me, day) {
+    for (const f of this.flies) {
+      const g = f.g, dp = Math.hypot(f.x - me.x, f.z - me.z); if (!day) { g.visible = f.home = false; continue }
+      if (!f.home || dp > 32) { const s = this.air(me.x, me.z, f.home ? 14 : 4, 20); if (!s) { g.visible = false; continue } f.home = true; f.x = f.tx = s[0]; f.z = f.tz = s[1]; f.y = f.ty = this.base(f.x, f.z) + .7 + Math.random() * 1.2; f.rest = 0; f.to = 0 }
+      g.visible = dp < 40; f.ph += dt; if (!g.visible) continue
+      const dx = f.tx - f.x, dy = f.ty - f.y, dz = f.tz - f.z, l = Math.hypot(dx, dy, dz)
+      if (f.rest > 0) { f.rest -= dt; if (dp < 1.5 && me.speed > .5) f.rest = 0 }
+      else if (l < .2) {
+        // There: settle on the flower for a few seconds, or drift on to somewhere close by.
+        if (f.to === 1) { f.rest = 3 + Math.random() * 6; f.to = 2 }
+        else { const fl = Math.random() < .4 && this.flower(f.x, f.z); if (fl) { f.tx = fl[0] + .5 + (Math.random() - .5) * .2; f.tz = fl[2] + .5 + (Math.random() - .5) * .2; f.ty = fl[1] + (fl[3] === 4 ? 1.03 : .74); f.to = 1 } else { const an = Math.random() * 6.283, r = 1.5 + Math.random() * 3; let x = f.x + Math.cos(an) * r, z = f.z + Math.sin(an) * r; if (Math.hypot(x - me.x, z - me.z) > 22) { x = f.x + (me.x - f.x) * .35; z = f.z + (me.z - f.z) * .35 } f.tx = x; f.tz = z; f.ty = this.base(x, z) + .5 + Math.random() * 1.6; f.to = 0 } }
+      } else { const s = Math.min(l, f.sp * dt); f.x += dx / l * s; f.y += dy / l * s + (f.to === 1 && l < .6 ? 0 : Math.sin(f.ph * 9) * dt * .9); f.z += dz / l * s; if (Math.abs(dx) + Math.abs(dz) > .05) f.yaw += Math.max(-dt * 5, Math.min(dt * 5, angle(Math.atan2(-dx, -dz) - f.yaw))) }
+      const a = f.rest > 0 ? 1.2 + Math.sin(f.ph * 1.7) * .28 : .3 + Math.sin(f.ph * 26) * .85; f.l.rotation.z = -a; f.r.rotation.z = a
+      g.position.set(f.x, f.y, f.z); g.rotation.set(0, f.yaw, 0)
+    }
   }
   wet(x, z) { for (const w of this.water) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && inside(w.p, x, z)) return true; return false }
   // Somewhere an animal of this sort can stand, 30 to 95 m from you, or null.
@@ -46,7 +74,8 @@ export class Wild {
     return n
   }
   ok(a, x, z) { return a.water ? this.wet(x, z) : this.dry(x, z) }
-  update(dt, t, me, quick) {
+  update(dt, t, me, quick, night = 0) {
+    this.flutter(dt, me, night < .55)
     if (t > this.checkAt) { this.checkAt = t + 1.5
       // Anything far behind you comes back nearby; ducklings go with their mother.
       for (const a of this.list) if (!a.follow && (!a.home || near(a, me.x, me.z) > 125)) { const s = this.spot(a, me.x, me.z); a.home = !!s; if (s) { a.x = a.tx = s[0]; a.z = a.tz = s[1]; a.wait = Math.random() * 3; for (const b of this.list) if (b.follow) { let l = b.follow; while (l.follow) l = l.follow; if (l === a) { b.x = a.x; b.z = a.z + .5; b.home = true } } } }
