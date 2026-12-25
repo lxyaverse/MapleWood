@@ -82,6 +82,8 @@ export const HELD = {
   cup: () => new Kit().cyl(.05, .04, .13, '#f1efe9', 0, -.54, -.1).cyl(.052, .046, .05, '#a8452f', 0, -.54, -.1).cyl(.052, .052, .015, '#2b2622', 0, -.47, -.1).build(),
   bag: () => new Kit().box(.3, .34, .2, '#b58a5c', 0, -.82, 0).box(.2, .1, .03, '#8a6642', 0, -.61, 0).ball(.07, '#6b9450', .06, -.62, .03).cyl(.03, .035, .22, '#dba869', -.07, -.62, 0, .2).build(),
   laptop: () => new Kit().box(.34, .022, .24, '#3a3d42', 0, -.56, -.16).box(.34, .22, .016, '#3a3d42', 0, -.45, -.28, -.35).box(.31, .19, .006, '#9fc3e8', 0, -.45, -.27, -.35).build(),
+  // The laptop is never carried: it sits open in front of you, on the table or your lap, while you are seated.
+  desk: () => new Kit().box(.36, .022, .25, '#3a3d42', 0, .3, -.44).box(.36, .23, .016, '#3a3d42', 0, .41, -.57, .25).box(.33, .2, .006, '#9fc3e8', 0, .41, -.56, .25).build(),
   book: () => new Kit().box(.2, .28, .04, '#8c3f2c', 0, -.56, -.1, -.9).box(.18, .26, .03, '#efe6d3', 0, -.545, -.115, -.9).build(),
 }
 // One mesh per pedestrian for the crowd; the legs swing in the vertex shader.

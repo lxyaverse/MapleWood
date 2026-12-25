@@ -179,7 +179,7 @@ function control(dt) {
 }
 // Winter is cold, but it only ever slows you a little. A warm room, a fire or a hot drink puts it right.
 function warmth(dt) {
-  me.hot = Math.max(0, me.hot - dt); if (me.hold === 'cup' && ((me.cupT = (me.cupT || 0) + dt) > 4 || !me.hot)) { me.hold = ''; me.cupT = 0 } const was = me.warm; me.warm = clamp(me.warm + dt * (inn ? me.seat ? .16 : .08 : me.hot ? .05 : -(1 + sky.weather.storm * 1.6) / 330 * (save.hat ? .67 : 1)), 0, 1); if (was >= .25 && me.warm < .25) hud.say('You are getting chilly. A hot drink or a seat inside makes you cozy again.')
+  me.hot = Math.max(0, me.hot - dt); if (me.hold === 'laptop' && !me.seat) me.hold = ''; if (me.hold === 'cup' && ((me.cupT = (me.cupT || 0) + dt) > 4 || !me.hot)) { me.hold = ''; me.cupT = 0 } const was = me.warm; me.warm = clamp(me.warm + dt * (inn ? me.seat ? .16 : .08 : me.hot ? .05 : -(1 + sky.weather.storm * 1.6) / 330 * (save.hat ? .67 : 1)), 0, 1); if (was >= .25 && me.warm < .25) hud.say('You are getting chilly. A hot drink or a seat inside makes you cozy again.')
 }
 // ---- Going in and out ----------------------------------------------------------------------------------------
 const fade = (on) => { $('fade').classList.toggle('on', on); return new Promise(r => setTimeout(r, calm ? 0 : 190)) }
@@ -216,7 +216,7 @@ function sitKey() {
   if (inn) { let d = 2.6, k = -1; inn.plan.seats.forEach((q, i) => { const e = Math.hypot(q.x - me.x, q.z - me.z); if (e < d && !taken(i)) { d = e; k = i } }); if (k >= 0) sitDown(k); else hud.say('No free seat nearby. Walk up to a chair.'); return }
   let d = 3.5, best = null; for (const b of props.park.benches) { const e = Math.hypot(b.x - me.x, b.z - me.z); if (e < d && !benchTaken(b)) { d = e; best = b } } if (best) sitBench(best); else hud.say('No bench nearby. Find one in a park, or sit inside a café or the library.')
 }
-function standUp() { const q = me.seat; me.seat = null; if (q.out) { me.x = q.out.x; me.z = q.out.z } me.y = 0 }
+function standUp() { const q = me.seat; me.seat = null; if (me.hold === 'laptop') { me.hold = ''; hud.say('You close your laptop and put it in your bag.') } if (q.out) { me.x = q.out.x; me.z = q.out.z } me.y = 0 }
 
 // ---- What is within reach ------------------------------------------------------------------------------------
 // Fills in `near`: what E does now, and the words for it.
@@ -342,8 +342,8 @@ function studyHere() {
 // The bag: a laptop to work on and coffee to go. Take one out and you carry it; others see it in your hand.
 function bag() {
   const b = save.bag, out = me.hold === 'laptop', sat = seated()
-  show('Your bag', `You have $${Math.floor(save.cash)}. ${out ? 'Your laptop is out.' : 'Take your laptop out, then sit down in a café, a library or on a park bench.'} Studying with it open pays $1.50 a minute instead of $1.`, [
-    { name: 'Laptop', what: out ? sat ? 'Open on your lap. Start the focus timer from the seat' : 'In your hands. Sit down anywhere to work on it' : 'Your own, always in the bag', label: out ? 'Put away' : 'Take out', do: () => { if (out) { me.hold = ''; hud.say('Laptop back in the bag.') } else { if (me.hold === 'book') hud.say('You put the book back for later.'); me.hold = 'laptop'; audio.pop(700, 1, .08, .12); hud.say(sat ? 'You open your laptop. Press E to start the focus timer.' : 'Laptop out. Find a seat and get to work.') } bag() } },
+  show('Your bag', `You have $${Math.floor(save.cash)}. ${out ? 'Your laptop is out.' : 'Sit down in a café, a library or on a park bench, then open your laptop on the table.'} Studying with it open pays $1.50 a minute instead of $1.`, [
+    { name: 'Laptop', what: out ? sat ? 'Open on your lap. Start the focus timer from the seat' : 'Open on the table in front of you' : 'Your own, always in the bag', label: out ? 'Put away' : 'Take out', do: () => { if (out) { me.hold = ''; hud.say('Laptop back in the bag.') } else if (!me.seat) { hud.say('Sit down first, at a table or on a bench, then open your laptop there.') } else { if (me.hold === 'book') hud.say('You put the book back for later.'); me.hold = 'laptop'; audio.pop(700, 1, .08, .12); hud.say(sat ? 'You open your laptop. Press E to start the focus timer.' : 'Laptop open.') } bag() } },
     { name: `Coffee to go${b.coffee ? ` (${b.coffee})` : ''}`, what: b.coffee ? 'Still hot. Cozy for four minutes, and a little quicker on your feet' : 'None left. Any café sells coffee to go', label: 'Drink', off: !b.coffee, do: sip },
     ...(b.cups || []).map((c, i) => ({ name: c.n, what: `Bought earlier. Cozy for ${Math.max(1, Math.round(c.warm / 60))} minutes${c.quick ? ', and quicker on your feet' : ''}`, label: 'Drink', do: () => { drinkCup(i); bag() } })),
     ...(b.warmers ? [{ name: `Hand warmers (${b.warmers})`, what: 'Ten cozy minutes', label: 'Use', do: () => { warmers(); bag() } }] : []),
