@@ -2,7 +2,7 @@
 // The server fills in the list below: every file with its fingerprint. A new version fetches only the files that changed.
 const FILES = /* FILES */ {}
 const CACHE = 'snow-day', FONTS = 'snow-day-fonts', key = (n) => new URL(`${n}?v=${FILES[n]}`, self.registration.scope).href
-const nameOf = (u) => { const p = decodeURIComponent(u.pathname.slice(new URL(self.registration.scope).pathname.length)); return p === '' ? 'index.html' : p === 'study' ? 'study.html' : p }
+const nameOf = (u) => { const p = decodeURIComponent(u.pathname.slice(new URL(self.registration.scope).pathname.length)); return p === '' ? 'index.html' : p }
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(CACHE); if (!Object.keys(FILES).length) throw new Error('no file list')

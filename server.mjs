@@ -15,7 +15,9 @@ const server = http.createServer((req, res) => {
   let p
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { res.writeHead(400).end(); return }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.peers.size, 0) })); return }
-  const file = path.join(ROOT, p === '/' ? 'index.html' : p === '/study' ? 'study.html' : p)
+  // Studying happens in the game now: sit down in any café or library. The old study page sends you there.
+  if (p === '/study' || p === '/study.html') { res.writeHead(302, { location: '/', 'cache-control': 'no-cache' }).end(); return }
+  const file = path.join(ROOT, p === '/' ? 'index.html' : p)
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403).end(); return }
   files.send(req, res, file)
 })
