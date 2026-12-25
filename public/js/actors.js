@@ -19,11 +19,21 @@ export class Actor {
   hold(k) { if (k === this.holding) return; this.holding = k; this.held?.removeFromParent(); this.held = null; if (k === 'laptop') { this.held = new THREE.Mesh(geo('desk', HELD.desk), this.stuff); this.root.add(this.held) } else if (k) { this.held = new THREE.Mesh(geo(k, HELD[k]), this.stuff); this.body.userData.ar.add(this.held) } }
   // s: { x, y, z, yaw, speed, frozen, shovel, aim, sit, wave, hold }
   update(dt, s, t) {
-    const r = this.root, b = this.body, u = b.userData; r.position.set(s.x, s.y, s.z); r.rotation.y = s.yaw; if (this.tag) this.tag.position.y = 2.5 - this.sitting * .4; this.man.visible = !!s.frozen; b.visible = !s.frozen; if (this.throwT > 0) this.throwT -= dt * 2.6; this.hold(s.shovel ? 'shovel' : s.hold || '')
+    const r = this.root, b = this.body, u = b.userData; r.position.set(s.x, s.y, s.z); r.rotation.y = s.yaw; if (this.tag) this.tag.position.y = 2.5 - this.sitting * .4; if (this.bubble) { const b = this.bubble, left = b.userData.until - performance.now(), k = this.tag ? this.tag.scale.x / 1.9 : 1; if (left <= 0) { b.removeFromParent(); b.material.map.dispose(); b.material.dispose(); this.bubble = null } else { b.material.opacity = Math.min(1, left / 600); b.scale.set(2.4 * k, .75 * k, 1); b.position.y = 2.5 - this.sitting * .4 + .62 * k } } this.man.visible = !!s.frozen; b.visible = !s.frozen; if (this.throwT > 0) this.throwT -= dt * 2.6; this.hold(s.shovel ? 'shovel' : s.hold || '')
     this.sitting += ((s.sit ? 1 : 0) - this.sitting) * Math.min(1, dt * 9); const q = this.sitting; this.phase += Math.abs(s.speed) * dt * 2.6; const a = s.sit ? 0 : clamp(Math.abs(s.speed) / 4, 0, 1), k = Math.sin(this.phase) * a
     u.l.rotation.x = k * .85 + q * 1.5; u.r.rotation.x = -k * .85 + q * 1.5; u.al.rotation.x = -k * .8 + q * .7; u.ar.rotation.x = k * .8 + q * .7; u.ar.rotation.z = 0; b.position.y = Math.abs(Math.cos(this.phase)) * .05 * a - q * .66; b.rotation.x = -a * .1
     if (this.holding === 'laptop') { this.held.visible = q > .6; u.al.rotation.x = u.ar.rotation.x = .7 + q * .5 + Math.sin(t * 13) * .04 } else if (this.holding === 'cup' || this.holding === 'book') u.ar.rotation.x = 1.05 + k * .1 + (this.holding === 'cup' && Math.sin(t * .8 + s.x) > .93 ? .6 : 0); if (s.shovel) { u.al.rotation.x = u.ar.rotation.x = .75 + Math.sin(t * 9) * .4; b.rotation.x = -.3 }
     if (s.wave) { u.ar.rotation.x = 2.9; u.ar.rotation.z = Math.sin(t * 11) * .45 } if (this.throwT > 0) u.ar.rotation.x = this.throwT > .6 ? lerp(3.1, 2.4, (1 - this.throwT) / .4) : 1.1 * this.throwT / .6; else if (s.aim) u.ar.rotation.x = 2.9
+  }
+  // A speech bubble over the head for a few seconds after someone writes in chat.
+  say(text) {
+    this.bubble?.removeFromParent(); this.bubble?.material.map.dispose(); this.bubble?.material.dispose()
+    const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d'); g.font = '600 34px Overpass, Arial, sans-serif'
+    const words = String(text).split(/\s+/), lines = ['']; for (const w of words) { const t = lines.at(-1) ? lines.at(-1) + ' ' + w : w; if (g.measureText(t).width > 440 && lines.at(-1)) { if (lines.length === 2) { lines[1] += '…'; break } lines.push(w) } else lines[lines.length - 1] = t }
+    const w = Math.min(480, Math.max(...lines.map(l => g.measureText(l).width)) + 48), h = lines.length * 44 + 28
+    g.fillStyle = 'rgba(250,247,240,.95)'; g.beginPath(); g.roundRect(256 - w / 2, 8, w, h, 22); g.fill(); g.beginPath(); g.moveTo(244, 8 + h); g.lineTo(256, 8 + h + 16); g.lineTo(268, 8 + h); g.fill()
+    g.fillStyle = '#2a2420'; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((l, i) => g.fillText(l, 256, 8 + 14 + 22 + i * 44))
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.renderOrder = 10; s.userData.until = performance.now() + 6500; this.root.add(s)
   }
   remove() { this.scene.remove(this.root); this.body.skeleton.dispose(); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose() } }
 }

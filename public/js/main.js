@@ -195,7 +195,7 @@ const taken = (i) => inn.plan.taken.has(i) || [...people.values()].some(a => a.s
 function sitDown(i) { const q = inn.plan.seats[i]; me.seat = q; me.x = q.x; me.z = q.z; me.yaw = q.yaw; me.y = q.y; me.hop = 0; me.vx = me.vz = 0; if (me.hold === 'book') { save.read++; hud.say(`You settle in with ${me.book}.`) } else if (me.hold === 'laptop') { hud.say('You open your laptop. Press E to start the focus timer.') } else if (q.fire) hud.say('The fire is lovely.') }
 // Park benches: sit outside, watch the city, and study if you like. Getting cold is the price of the view.
 const benchTaken = (b) => [...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - b.x, a.s.z - b.z) < .5)
-function sitBench(b) { me.seat = { x: b.x, z: b.z, y: .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = .55; me.hop = 0; me.vx = me.vz = 0; hud.say(me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. A little chilly, though: a hot drink or hand warmers help.`) }
+function sitBench(b) { goal('bench'); me.seat = { x: b.x, z: b.z, y: .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = .55; me.hop = 0; me.vx = me.vz = 0; hud.say(me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. A little chilly, though: a hot drink or hand warmers help.`) }
 const benchDesk = () => me.seat?.bench ? { n: me.seat.bench.park, x: me.seat.out.x, z: me.seat.out.z, i: -1 } : null
 // The holiday market in Bryant Park.
 function stall(s) {
@@ -281,7 +281,7 @@ music.mix = { fire: 0, wind: 0, street: 0, cafe: 0 }; music.vol = .55
 { const f = save.focus && typeof save.focus === 'object' ? save.focus : {}; save.focus = { total: num(f.total, 0, 1e7) | 0, days: f.days && typeof f.days === 'object' ? f.days : {} }; if (!STYLES[save.style] && save.style !== 'off') save.style = 'beats' }
 let desk = null, aired = false, parked = false, wasUp = false
 const F = new Focus(null, {
-  minute() { const d = dayKey(); save.focus.days[d] = (save.focus.days[d] || 0) + 1; save.focus.total++; earn(me.hold === 'laptop' ? 1.5 : 1) },
+  minute() { const d = dayKey(); save.focus.days[d] = (save.focus.days[d] || 0) + 1; save.focus.total++; earn(me.hold === 'laptop' ? 1.5 : 1); goal('study'); if (me.hold === 'laptop') goal('laptop'); net.set({ mt: save.focus.days[d] }) },
   done(kind, min, rest) {
     music.chime(kind); if (kind === 'focus') { aired = parked = false; hud.big(`${min} ${min === 1 ? 'minute' : 'minutes'} focused`, `That paid $${min}. Now a ${rest} minute break: go for a walk outside.`) }
     else { hud.big('Break is over', `Head back to ${desk ? desk.n : 'a café or library'} and sit down.`); if (desk && me.place !== desk.i) way = desk }
@@ -351,14 +351,14 @@ function bag() {
     ...(save.snacks ? [{ name: `Snacks (${save.snacks})`, what: 'From the cafés and stalls. Warms you a little', label: 'Eat', do: () => { eat(); bag() } }] : []),
   ])
 }
-function pack(c, more = '') { const b = save.bag; b.cups = [...(b.cups || []), c].slice(-12); store.set(save); hud.say(`${c.n}, in your bag.${more} ${coarse ? 'Tap Bag' : 'Press I'} to drink it.`) }
+function pack(c, more = '') { goal('drink'); const b = save.bag; b.cups = [...(b.cups || []), c].slice(-12); store.set(save); hud.say(`${c.n}, in your bag.${more} ${coarse ? 'Tap Bag' : 'Press I'} to drink it.`) }
 function drinkCup(i) { const b = save.bag, c = b.cups?.[i]; if (!c || me.frozen) return; b.cups.splice(i, 1); me.warm = c.warm >= 60 ? 1 : Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, c.warm); if (c.quick) me.quick = Math.max(me.quick, c.quick); if (me.hold !== 'laptop') { me.hold = 'cup'; me.cupT = 0 } audio.sip(); store.set(save); hud.say(`${c.n}. Cozy for ${Math.max(1, Math.round(c.warm / 60))} minutes.`) }
 function warmers() { const b = save.bag; if (!b.warmers || me.frozen) return; b.warmers--; me.hot = Math.max(me.hot, 600); me.warm = Math.min(1, me.warm + .3); store.set(save); hud.say('Hand warmers on. Ten cozy minutes.') }
 function sip() { const b = save.bag; if (!b.coffee || me.frozen) return; b.coffee--; me.warm = Math.min(1, me.warm + .5); me.hot = Math.max(me.hot, 240); me.quick = Math.max(me.quick, 60); if (me.hold !== 'laptop') { me.hold = 'cup'; me.cupT = 0 } audio.sip(); store.set(save); hud.say(b.coffee ? `Coffee from your bag. ${b.coffee} left.` : 'Coffee from your bag. That was the last one.'); if ($('d-offer').open) bag() }
 function eat() { if (!save.snacks || me.frozen) return; save.snacks--; me.warm = Math.min(1, me.warm + .4); audio.pop(1300, 1, .1, .12); hud.say(save.snacks ? `That helps. ${save.snacks} left.` : 'That helps. That was the last one.') }
 function wave() { if (me.frozen) return; me.wave = 1.4; audio.hello() }
 function errand(ev) {
-  if (!ev) return; if (ev.done) { earn(ev.pay); save.jobs++; audio.cash(); hud.big('$' + ev.pay, ev.done.kind === 'dig' ? `The door at ${ev.done.dest} is clear` : ev.done.steps.at(-1).place ? 'All done' : `Delivered to ${ev.done.dest}`); store.set(save) } else if (ev.next) { audio.cash(); hud.say(ev.next.text + '.') } else if (ev.fresh) { audio.hello(); hud.say(`New errand: ${ev.fresh.title}. $${ev.fresh.pay}`) }
+  if (!ev) return; if (ev.done) { earn(ev.pay); save.jobs++; audio.cash(); goal('errand'); hud.big('$' + ev.pay, ev.done.kind === 'dig' ? `The door at ${ev.done.dest} is clear` : ev.done.steps.at(-1).place ? 'All done' : `Delivered to ${ev.done.dest}`); store.set(save) } else if (ev.next) { audio.cash(); hud.say(ev.next.text + '.') } else if (ev.fresh) { audio.hello(); hud.say(`New errand: ${ev.fresh.title}. $${ev.fresh.pay}`) }
 }
 
 // ---- Snowballs and snowmen -----------------------------------------------------------------------------------
@@ -403,7 +403,7 @@ function others(dt, t) {
     a.s = q; const here = q.place === me.place; a.actor.root.visible = here; if (here) { inn ? a.actor.moveTo(inn.scene, indoorBody, indoor) : a.actor.moveTo(scene); a.actor.update(dt, q, t) } const d = here ? Math.hypot(q.x - me.x, q.z - me.z) : 999; a.actor.tag.material.opacity = clamp(1.6 - d / 320, 0, 1); a.actor.tag.scale.set(inn ? .95 : 1.9, inn ? .2 : .4, 1)
     const ev = (k, f) => { const v = s[k]; if (!Array.isArray(v)) return; if (a.seen[k] !== v) { const old = a.seen[k]; a.seen[k] = v; if (!a.first) f(v, Array.isArray(old) ? old : null) } }
     ev('b', (v) => { for (const b of v.slice(-4)) if (Array.isArray(b) && b.length === 7 && b.every(Number.isFinite) && b[0] > (a.ball || 0)) { a.ball = b[0]; if (!q.place && Math.hypot(b[1] - q.x, b[3] - q.z) < 14 && Math.hypot(b[4], b[5], b[6]) < 34) { launch(b, id); a.actor.throwT = 1 } } })
-    ev('m', (v) => { const m = str(v[1], 100); if (m) hud.say(m, a.actor.name, a.actor.color) }); ev('hb', (v) => { if (v[1] === net.id) { save.hits++; earn(v[2] ? 10 : 2); hud.say(v[2] ? `You buried ${a.actor.name} in leaves. $10` : `Hit ${a.actor.name}. $2`); audio.cash() } }); if (q.wave && !a.waved && d < 40) audio.hello(); a.waved = q.wave
+    ev('m', (v) => { const m = str(v[1], 100); if (m) { hud.say(m, a.actor.name, a.actor.color); a.actor.say(m) } }); ev('hb', (v) => { if (v[1] === net.id) { save.hits++; earn(v[2] ? 10 : 2); hud.say(v[2] ? `You buried ${a.actor.name} in leaves. $10` : `Hit ${a.actor.name}. $2`); audio.cash() } }); if (q.wave && !a.waved && d < 40) audio.hello(); a.waved = q.wave
     a.first = false
   }
 }
@@ -472,7 +472,7 @@ function play(dt, now, t) {
     hud.frame({ warm: me.warm, feel: me.hot ? 'Cozy from your drink' : me.warm > .7 ? 'Cozy' : me.warm > .4 ? 'Comfy' : me.warm > .25 ? 'A bit chilly' : 'Chilly', weather: w.soon ? `Wind in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: e + '\nI  Bag' + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
     // The map changes slowly, so it is drawn a few times a second and not at all while something covers it.
     if (turn++ % 2 === 0) { const dots = [...people.values()].filter(a => a.s).map(a => { const p = places[a.s.place - 1] || a.s; return { x: p.x, z: p.z, c: a.actor.color } }), goal = inn ? null : to; map.mx = map.mz = undefined; map.draw($('mini'), ox, oz, me.yaw, 300, dots, goal); if ($('d-map').open) { map.mx = ox; map.mz = oz; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, goal) } } hud.caps[0].tick(.08) }
-  if (now > playersAt) { playersAt = now + 1000; const note = (g) => Array.isArray(g) && g[0] === 2 ? (g[1] ? `studying: ${str(g[1], 40)}` : 'studying') : g === 1 ? 'on a break' : '', l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), me: true, note: note(F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]) }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)), note: note(net.peers.get(id)?.s.g) }))].sort((a, b) => b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
+  if (now > playersAt) { playersAt = now + 1000; const today = save.focus.days[dayKey()] || 0, note = (g) => Array.isArray(g) && g[0] === 2 ? (g[1] ? `studying: ${str(g[1], 40)}` : 'studying') : g === 1 ? 'on a break' : '', l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), mins: today, me: true, note: note(F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]) }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)), mins: num(net.peers.get(id)?.s.mt, 0, 1440) | 0, note: note(net.peers.get(id)?.s.g) }))].sort((a, b) => b.mins - a.mins || b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
 }
 let saves = 0
 function point(j) { const e = $('point'); if (!j) { e.style.opacity = 0; return } T.set(j.x, j.y ?? 3, j.z).project(camera); const back = T.z > 1; let x = T.x, y = T.y; if (back) { x = -x; y = -1 } const off = back || Math.abs(x) > .9 || Math.abs(y) > .85; if (!off) { e.style.opacity = 0; return } const m = Math.max(Math.abs(x) / .86, Math.abs(y) / .7); x /= m; y /= m; e.style.opacity = 1; e.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px) rotate(${Math.atan2(x * innerWidth, y * innerHeight)}rad)` }
@@ -523,14 +523,15 @@ function wire() {
   addEventListener('keydown', (e) => {
     if (((e.ctrlKey || e.metaKey) && (e.code === 'Slash' || e.key === '/')) || (e.key === '?' && !typing())) { e.preventDefault(); return keysHelp() }
     if (typing() || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; if (/^(Arrow|Space|Tab)/.test(c)) e.preventDefault(); if (e.repeat) return; input.keys.add(c)
-    if (c === 'KeyF') sitKey(); else if (c === 'KeyE') use(); else if (c === 'KeyH') wave(); else if (c === 'KeyQ') eat(); else if (c === 'KeyI') bag(); else if (c === 'KeyN') newJob(); else if (c === 'KeyP') open('d-places'); else if (c === 'KeyM') open('d-map'); else if (c === 'KeyR') open('d-radio'); else if (c === 'KeyT' || c === 'Enter') { e.preventDefault(); release(); $('chat').hidden = false; $('msg').focus() } else if (c === 'KeyX') act(true)
+    if (c === 'KeyG') { goalsDialog(); open('d-goals') } else if (c === 'KeyF') sitKey(); else if (c === 'KeyE') use(); else if (c === 'KeyH') wave(); else if (c === 'KeyQ') eat(); else if (c === 'KeyI') bag(); else if (c === 'KeyN') newJob(); else if (c === 'KeyP') open('d-places'); else if (c === 'KeyM') open('d-map'); else if (c === 'KeyR') open('d-radio'); else if (c === 'KeyT' || c === 'Enter') { e.preventDefault(); release(); $('chat').hidden = false; $('msg').focus() } else if (c === 'KeyX') act(true)
   })
   addEventListener('keyup', (e) => { input.keys.delete(e.code); if (e.code === 'KeyF') input.shovel = false; if (e.code === 'KeyX' && !inn) act(false) }); addEventListener('blur', () => { input.keys.clear(); input.shovel = false; input.aim = 0 })
-  const close = () => { $('msg').value = ''; $('chat').hidden = true; $('view').focus() }; $('chat').addEventListener('submit', (e) => { e.preventDefault(); const m = str($('msg').value, 100); if (m) { net.set({ m: [++chatSeq, m] }); hud.say(m, save.name, COLORS[save.color]) } close() }); $('msg').addEventListener('keydown', (e) => { if (e.key === 'Escape') close() }); $('msg').addEventListener('blur', () => { $('chat').hidden = true })
+  const close = () => { $('msg').value = ''; $('chat').hidden = true; $('view').focus() }; $('chat').addEventListener('submit', (e) => { e.preventDefault(); const m = str($('msg').value, 100); if (m) { net.set({ m: [++chatSeq, m] }); hud.say(m, save.name, COLORS[save.color]); me.actor.say(m); goal('chat') } close() }); $('msg').addEventListener('keydown', (e) => { if (e.key === 'Escape') close() }); $('msg').addEventListener('blur', () => { $('chat').hidden = true })
   const turn = (dx, dy, k) => { cam.yaw -= dx * k; cam.pitch = clamp(cam.pitch + dy * k * .8, -.55, 1.15) }; let drag = null
   view.addEventListener('pointerdown', (e) => { if (!playing) return; view.focus(); if (e.pointerType === 'mouse') { if (document.pointerLockElement !== view) { try { view.requestPointerLock()?.catch?.(() => {}) } catch { } drag = [e.clientX, e.clientY] } if (e.button === 0 && !inn) act(true) } else { drag = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId) } })
   addEventListener('pointermove', (e) => { if (!playing) return; if (document.pointerLockElement === view) turn(e.movementX, e.movementY, .0023); else if (drag) { turn(e.clientX - drag[0], e.clientY - drag[1], .0052); drag = [e.clientX, e.clientY] } }); addEventListener('pointerup', (e) => { drag = null; if (e.pointerType === 'mouse' && playing && input.aim) act(false) })
   view.addEventListener('contextmenu', e => e.preventDefault())
+  $('b-goals').onclick = (e) => { e.currentTarget.blur(); goalsDialog(); open('d-goals') }; $('todo-form').onsubmit = (e) => { e.preventDefault(); const t = str($('todo-in').value, 80).trim(); if (t && save.todo.length < 15) { save.todo.push({ t, d: 0 }); $('todo-in').value = ''; store.set(save); goalsDialog() } }
   $('b-admin').onclick = (e) => { e.currentTarget.blur(); adminList(); open('d-admin') }; $('ad-here').onclick = () => announce(false); $('ad-all').onclick = () => announce(true)
   for (const k of ['places', 'map', 'radio', 'help']) $('b-' + k).onclick = (e) => { e.currentTarget.blur(); open('d-' + k) }; $('b-study').onclick = (e) => { e.currentTarget.blur(); studyHere() }; for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => view.focus())
   for (const k of ['own', 'yt', 'off']) $('r-' + k).onclick = () => station(k);  $('r-mute').onclick = (e) => { audio.mute(!audio.muted); const sa = document.querySelector('#yt audio'); if (sa) sa.muted = audio.muted; e.currentTarget.textContent = audio.muted ? 'Unmute' : 'Mute everything' }; $('quality').value = String(quality); $('quality').onchange = (e) => { save.quality = Number(e.target.value); store.set(save); location.reload() }
@@ -552,4 +553,33 @@ async function cityChange(c, to) {
   save.cities = save.cities.flatMap(x => x.c !== c ? [x] : to ? [{ ...x, c: to }] : []); if (save.code === c) save.code = to || 'welcome'; store.set(save)
   if ($('code').value === c) { $('code').value = to || 'welcome'; $('code').dispatchEvent(new Event('input')) }
   status(to ? `${c} is now called ${to}.` : `${c} is deleted. Nobody can go there until the server restarts.`); await openCities(); cityDialog()
+}
+
+// ---- Daily goals and your to-do list -------------------------------------------------------------------------
+// Three goals a day, the same for everyone on that date. Each pays $15, and all three a $20 bonus.
+const GOALS = {
+  study: (n) => ({ say: `Study for ${n} minutes`, n }), errand: (n) => ({ say: `Finish ${n} ${n === 1 ? 'errand' : 'errands'}`, n }), drink: (n) => ({ say: `Buy ${n} ${n === 1 ? 'drink' : 'drinks'} for your bag`, n }),
+  bench: () => ({ say: 'Sit on a park bench', n: 1 }), laptop: (n) => ({ say: `Study ${n} minutes with your laptop open`, n }), chat: () => ({ say: 'Say hello in chat', n: 1 }),
+}
+const GOAL_SIZES = { study: [15, 25, 40], errand: [1, 2, 3], drink: [1, 2], bench: [1], laptop: [10, 20], chat: [1] }
+function todays() {
+  const d = dayKey(); if (save.daily?.d !== d) save.daily = { d, p: {}, paid: [], bonus: false }
+  let h = 0; for (const ch of d) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  const kinds = Object.keys(GOALS), pick = []; while (pick.length < 3) { h = (h * 1103515245 + 12345) >>> 0; const k = kinds[h % kinds.length]; if (!pick.includes(k)) pick.push(k) }
+  return pick.map((k, i) => { const sz = GOAL_SIZES[k]; return { k, ...GOALS[k](sz[(h >> (i * 3)) % sz.length]) } })
+}
+function goal(k) {
+  if (!Array.isArray(save.todo)) save.todo = []; const list = todays(), g = list.find(x => x.k === k); if (!g) return; const D = save.daily, before = D.p[k] || 0; if (before >= g.n) return
+  D.p[k] = before + 1; if (D.p[k] >= g.n && !D.paid.includes(k)) { D.paid.push(k); earn(15); audio.cash(); hud.big('Goal done: $15', g.say) }
+  if (!D.bonus && list.every(x => (D.p[x.k] || 0) >= x.n)) { D.bonus = true; earn(20); setTimeout(() => hud.big('All three goals done', 'A $20 bonus. Come back tomorrow for new ones.'), 2500) }
+  store.set(save); if ($('d-goals').open) goalsDialog()
+}
+function goalsDialog() {
+  if (!Array.isArray(save.todo)) save.todo = []; const list = todays(), D = save.daily
+  $('goal-list').replaceChildren(...list.map(g => { const li = document.createElement('li'), have = Math.min(g.n, D.p[g.k] || 0), done = have >= g.n, n = document.createElement('span'), bar = document.createElement('i'), m = document.createElement('small'); n.textContent = (done ? '✓ ' : '') + g.say; m.textContent = done ? 'Done, $15 paid' : `${have} of ${g.n}. Pays $15`; bar.style.width = `${have / g.n * 100}%`; li.className = done ? 'done' : ''; li.append(n, m, bar); return li }))
+  $('goal-bonus').textContent = D.bonus ? 'All done today. The $20 bonus is yours.' : 'Finish all three for a $20 bonus. New goals every day.'
+  const top = [{ name: save.name + ' (you)', mins: save.focus.days[dayKey()] || 0 }, ...[...people].map(([id, a]) => ({ name: a.actor.name, mins: num(net.peers.get(id)?.s.mt, 0, 1440) | 0 }))].sort((a, b) => b.mins - a.mins).slice(0, 5)
+  $('goal-top').replaceChildren(...top.map((p, i) => { const li = document.createElement('li'); li.textContent = `${i + 1}. ${p.name}: ${p.mins} min`; return li }))
+  $('todo-list').replaceChildren(...save.todo.map((x, i) => { const li = document.createElement('li'), c = document.createElement('input'), l = document.createElement('label'), x2 = document.createElement('button'); c.type = 'checkbox'; c.checked = !!x.d; c.id = 'todo-' + i; l.htmlFor = c.id; l.textContent = x.t; c.onchange = () => { x.d = c.checked ? 1 : 0; if (c.checked) audio.pop(1100, 1, .08, .12); store.set(save); goalsDialog() }; x2.type = 'button'; x2.className = 'forget'; x2.textContent = 'Remove'; x2.onclick = () => { save.todo.splice(i, 1); store.set(save); goalsDialog() }; li.className = x.d ? 'done' : ''; li.append(c, l, x2); return li }))
+  $('todo-count').textContent = save.todo.length ? `${save.todo.filter(x => x.d).length} of ${save.todo.length} done` : 'Nothing yet. Add what you want to get done today.'
 }
