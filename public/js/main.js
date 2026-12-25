@@ -409,7 +409,7 @@ function others(dt, t) {
 }
 // A bag while you carry someone's order, otherwise your drink or your book.
 const holding = () => { const j = jobs.job; return me.hold || (me.basket.length || (j && j.kind !== 'dig' && j.i > (j.kind === 'books' ? -1 : 0) && jobs.step.timed) ? j?.kind === 'books' ? 'book' : 'bag' : '') }
-let mine = null
+let mine = null, lastSky = ''
 function publish(now) {
   // With nobody else here, one word every second and a half is enough for whoever comes next.
   if (now < sendAt) return; sendAt = now + (net.peers.size ? 66 : 1500); const fl = (me.frozen ? 2 : 0) | (me.shovel ? 4 : 0) | (input.aim ? 8 : 0) | (me.seat ? 16 : 0) | (me.wave ? 32 : 0) | Math.max(0, ['', 'cup', 'book', 'bag', 'laptop'].indexOf(holding())) << 6, p = [r2(me.x), r2(me.z), r2(me.y), r2(me.yaw), r2(me.speed), me.place, fl, 0], key = p.join(); if (key === mine && now < (me.beat || 0)) return; mine = key; me.beat = now + 1500; me.seq = (me.seq + 1) % 1e6; const patch = { p: [...p, me.seq] }
@@ -465,7 +465,7 @@ function target() {
 }
 const exit = () => { const q = inn.plan.spots.at(-1); return { x: q.mx, y: 2.5, z: q.mz - .3, spot: true, out: true } }
 function play(dt, now, t) {
-  errand(jobs.update(dt, me)); const j = jobs.job, w = sky.weather, to = target(); if (w.soon && !warned) { warned = 1; hud.say('Gusty wind coming. A good time to be indoors.') } if (w.storm > .5) warned = 0
+  errand(jobs.update(dt, me)); const j = jobs.job, w = sky.weather, to = target(); if (w.soon && !warned) { warned = 1; hud.say('Gusty wind coming. A good time to be indoors.') } if (w.name !== lastSky) { const sm = lastSky && !inn && ({ 'Light snow': 'Light snow is starting to fall.', 'Clear skies': 'The sky clears.', 'Cherry blossom shower': 'Cherry blossoms drift down.', 'Falling leaves': 'Maple leaves start to fall again.' })[w.name]; if (sm) hud.say(sm); lastSky = w.name } if (w.storm > .5) warned = 0
   beacon.visible = !!to && !inn && Math.hypot(to.x - me.x, to.z - me.z) > 4; if (beacon.visible) { beacon.position.set(to.x, 0, to.z); beacon.material.uniforms.near.value = clamp((Math.hypot(to.x - camera.position.x, to.z - camera.position.z) - 6) / 40, .16, 1) } marks.visible = !!(inn && to); if (marks.visible) { marks.position.set(to.x, to.y + (calm ? 0 : Math.sin(t * 3) * .06), to.z); marks.rotation.y = t * 1.5 } if (props.star) props.star.rotation.y = t
   point(to); const ox = inn ? me.sx : me.x, oz = inn ? me.sz : me.z; if (now > whereAt) { whereAt = now + 300; me.where = city.where(ox, oz) }
   if (now > slowAt) { slowAt = now + 80; study(); reach(); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : 0); const e = me.seat ? seated() ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nF  Stand up` : 'F  Stand up' : inn ? 'E  Use what is near\nF  Sit\nM  Map' : 'F  Sit\nM  Map', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
