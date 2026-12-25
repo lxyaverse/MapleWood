@@ -1,9 +1,12 @@
-# Midtown
+# Maplewood
 
-A multiplayer study hub in a real square kilometre of snowy Manhattan, 40th to 53rd Street and
-8th to Madison Avenue. Study in a café or the library, take your breaks walking the streets and parks, and spend what
-you earn on Christmas drinks and sweets. Cafés, the library, bookshops, supermarkets and parks are all on one map;
-every other building is there to walk past but stays closed. Buildings, heights, streets, trees, signals and shop names come from OpenStreetMap.
+**Play: https://maplewood.onrender.com**
+
+A calm, blocky multiplayer study town in a golden autumn forest, laid out on the real map of Midtown Manhattan,
+40th to 53rd Street and 8th to Madison Avenue. Every café, shop, bookshop and the library is a cabin at its real spot;
+the rest is a forest of maples and cherry blossoms with a winding river and cobble paths. Study in a café or the
+library, take your breaks walking the forest paths, and spend what you earn on drinks and sweets. Places, streets and
+shop names come from OpenStreetMap; `tools/forest.mjs` turns that street map into the forest.
 
 ## Sign in with Discord
 
@@ -21,13 +24,13 @@ Sign-in turns on when the server has two settings, and is off without them (on y
 
 ## Inside Discord (an Activity)
 
-Midtown also runs inside Discord, from the Activities button in any voice channel. Everyone who opens it in the same
+Maplewood also runs inside Discord, from the Activities button in any voice channel. Everyone who opens it in the same
 channel starts in the same city, and each player's Discord profile shows what they are doing, such as "Studying at
 Gregory Coffee", with the city and how many are there. The normal website is unchanged, and never downloads Discord's SDK.
 
 To switch it on, in the Discord Developer Portal for the app:
 
-1. **Activities > URL Mappings**: set the root mapping, prefix `/`, to target `snow-day-midtown.onrender.com` (no `https://`).
+1. **Activities > URL Mappings**: set the root mapping, prefix `/`, to target `maplewood.onrender.com` (no `https://`).
 2. **Activities > Settings**: turn on Enable Activities.
 
 It needs the same `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` as sign-in. Inside Discord, the game signs in through
@@ -52,9 +55,9 @@ It reads `PORT` from the environment.
 | Key | Does |
 | --- | --- |
 | W A S D | Walk. Hold Shift to run |
-| Mouse | Look. Hold and release to throw a snowball |
+| Mouse | Look. Hold and release to toss an armful of leaves |
 | E | Go in, sit down, order, take, pay |
-| F / B | Shovel / build a snowman |
+| F / B | Rake / make a leaf pile |
 | Q | Eat something from your pocket |
 | Space, H, T | Jump, wave, chat |
 | N | Ask for a different errand |
