@@ -1,5 +1,5 @@
 // Building with blocks: nine kinds on a hotbar, a grid of whole metres, and every player's builds drawn together.
-// Each player's own blocks travel in their state as a short string, five letters a block.
+// Each player's own blocks travel in their state as a short string: five letters a block, six for the newer kinds.
 import * as THREE from 'three'
 import { dress, pictured, shade } from './materials.js'
 import { LEAVES } from './shapes.js'
@@ -36,6 +36,12 @@ const PLANTS = {
 }
 const sapling = (g, R) => { g.clearRect(0, 0, 16, 16); for (let y = 8; y < 16; y++) px(g, 7, y, '#6b4a2c'); px(g, 8, 12, '#6b4a2c'); px(g, 9, 11, '#6b4a2c'); each((x, y) => { const dx = x - 7.5, dy = y - 5.5; if (dx * dx + dy * dy * 1.3 < 18 && R() < .85) px(g, x, y, pick(R, ['#e0a531', '#f0bf45', '#c9861f', '#d07a2e'])) }) }
 const NAMES = { sun: 'Sunflower', lav: 'Lavender', berry: 'Strawberries' }, SEEDS = { sun: 'Sunflower seeds', lav: 'Lavender seeds', berry: 'Strawberry seeds' }, STAGES = ['sprout', 'growing', 'ready to pick']
+// Doors: the lower half has the handle, the upper half a little window.
+const doorBoards = (g, R) => { const tone = ['#b07a45', '#a87242', '#b8834c']; each((x, y) => px(g, x, y, x % 4 === 3 ? '#7c522c' : R() < .08 ? '#93633a' : tone[(x / 4 | 0) % 3])); g.fillStyle = '#6e4826'; g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16) }
+const doorLow = (g, R) => { doorBoards(g, R); g.fillStyle = '#6e4826'; g.fillRect(0, 15, 16, 1); g.fillRect(1, 7, 14, 1); g.fillStyle = '#d9a51f'; g.fillRect(12, 2, 2, 2); px(g, 12, 4, '#8a6a12') }
+const doorHigh = (g, R) => { doorBoards(g, R); g.fillStyle = '#6e4826'; g.fillRect(0, 0, 16, 1); g.fillRect(2, 3, 12, 7); g.fillStyle = '#bfe0ea'; g.fillRect(3, 4, 4, 5); g.fillRect(9, 4, 4, 5); px(g, 3, 4, '#eef9fc'); px(g, 9, 4, '#eef9fc'); px(g, 4, 5, '#eef9fc') }
+const rug = (a, b, c) => (g, R) => each((x, y) => { const e = Math.min(x, y, 15 - x, 15 - y); px(g, x, y, e === 0 ? c : e === 1 ? b : (x + y) % 6 === 0 || (x - y + 18) % 6 === 0 ? b : R() < .1 ? c : a) })
+const wool = (a, b, c) => (g, R) => each((x, y) => px(g, x, y, (x + (y >> 1 & 1) * 2) % 4 === 0 ? b : R() < .14 ? c : a))
 function hay(g, R) { each((x, y) => px(g, x, y, (y === 6 || y === 9) ? '#8a6a2a' : pick(R, x % 3 ? ['#d9b04a', '#e2bc58'] : ['#c89a35', '#d0a43e']))) }
 export const BLOCKS = [
   { k: 'plank', n: 'Maple planks', paint: planks },
@@ -64,13 +70,32 @@ export const BLOCKS = [
   { k: 'bslab', n: 'Brick slab', paint: brick, h: .5, snd: 'stone' },
   // A sapling grows into a small tree made of blocks while you focus.
   { k: 'sapling', n: 'Maple sapling', paint: sapling, plant: 'tree', stage: 0, snd: 'plant' },
+  // Doors swing open as anyone walks up, and never block the way. Placing one puts its upper half on top.
+  { k: 'door', n: 'Maple door', paint: doorLow, door: 'x' },
+  { k: 'doorz', n: 'Maple door', paint: doorLow, door: 'z', hide: true },
+  { k: 'doorup', n: 'Maple door, upper half', paint: doorHigh, door: 'x', up: true, hide: true },
+  { k: 'doorupz', n: 'Maple door, upper half', paint: doorHigh, door: 'z', up: true, hide: true },
+  // Rugs: flat on the floor, to walk on.
+  { k: 'rugred', n: 'Red rug', paint: rug('#a8452f', '#e0b04a', '#7d3220'), h: .0625, snd: 'soft' },
+  { k: 'rugcream', n: 'Cream rug', paint: rug('#e9dfc8', '#b5543a', '#c9bc9e'), h: .0625, snd: 'soft' },
+  { k: 'rugsage', n: 'Sage rug', paint: rug('#7f9a6a', '#e9dfc8', '#5f7a4f'), h: .0625, snd: 'soft' },
+  // A fence post joins up with the fences beside it.
+  { k: 'fence', n: 'Maple fence', paint: planks, fence: true },
+  { k: 'wcream', n: 'Cream wool', paint: wool('#ece4d2', '#d8cdb5', '#f6f0e2'), snd: 'soft' },
+  { k: 'wsage', n: 'Sage wool', paint: wool('#8faa78', '#76925f', '#a2bb8c'), snd: 'soft' },
+  { k: 'wsky', n: 'Sky wool', paint: wool('#8fb4d8', '#7399c0', '#a6c5e2'), snd: 'soft' },
+  { k: 'wrose', n: 'Rose wool', paint: wool('#e0a2ae', '#c98794', '#ebb7c1'), snd: 'soft' },
+  { k: 'wcoal', n: 'Charcoal wool', paint: wool('#4a4644', '#3a3634', '#5a5654'), snd: 'soft' },
 ]
 // What each sort sounds like when it goes down: [pitch, sharpness, length, loudness, filter].
 export const SND = { wood: [520, 1.2, .07, .3, 'lowpass'], stone: [1150, 2.4, .05, .3, 'bandpass'], leaf: [3200, .7, .09, .13, 'highpass'], glass: [2600, 6, .08, .24, 'bandpass'], soft: [360, .8, .1, .24, 'lowpass'], plant: [2400, .6, .06, .1, 'highpass'] }
 for (const b of BLOCKS) b.snd ||= b.glass || b.glow ? 'glass' : /gold|bloom/.test(b.k) ? 'leaf' : /stone|moss|brick/.test(b.k) ? 'stone' : 'wood'
-export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant
+export const SOIL = BLOCKS.findIndex(b => b.k === 'soil'), isPlant = (t) => !!BLOCKS[t]?.plant, DOOR = BLOCKS.findIndex(b => b.k === 'door'), FENCE = BLOCKS.findIndex(b => b.k === 'fence')
+// Which kind a door half turns into for a given way of facing, and which kind stands for it in the box and the hotbar.
+export const doorFor = (t, alongX) => BLOCKS[t]?.door ? DOOR + (BLOCKS[t].up ? 2 : 0) + (alongX ? 0 : 1) : t, kindOf = (t) => BLOCKS[t]?.door ? DOOR : isPlant(t) ? t - BLOCKS[t].stage : t
+const solid = (t) => !BLOCKS[t].plant && !BLOCKS[t].door
 // The hotbar starts with these; the rest are in the box of blocks.
-export const PICKS = [...BLOCKS.map((b, i) => i).filter(i => !BLOCKS[i].plant), ...BLOCKS.map((b, i) => i).filter(i => BLOCKS[i].plant && BLOCKS[i].stage === 0)], heightOf = (t) => BLOCKS[t]?.h || 1
+export const PICKS = [...BLOCKS.map((b, i) => i).filter(i => !BLOCKS[i].plant && !BLOCKS[i].hide), ...BLOCKS.map((b, i) => i).filter(i => BLOCKS[i].plant && BLOCKS[i].stage === 0)], heightOf = (t) => BLOCKS[t]?.h || 1
 export const MAX_BLOCKS = 400, TOP = 24
 const canvases = BLOCKS.map((b, i) => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); b.paint(g, rnd(i * 7919 + 17)); return c })
 // One colour for each, for the map: the average of its picture.
@@ -79,33 +104,46 @@ export const TINT = canvases.map(c => { const d = c.getContext('2d').getImageDat
 // A small cube for the hotbar: the top, then the two sides a little darker.
 export function icon(i, size = 48) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), t = canvases[BLOCKS[i].plant && BLOCKS[i].plant !== 'tree' ? i - BLOCKS[i].stage + 2 : i], s = size / 48; g.imageSmoothingEnabled = false
-  if (BLOCKS[i].h) { for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 16], 0], [[1.25, .625, 0, .6875, 4, 26], .18], [[1.25, -.625, 0, .6875, 24, 36], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } } return c }
+  if (BLOCKS[i].door) { g.drawImage(canvases[i + 2], 13 * s, 2 * s, 22 * s, 22 * s); g.drawImage(canvases[i], 13 * s, 24 * s, 22 * s, 22 * s); return c }
+  if (BLOCKS[i].fence) { g.fillStyle = '#6e4826'; for (const [x, y, w, h] of [[9, 4, 8, 40], [31, 4, 8, 40], [4, 13, 40, 7], [4, 27, 40, 7]]) g.fillRect(x * s, y * s, w * s, h * s); g.fillStyle = '#b9814a'; for (const [x, y, w, h] of [[10, 5, 6, 38], [32, 5, 6, 38], [5, 14, 38, 5], [5, 28, 38, 5]]) g.fillRect(x * s, y * s, w * s, h * s); return c }
+  if (BLOCKS[i].h) { const h = BLOCKS[i].h, dr = 24 * (1 - h); for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 4 + dr], 0], [[1.25, .625, 0, 1.375 * h, 4, 14 + dr], .18], [[1.25, -.625, 0, 1.375 * h, 24, 24 + dr], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } } return c }
   if (BLOCKS[i].plant) { g.drawImage(t, 6 * s, 4 * s, 36 * s, 36 * s); g.fillStyle = '#6b4a2c'; g.fillRect(8 * s, 38 * s, 32 * s, 6 * s); return c }
   for (const [m, dark] of [[[1.25, .625, -1.25, .625, 24, 4], 0], [[1.25, .625, 0, 1.375, 4, 14], .18], [[1.25, -.625, 0, 1.375, 24, 24], .36]]) { g.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[4] * s, m[5] * s); g.drawImage(t, 0, 0); if (dark) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(20,12,6,${dark})`; g.fillRect(0, 0, 16, 16); g.globalCompositeOperation = 'source-over' } }
   return c
 }
 
-// Five letters a block: x and z in 10 bits each, the height in 5, the kind in 5.
+// Five letters a block: x and z in 10 bits each, the height in 5, the kind in 5. Kinds past 31 come after a ~, six letters each, the kind in 11 bits.
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', IDX = Object.fromEntries([...ABC].map((c, i) => [c, i]))
-export function pack(list) { let s = ''; for (const [x, y, z, t] of list) { const v = ((x + 512) & 1023) * 1048576 + ((z + 512) & 1023) * 1024 + (y & 31) * 32 + (t & 31); for (let k = 4; k >= 0; k--) s += ABC[(v >> (6 * k)) & 63] } return s }
+export function pack(list) { let s = '', more = ''; for (const [x, y, z, t] of list) { if (t < 32) { const v = ((x + 512) & 1023) * 1048576 + ((z + 512) & 1023) * 1024 + (y & 31) * 32 + (t & 31); for (let k = 4; k >= 0; k--) s += ABC[(v >> (6 * k)) & 63] } else { let v = ((((x + 512) & 1023) * 1024 + ((z + 512) & 1023)) * 32 + (y & 31)) * 2048 + (t & 2047), c = ''; for (let k = 0; k < 6; k++) { c = ABC[v % 64] + c; v = Math.floor(v / 64) } more += c } } return more ? s + '~' + more : s }
 export function unpack(s) {
   const out = []; if (typeof s !== 'string') return out
-  for (let i = 0; i + 5 <= s.length && out.length < MAX_BLOCKS; i += 5) { let v = 0, ok = true; for (let k = 0; k < 5; k++) { const d = IDX[s[i + k]]; if (d === undefined) { ok = false; break } v = v * 64 + d } if (!ok) continue
-    const x = Math.floor(v / 1048576) - 512, z = (Math.floor(v / 1024) & 1023) - 512, y = (v >> 5) & 31, t = v & 31; if (Math.abs(x) <= 505 && Math.abs(z) <= 505 && y <= TOP && t < BLOCKS.length) out.push([x, y, z, t]) }
+  const [a, b = ''] = s.split('~'), add = (x, y, z, t) => { if (Math.abs(x) <= 505 && Math.abs(z) <= 505 && y <= TOP && t < BLOCKS.length) out.push([x, y, z, t]) }
+  for (let i = 0; i + 5 <= a.length && out.length < MAX_BLOCKS; i += 5) { let v = 0, ok = true; for (let k = 0; k < 5; k++) { const d = IDX[a[i + k]]; if (d === undefined) { ok = false; break } v = v * 64 + d } if (!ok) continue
+    add(Math.floor(v / 1048576) - 512, (v >> 5) & 31, (Math.floor(v / 1024) & 1023) - 512, v & 31) }
+  for (let i = 0; i + 6 <= b.length && out.length < MAX_BLOCKS; i += 6) { let v = 0, ok = true; for (let k = 0; k < 6; k++) { const d = IDX[b[i + k]]; if (d === undefined) { ok = false; break } v = v * 64 + d } if (!ok) continue
+    const t = v % 2048; v = Math.floor(v / 2048); const y = v % 32; v = Math.floor(v / 32); add(Math.floor(v / 1024) - 512, y, (v % 1024) - 512, t) }
   return out
 }
 const key = (x, y, z) => ((x + 512) * 1024 + (z + 512)) * 32 + y, col = (x, z) => (x + 512) * 1024 + (z + 512)
 
-const GEO = new THREE.BoxGeometry(1, 1, 1).translate(.5, .5, .5), M = new THREE.Matrix4()
-// A half block, with its sides showing the lower half of the picture.
-const HALFG = (() => { const g = new THREE.BoxGeometry(1, .5, 1).translate(.5, .25, .5), uv = g.attributes.uv; for (const f of [0, 1, 4, 5]) for (let j = 0; j < 4; j++) uv.setY(f * 4 + j, uv.getY(f * 4 + j) * .5); return g })()
+const GEO = new THREE.BoxGeometry(1, 1, 1).translate(.5, .5, .5), M = new THREE.Matrix4(), M2 = new THREE.Matrix4()
+// A part-height block, with its sides showing the lower part of the picture.
+const SLABS = {}, slab = (h) => SLABS[h] ||= (() => { const g = new THREE.BoxGeometry(1, h, 1).translate(.5, h / 2, .5), uv = g.attributes.uv; for (const f of [0, 1, 4, 5]) for (let j = 0; j < 4; j++) uv.setY(f * 4 + j, uv.getY(f * 4 + j) * h); return g })()
+// Several boxes as one shape, the picture laid on at one pixel to a sixteenth of a metre.
+function boxes(list) {
+  const pos = [], nor = [], uv = [], idx = []; for (const [w, h, d, x, y, z] of list) { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z), p = g.attributes.position, n = g.attributes.normal, base = pos.length / 3
+    for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), ny = n.getY(i), nx = n.getX(i); pos.push(X, Y, Z); nor.push(nx, ny, n.getZ(i)); uv.push(...(Math.abs(ny) > .5 ? [X, Z] : Math.abs(nx) > .5 ? [Z, Y] : [X, Y])) } for (const i of g.index.array) idx.push(base + i) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g
+}
+const DOORG = boxes([[1, 1, .14, .5, .5, .5]]), POSTG = boxes([[.25, 1, .25, .5, .5, .5]]), RAILG = boxes([[1, .12, .09, 1, .4, .5], [1, .12, .09, 1, .78, .5]])
+const geoOf = (b) => b.plant ? CROSS : b.door ? DOORG : b.fence ? POSTG : b.h ? slab(b.h) : GEO
 // Two panes crossing corner to corner, lit from above so both sides look alike.
 const CROSS = (() => { const g = new THREE.BufferGeometry(), a = .08, b = .92, p = [a, 0, a, b, 0, b, b, 1, b, a, 1, a, a, 0, b, b, 0, a, b, 1, a, a, 1, b]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); return g })()
 export class Builds {
   constructor(scene) {
     this.scene = scene; this.owners = new Map(); this.names = new Map(); this.cells = new Map(); this.cols = new Map(); this.count = 0
-    this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant ? .5 : 0, side: b.glass || b.plant ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.glow ? 1.6 : 0 })) })
-    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant ? 32 : 64))
+    this.mats = BLOCKS.map((b, i) => { const t = new THREE.CanvasTexture(canvases[i]); t.magFilter = t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; return pictured(dress(new THREE.MeshStandardMaterial({ map: t, roughness: b.glass ? .12 : .88, transparent: !!b.glass, depthWrite: !b.glass, alphaTest: b.plant ? .5 : 0, side: b.glass || b.plant ? THREE.DoubleSide : THREE.FrontSide }), { cap: 0, glow: b.glow ? 1.6 : 0 })) })
+    this.meshes = BLOCKS.map((b, i) => this.mesh(i, b.plant || b.door || b.h < .1 ? 32 : 64)); this.rails = this.mesh(FENCE, 64, RAILG); this.doorA = new Map(); this.doorList = []
     // Where a block would go, and the block you would break.
     const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02).translate(.5, .5, .5))
     this.ghost = new THREE.Group(); this.ghost.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .9, fog: false })), new THREE.Mesh(GEO, new THREE.MeshBasicMaterial({ color: '#fff6e0', transparent: true, opacity: .16, depthWrite: false, fog: false })))
@@ -113,16 +151,31 @@ export class Builds {
     this.hand = new THREE.Mesh(GEO, this.mats[0]); this.hand.visible = false; this.hand.scale.setScalar(.2); this.hand.renderOrder = 7; this.swingT = 0; scene.add(this.hand); this.bob = 0
     this.mark = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#ff8a6a', fog: false })); this.ghost.visible = this.mark.visible = false; this.ghost.renderOrder = this.mark.renderOrder = 6; scene.add(this.ghost, this.mark)
   }
-  mesh(i, cap) { const m = new THREE.InstancedMesh(BLOCKS[i].plant ? CROSS : BLOCKS[i].h ? HALFG : GEO, this.mats[i], cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
+  mesh(i, cap, geo) { const m = new THREE.InstancedMesh(geo || geoOf(BLOCKS[i]), this.mats[i], cap); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = !BLOCKS[i].glass && !BLOCKS[i].plant; m.receiveShadow = true; m.customDepthMaterial = shade(m); this.scene.add(m); return m }
   // Someone's whole list of blocks, or null when they leave. 'me' is you.
   set(owner, list, name) { if (list?.length) this.owners.set(owner, list); else this.owners.delete(owner); if (name) this.names.set(owner, name); this.rebuild() }
   rebuild() {
     this.cells.clear(); this.cols.clear(); const n = BLOCKS.map(() => [])
-    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]); if (this.cells.has(k)) continue; this.cells.set(k, { t: b[3], o }); n[b[3]].push(b); if (BLOCKS[b[3]].plant) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1], b[1] + heightOf(b[3])) }
+    for (const [o, list] of this.owners) for (const b of list) { const k = key(b[0], b[1], b[2]); if (this.cells.has(k)) continue; this.cells.set(k, { t: b[3], o }); n[b[3]].push(b); if (!solid(b[3])) continue; const c = col(b[0], b[2]); if (!this.cols.has(c)) this.cols.set(c, []); this.cols.get(c).push(b[1], b[1] + heightOf(b[3])) }
     this.count = this.cells.size; this.lamps = []; for (const [k, c] of this.cells) if (BLOCKS[c.t].glow && this.lamps.length < 160) this.lamps.push([Math.floor(k / 32 / 1024) - 512, (Math.floor(k / 32) % 1024) - 512]); const sig = this.lamps.join(';'); if (sig !== this.lampSig) { this.lampSig = sig; this.onlamps?.(this.lamps) }
     // The top of each column, for the map.
     const top = new Map(); for (const [k, c] of this.cells) { const cc = Math.floor(k / 32), y = k % 32, t = top.get(cc); if (!t || t[1] < y) top.set(cc, [c.t, y]) } this.tops = [...top].map(([cc, [t]]) => [Math.floor(cc / 1024) - 512, (cc % 1024) - 512, TINT[t]]); this.version = (this.version || 0) + 1
-    n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } list.forEach((b, j) => m.setMatrixAt(j, M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.visible = list.length > 0; m.instanceMatrix.needsUpdate = true })
+    n.forEach((list, i) => { let m = this.meshes[i]; if (list.length > m.instanceMatrix.count) { this.scene.remove(m); m.dispose(); m = this.meshes[i] = this.mesh(i, Math.max(list.length, m.instanceMatrix.count * 2)) } list.forEach((b, j) => m.setMatrixAt(j, BLOCKS[i].door ? this.doorM(b, this.doorA.get(key(b[0], b[1], b[2])) || 0) : M.makeTranslation(b[0], b[1], b[2]))); m.count = list.length; m.visible = list.length > 0; m.instanceMatrix.needsUpdate = true })
+    // Fence rails between neighbouring posts, along x and along z.
+    const rails = []; for (const b of n[FENCE]) { if (this.at(b[0] + 1, b[1], b[2])?.t === FENCE) rails.push([b, 0]); if (this.at(b[0], b[1], b[2] + 1)?.t === FENCE) rails.push([b, 1]) }
+    if (rails.length > this.rails.instanceMatrix.count) { this.scene.remove(this.rails); this.rails.dispose(); this.rails = this.mesh(FENCE, rails.length * 2, RAILG) }
+    rails.forEach(([b, z], j) => this.rails.setMatrixAt(j, z ? M.makeTranslation(b[0], b[1], b[2] + 1).multiply(M2.makeRotationY(Math.PI / 2)) : M.makeTranslation(b[0], b[1], b[2]))); this.rails.count = rails.length; this.rails.visible = rails.length > 0; this.rails.instanceMatrix.needsUpdate = true
+    this.doorList = []; for (let i = DOOR; i < DOOR + 4; i++) n[i].forEach((b, j) => this.doorList.push({ b, i, j, k: key(b[0], b[1], b[2]) }))
+  }
+  // A door turned a on its hinge. Doors along z are doors along x turned a quarter round.
+  doorM(b, a) { M.makeTranslation(b[0], b[1], b[2]); if (BLOCKS[b[3]].door === 'z') M.multiply(M2.makeTranslation(.5, 0, .5)).multiply(M2.makeRotationY(Math.PI / 2)).multiply(M2.makeTranslation(-.5, 0, -.5)); return M.multiply(M2.makeTranslation(0, 0, .5)).multiply(M2.makeRotationY(a)).multiply(M2.makeTranslation(0, 0, -.5)) }
+  // Each door opens away from anyone within reach of it, and closes again behind them.
+  doors(dt, who) {
+    for (const d of this.doorList) {
+      const b = d.b, cx = b[0] + .5, cz = b[2] + .5, alongX = BLOCKS[b[3]].door === 'x'; let want = 0
+      for (const p of who) if (Math.abs(p.x - cx) < 1.7 && Math.abs(p.z - cz) < 1.7 && p.y > b[1] - 2.2 && p.y < b[1] + 1) { want = Math.sign(alongX ? p.z - cz : p.x - cx) * 1.45 || 1.45; break }
+      const a = this.doorA.get(d.k) || 0; if (want && Math.abs(a) > .3 && Math.sign(want) !== Math.sign(a)) want = -want; if (Math.abs(want - a) < .002) continue; const na = a + (want - a) * Math.min(1, dt * 7); this.doorA.set(d.k, na); const m = this.meshes[d.i]; m.setMatrixAt(d.j, this.doorM(b, na)); m.instanceMatrix.needsUpdate = true
+    }
   }
   at(x, y, z) { return this.cells.get(key(x, y, z)) }
   // The highest block top under a circle of radius r at height y or a little above, or -Infinity.
@@ -135,21 +188,21 @@ export class Builds {
     const cx = Math.floor(p.x), cz = Math.floor(p.z); for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) { const c = this.cols.get(col(i, j)); if (c) for (let k = 0; k < c.length; k += 2) if (c[k + 1] > y + .55 && c[k] < y + 1.6) outOfBox(p, r, i + .5, j + .5, 1, 0, .5, .5) }
   }
   // Steps through the grid along a ray. Returns the first block or the ground it meets, and the cell just before it.
-  ray(o, d, max) {
+  ray(o, d, max, solidOnly) {
     let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z), t = 0; const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z)
     const dx = sx ? Math.abs(1 / d.x) : Infinity, dy = sy ? Math.abs(1 / d.y) : Infinity, dz = sz ? Math.abs(1 / d.z) : Infinity
     let mx = sx > 0 ? (x + 1 - o.x) * dx : sx < 0 ? (o.x - x) * dx : Infinity, my = sy > 0 ? (y + 1 - o.y) * dy : sy < 0 ? (o.y - y) * dy : Infinity, mz = sz > 0 ? (z + 1 - o.z) * dz : sz < 0 ? (o.z - z) * dz : Infinity
     let px = x, py = y, pz = z
     for (let i = 0; i < 256 && t <= max; i++) {
       if (y < 0) return { place: [px, py, pz], t, ground: true }
-      const b = i ? this.at(x, y, z) : null; if (b) return { cell: [x, y, z], block: b, place: [px, py, pz], t }
+      const b = i ? this.at(x, y, z) : null; if (b && (!solidOnly || solid(b.t))) return { cell: [x, y, z], block: b, place: [px, py, pz], t }
       px = x; py = y; pz = z; if (mx < my && mx < mz) { x += sx; t = mx; mx += dx } else if (my < mz) { y += sy; t = my; my += dy } else { z += sz; t = mz; mz += dz }
     }
     return null
   }
   swing() { this.swingT = .22 }
   held(i, camera, dt = 0, speed = 0) {
-    const h = this.hand; h.visible = i >= 0 && !BLOCKS[i].plant; if (!h.visible) return; h.material = this.mats[i]; this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
+    const h = this.hand; h.visible = i >= 0 && !BLOCKS[i].plant; if (!h.visible) return; h.material = this.mats[i]; h.geometry = BLOCKS[i].fence ? GEO : geoOf(BLOCKS[i]); this.swingT = Math.max(0, this.swingT - dt); this.bob += dt * Math.min(speed, 7) * 1.6; const s = Math.sin(this.swingT / .22 * Math.PI)
     h.position.set(.44, -.36 + Math.abs(Math.sin(this.bob)) * .025 + s * .05, -.78 - s * .1).applyQuaternion(camera.quaternion).add(camera.position); h.quaternion.copy(camera.quaternion); h.rotateY(-.6 + s * .3); h.rotateX(.18 - s * .6); h.translateX(-.1); h.translateY(-.1); h.translateZ(-.1)
   }
   show(place, cell, ph = 1, ch = 1) { this.ghost.visible = !!place; if (place) this.ghost.position.set(...place); this.ghost.scale.y = ph; this.mark.visible = !!cell; if (cell) this.mark.position.set(...cell); this.mark.scale.y = ch }

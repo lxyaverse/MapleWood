@@ -24,7 +24,7 @@ import { Focus, dayKey, mmss, streak } from './focus.js'
 import { Lofi, SOUNDS, STYLES } from './lofi.js'
 import { Bobber, FISH, NOTES, inside, pickFish, sizeOf } from './fishing.js'
 import { Wild } from './wild.js'
-import { BLOCKS, Builds, MAX_BLOCKS, PICKS, SND, SOIL, TOP, heightOf, icon, isPlant, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
+import { BLOCKS, Builds, DOOR, MAX_BLOCKS, PICKS, SND, SOIL, TOP, doorFor, heightOf, icon, isPlant, kindOf, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
 import { keepOffline } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
@@ -441,7 +441,7 @@ function look(dt, t) {
   if (!playing) { const a = calm ? .5 : t * .018, z = 214 - (calm ? 40 : (t * 3.2) % 330); camera.position.set(-11 + Math.sin(a * 3) * 5, 7.5 + Math.sin(a * 2) * 2, z); camera.lookAt(-11 + Math.sin(a) * 9, 17, z - 90); cam.pos.copy(camera.position); return }
   if (building && !inn) return eyes(dt)
   const aim = input.aim > 0, sit = !!me.seat, dist = inn ? sit ? 3.1 : 3.9 : aim ? 3.3 : 5, h = sit ? 1.05 : inn ? 1.55 : 1.75, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), side = aim ? .75 : inn ? .5 : .35, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); T.set(me.x, me.y + h, me.z)
-  { const f = inn ? inn.plan.solid.ray(T.x, T.y, T.z, cy, 0, -sy, side) : city.ray(T.x, T.z, cy, -sy, side); T.x += cy * Math.min(side, f); T.z -= sy * Math.min(side, f) } const far = inn ? inn.plan.solid.ray(T.x, T.y, T.z, sy * cp, sp, cy * cp, dist) : city.ray(T.x, T.z, sy * cp, cy * cp, dist), free = clamp(far / dist, .1, 1)
+  { const f = inn ? inn.plan.solid.ray(T.x, T.y, T.z, cy, 0, -sy, side) : city.ray(T.x, T.z, cy, -sy, side); T.x += cy * Math.min(side, f); T.z -= sy * Math.min(side, f) } const far = inn ? inn.plan.solid.ray(T.x, T.y, T.z, sy * cp, sp, cy * cp, dist) : Math.min(city.ray(T.x, T.z, sy * cp, cy * cp, dist), blockRay(T, sy * cp, sp, cy * cp, dist)), free = clamp(far / dist, .1, 1)
   cam.near = free < cam.near ? free : cam.near + (free - cam.near) * Math.min(1, dt * 3); const d = dist * cam.near; W.set(T.x + sy * cp * d, T.y + sp * d, T.z + cy * cp * d); if (!inn) W.y = Math.max(W.y, snow.ground(W.x, W.z) + .4); else W.y = Math.max(.25, W.y); if (cam.pos.distanceTo(W) > 30) cam.pos.copy(W); else cam.pos.lerp(W, Math.min(1, dt * (inn ? 22 : 16))); camera.position.copy(cam.pos); me.actor.root.visible = d > 1.3 || !!me.frozen
   cam.shake *= Math.exp(-dt * 6); if (!calm) { camera.position.x += (Math.random() - .5) * cam.shake * .5; camera.position.y += (Math.random() - .5) * cam.shake * .5 } T.x -= sy * 3; T.z -= cy * 3; T.y -= sp * 1.2 - .1; camera.lookAt(T); const fov = aim ? 54 : inn ? 66 : 62; if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix() }
 }
@@ -450,7 +450,7 @@ function look(dt, t) {
 function street(dt, t, sec) {
   flyBalls(dt); look(dt, t); cull(camera); const f = playing ? me : { x: camera.position.x, z: camera.position.z - 25 }, block = []; block.x = f.x; block.z = f.z; if (playing) block.push([me.x, me.z]); for (const a of people.values()) if (a.s && !a.s.place) block.push([a.s.x, a.s.z])
   traffic.update(t, dt, .36, block, snow); traffic.tracks(f.x, f.z, snow, dt); props.walk(t, snow, f.x, f.z); props.setSignals(avenueGreen(t), amber(t)); wear(dt)
-  snow.fall(dt, sky.weather.fall, f.x, f.z); snow.upload(renderer, tSnow); sky.update(dt, dayTime(), camera, f, sky.px || 700, weatherAt(sec)); ground.follow(f.x, f.z); puffs.u.col.value.copy(sky.fill.color).lerp(sky.sun.color, .3).multiplyScalar(lerp(1.15, .75, sky.night)); puffs.update(dt); nature.update(dt, t, f, sky.night, sky.weather, sky.px || 700); if (playing) wild.update(dt, t, me, me.speed > 5.2, sky.night)
+  snow.fall(dt, sky.weather.fall, f.x, f.z); snow.upload(renderer, tSnow); sky.update(dt, dayTime(), camera, f, sky.px || 700, weatherAt(sec)); ground.follow(f.x, f.z); puffs.u.col.value.copy(sky.fill.color).lerp(sky.sun.color, .3).multiplyScalar(lerp(1.15, .75, sky.night)); puffs.update(dt); nature.update(dt, t, f, sky.night, sky.weather, sky.px || 700); if (playing) wild.update(dt, t, me, me.speed > 5.2, sky.night); if (build.doorList.length) build.doors(dt, [me, ...[...people.values()].map(p => p.actor.root.position)])
   if (frames++ % (lean ? 16 : [9, 4, 2][quality]) === 0) renderer.shadowMap.needsUpdate = true; approach()
 }
 // A few steps from a door the room behind it is made ready, a little each frame, so going in does not stop the picture.
@@ -778,7 +778,7 @@ function blocksBox() {
   for (const e of g.children) e.classList.toggle('on', +e.dataset.t === cur()); holdB = null; open('d-blocks')
 }
 // Middle click takes the block you are looking at.
-function pickAimed() { const t0 = aimAt?.block?.t; if (t0 === undefined) return; const t = isPlant(t0) ? t0 - BLOCKS[t0].stage : t0, list = hb(), i = list.indexOf(t); if (i >= 0) return pickBlock(i); list[slot] = t; store.set(save); hotbar(); pickBlock(slot) }
+function pickAimed() { const t0 = aimAt?.block?.t; if (t0 === undefined) return; const t = kindOf(t0), list = hb(), i = list.indexOf(t); if (i >= 0) return pickBlock(i); list[slot] = t; store.set(save); hotbar(); pickBlock(slot) }
 // Holding the button keeps placing or breaking, a few blocks a second.
 function holdStart(f) { f(); holdB = { f, next: performance.now() + 380 } }
 const sound = (t, hit) => { const s = SND[BLOCKS[t]?.snd] || SND.wood; audio.pop(s[0] * (hit ? .6 : 1), s[1], s[2] * (hit ? 1.6 : 1), s[3] * (hit ? 1.1 : 1), s[4]) }
@@ -802,13 +802,15 @@ function aimBlocks() {
 }
 const say1 = (m) => { if (performance.now() > (say1.at || 0)) { say1.at = performance.now() + 1500; hud.say(m) } }
 function placeBlock() {
-  const r = aimAt, t = cur(); if (!r || !building) return; const [x, y, z] = r.place
+  const r = aimAt; if (!r || !building) return; const [x, y, z] = r.place, fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), t = doorFor(cur(), Math.abs(fz) > Math.abs(fx))
   if (myBlocks.length >= MAX_BLOCKS) return say1(`${MAX_BLOCKS} blocks is the most one person can build in a city. Break some to build more.`)
   const why = buildable(x, z, y); if (why) return say1(why)
   if (r.block && isPlant(r.block.t)) return
   if (isPlant(t) && !(y === 0 && city.kindAt(x + .5, z + .5) === K.PARK) && build.at(x, y - 1, z)?.t !== SOIL) return say1('Seeds go on grass or on garden soil.')
-  if (!isPlant(t) && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + heightOf(t) > me.y + .05) return
-  if (build.at(x, y, z)) return; const b = [x, y, z, t]; if (!isPlant(t)) puffs.burst(x + .5, y + .1, z + .5, 5, 1.2, .18); myBlocks.push(b); undos.push(['add', b]); goal('build'); builtChanged(); build.swing(); sound(t)
+  if (!isPlant(t) && !BLOCKS[t].door && x + 1 > me.x - R && x < me.x + R && z + 1 > me.z - R && z < me.z + R && y < me.y + 1.7 && y + heightOf(t) > me.y + .05) return
+  if (build.at(x, y, z)) return; const b = [x, y, z, t]; if (!isPlant(t)) puffs.burst(x + .5, y + .1, z + .5, 5, 1.2, .18); myBlocks.push(b)
+  // A door gets its upper half too, when there is room above.
+  if (BLOCKS[t].door && !BLOCKS[t].up && y < TOP && !build.at(x, y + 1, z) && myBlocks.length < MAX_BLOCKS) { const u = [x, y + 1, z, t + 2]; myBlocks.push(u); undos.push(['group', [b, u]]) } else undos.push(['add', b]); goal('build'); builtChanged(); build.swing(); sound(t)
   if (isPlant(t) && !save.gardenTold) { save.gardenTold = 1; hud.big('Planted', 'Seeds grow while you focus: a stage every 5 minutes of studying in this city. Pick them when they flower.') }
 }
 function breakBlock() {
@@ -816,11 +818,11 @@ function breakBlock() {
   const [x, y, z] = r.cell, i = myBlocks.findIndex(b => b[0] === x && b[1] === y && b[2] === z); if (i < 0) return; const b = myBlocks[i], t = b[3]
   // A plant in flower is picked and starts again from a sprout.
   if (isPlant(t) && BLOCKS[t].stage === 2) { b[3] = t - 2; builtChanged(); build.swing(); harvest(t, x, y, z); return }
-  myBlocks.splice(i, 1); undos.push(['del', b]); const above = myBlocks.findIndex(q => q[0] === x && q[1] === y + 1 && q[2] === z && isPlant(q[3])); if (above >= 0) myBlocks.splice(above, 1)
+  myBlocks.splice(i, 1); undos.push(['del', b]); if (BLOCKS[t].door) { const j = myBlocks.findIndex(q => q[0] === x && q[2] === z && q[1] === y + (BLOCKS[t].up ? -1 : 1) && BLOCKS[q[3]].door); if (j >= 0) undos.push(['del', myBlocks.splice(j, 1)[0]]) } const above = myBlocks.findIndex(q => q[0] === x && q[1] === y + 1 && q[2] === z && isPlant(q[3])); if (above >= 0) myBlocks.splice(above, 1)
   builtChanged(); build.swing(); puffs.burst(x + .5, y + .5, z + .5, 14, 2.5, .35); sound(t, true)
 }
 function undoBlock() {
-  const u = undos.pop(); if (!u) return say1('Nothing to undo.'); if (u[0] === 'paste') { const set = new Set(u[1]); myBlocks = myBlocks.filter(q => !set.has(q)); builtChanged(); return say1(`Took away the ${u[1].length} pasted blocks.`) } const [op, b] = u, i = myBlocks.findIndex(q => q[0] === b[0] && q[1] === b[1] && q[2] === b[2])
+  const u = undos.pop(); if (!u) return say1('Nothing to undo.'); if (u[0] === 'paste' || u[0] === 'group') { const set = new Set(u[1]); myBlocks = myBlocks.filter(q => !set.has(q)); builtChanged(); return say1(u[0] === 'group' ? 'Undone.' : `Took away the ${u[1].length} pasted blocks.`) } const [op, b] = u, i = myBlocks.findIndex(q => q[0] === b[0] && q[1] === b[1] && q[2] === b[2])
   if (op === 'add' && i >= 0) myBlocks.splice(i, 1); else if (op === 'del' && i < 0 && !build.at(b[0], b[1], b[2]) && myBlocks.length < MAX_BLOCKS) myBlocks.push(b); else return undoBlock()
   undos.length > 60 && undos.shift(); builtChanged(); sound(b[3], op === 'add'); say1('Undone.')
 }
@@ -856,7 +858,7 @@ function lanterns(light) {
 function blockSeat() {
   if (!build?.count || inn) return null; const cx = Math.floor(me.x), cz = Math.floor(me.z), fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw); let best = null, score = -2
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let y = Math.floor(me.y + .1); y >= Math.floor(me.y) - 1 && y >= 0; y--) {
-    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
+    const x = cx + dx, z = cz + dz, b = build.at(x, y, z); if (!b || isPlant(b.t) || BLOCKS[b.t].door || build.at(x, y + 1, z) || build.at(x, y + 2, z)) continue
     const top = y + heightOf(b.t); if (top < me.y + .3 || top > me.y + 1.25) continue; const sx = x + .5 - dx * .3, sz = z + .5 - dz * .3, d = Math.hypot(sx - me.x, sz - me.z); if (d > 1.6) continue
     const k = dx * fx + dz * fz - d * .3; if (k > score && ![...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - sx, a.s.z - sz) < .5)) { score = k; best = { x: sx, z: sz, y: top, yaw: Math.atan2(dx, dz), d } }
   }
@@ -908,3 +910,5 @@ function buildList(x, z) {
 // A shooting star now and then on clear nights, somewhere in front of you.
 let wishAt = 0
 function shootingStar() { if (inn || !playing) return; save.wishes = (save.wishes || 0) + 1; audio.tone(2093, 1.1, .018); audio.tone(2794, 1.2, .012, (audio.c?.currentTime || 0) + .14); if (performance.now() > wishAt) { wishAt = performance.now() + 240e3; hud.say(save.wishes === 1 ? 'A shooting star! Make a wish.' : 'Another shooting star.') } }
+// How far the camera can back away from you before it would go into a block.
+function blockRay(o, x, y, z, max) { if (!build.count) return max; const d = blockRay.d ||= {}; d.x = x; d.y = y; d.z = z; const r = build.ray(o, d, max, true); return r && !r.ground ? Math.max(.3, r.t - .3) : max }

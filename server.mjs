@@ -106,7 +106,7 @@ wss.on('connection', (ws, req) => {
   ws.on('error', () => {})
   ws.on('close', () => {
     room.peers.delete(id); room.dirty.delete(id); room.left.push(id)
-    const bk = me.state.bk, k = who || 'n' + id; if (typeof bk === 'string' && bk.length >= 5 && bk.length <= 2000) { room.kept.delete(k); room.kept.set(k, { bk, n: String(me.state.n || '').slice(0, 16) }); while (room.kept.size > KEPT) room.kept.delete(room.kept.keys().next().value); shout(room, { t: 'kept', k, bk, n: room.kept.get(k).n }) }
+    const bk = me.state.bk, k = who || 'n' + id; if (typeof bk === 'string' && bk.length >= 5 && bk.length <= 2600) { room.kept.delete(k); room.kept.set(k, { bk, n: String(me.state.n || '').slice(0, 16) }); while (room.kept.size > KEPT) room.kept.delete(room.kept.keys().next().value); shout(room, { t: 'kept', k, bk, n: room.kept.get(k).n }) }
     if (!room.peers.size) room.reap = setTimeout(() => { if (!room.peers.size) rooms.delete(code) }, (room.kept.size ? 12 * 60 : 10) * 60e3).unref()
   })
 })
