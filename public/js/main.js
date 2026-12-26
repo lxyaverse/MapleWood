@@ -17,6 +17,7 @@ import { Actor, Puffs, Track, petFloor } from './actors.js'
 import { Lights } from './lights.js'
 import { Balloons } from './balloons.js'
 import { Boats } from './boats.js'
+import { Autumn } from './autumn.js'
 import { outOfBox, outOfCircle } from './solid.js'
 import { snowman } from './shapes.js'
 import { dress } from './materials.js'
@@ -38,7 +39,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = ma
 // Laptops with built-in graphics start on Medium; a separate graphics card gets High.
 const gpu = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return n } catch { return '' } })()
 const quality = save.quality ?? (coarse || /SwiftShader|llvmpipe|Basic Render/i.test(gpu) ? 0 : /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Arc|Apple M/i.test(gpu) ? 2 : 1)
-let lights = null, balloons = null, boats = null, boatSeq = 0, lanternSeq = 0, guitarSeq = 0, guitarSeed = 0, guitarN = 0, guitarUntil = 0
+let lights = null, balloons = null, boats = null, autumn = null, shakeAt = 0, boatSeq = 0, lanternSeq = 0, guitarSeq = 0, guitarSeed = 0, guitarN = 0, guitarUntil = 0
 const num = (v, lo, hi, d = 0) => typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : d, str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, n) : ''
 const r2 = (v) => Math.round(v * 100) / 100
 save.tried = Array.isArray(save.tried) ? save.tried.filter(n => [...DRINKS, ...SPECIALS].some(k => k.name === n)) : []; save.stamps = num(save.stamps, 0, STAMPS - 1) | 0; save.shifts = num(save.shifts, 0, 1e6) | 0; save.hat = !!save.hat; save.ornaments = num(save.ornaments, 0, 60) | 0; save.goal = str(save.goal || '', 40); save.skates = typeof save.skates === 'string' ? save.skates.slice(0, 10) : ''
@@ -143,8 +144,8 @@ async function boot() {
   // Traffic keeps the streets down to a dusting; the pavements are for you.
   for (const g of city.segs) wearSeg(g)
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
-  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); wild = new Wild(scene, city, (x, z) => snow.ground(x, z), build); wild.meadow = props.park.flowers; lights = new Lights(scene, audio); balloons = new Balloons(scene, audio); boats = new Boats(scene, city.d.river, .05); lights.onshow = () => { if (playing && !inn) hud.say('Fireworks over the river! Look up.') }; wild.onquack = (v) => { if (!inn) audio.quack(v) }; sky.onshoot = shootingStar; sky.onaurora = () => { if (!inn) hud.say('The northern lights are out. Look up!') }; build.ondoor = (x, y, z, open) => { const d = Math.hypot(x - me.x, z - me.z); if (inn || d > 14) return; const v = 1 - d / 14; if (open) { audio.pop(420, 6, .32, .1 * v, 'bandpass'); audio.pop(260, 3, .2, .06 * v, 'bandpass') } else audio.pop(170, 1, .14, .22 * v, 'lowpass') }; petFloor.scene = scene; petFloor.f = (x, z, y) => build.count ? Math.max(0, build.floor(x, z, y + .1, .12)) : 0; U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
-  props.park.hang?.(save.ornaments); map = new MiniMap(city); map.blocks = build; map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, get lights() { return lights }, get balloons() { return balloons }, get boats() { return boats }, audio, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get wild() { return wild }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
+  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); wild = new Wild(scene, city, (x, z) => snow.ground(x, z), build); wild.meadow = props.park.flowers; lights = new Lights(scene, audio); balloons = new Balloons(scene, audio); boats = new Boats(scene, city.d.river, .05); autumn = new Autumn(scene, audio, city.d.trees); lights.onshow = () => { if (playing && !inn) hud.say('Fireworks over the river! Look up.') }; wild.onquack = (v) => { if (!inn) audio.quack(v) }; sky.onshoot = shootingStar; sky.onaurora = () => { if (!inn) hud.say('The northern lights are out. Look up!') }; build.ondoor = (x, y, z, open) => { const d = Math.hypot(x - me.x, z - me.z); if (inn || d > 14) return; const v = 1 - d / 14; if (open) { audio.pop(420, 6, .32, .1 * v, 'bandpass'); audio.pop(260, 3, .2, .06 * v, 'bandpass') } else audio.pop(170, 1, .14, .22 * v, 'lowpass') }; petFloor.scene = scene; petFloor.f = (x, z, y) => build.count ? Math.max(0, build.floor(x, z, y + .1, .12)) : 0; U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
+  props.park.hang?.(save.ornaments); map = new MiniMap(city); map.blocks = build; map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, get lights() { return lights }, get balloons() { return balloons }, get boats() { return boats }, get autumn() { return autumn }, audio, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get wild() { return wild }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onkept = kept; net.onadmin = (m) => { if (m.clear) { const n = myBlocks.length; clearBuilds(); hud.big('Builds cleared', `An admin took away your ${n} ${n === 1 ? 'block' : 'blocks'} in this city.`); return } if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
 net.onstatus = () => { playersAt = 0; if (net.closedCity === 4004 && !net.toldClosed) { net.toldClosed = true; hud.big('City closed', 'An admin closed this city. Leave and pick another one.') } if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; $('map-admin').hidden = !net.admin; document.body.classList.toggle('admin', !!net.admin); if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
   status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Maplewood and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? ($('signin-g').hidden ? 'Sign in with Discord to go out.' : 'Sign in with Discord or Google to go out.') : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : location.reload() })
@@ -207,8 +208,8 @@ async function goOut() {
 const taken = (i) => inn.plan.taken.has(i) || [...people.values()].some(a => a.s?.place === me.place && a.s.sit && Math.hypot(a.s.x - inn.plan.seats[i].x, a.s.z - inn.plan.seats[i].z) < .4)
 function sitDown(i) { const q = inn.plan.seats[i]; me.seat = q; me.x = q.x; me.z = q.z; me.yaw = q.yaw; me.y = q.y; me.hop = 0; me.vx = me.vz = 0; if (me.hold === 'book') { save.read++; hud.say(`You settle in with ${me.book}.`) } else if (me.hold === 'laptop') { hud.say('You open your laptop. Press E to start the focus timer.') } else if (q.fire) hud.say('The fire is lovely.') }
 // Park benches: sit outside, watch the city, and study if you like. Getting cold is the price of the view.
-const benchTaken = (b) => [...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - b.x, a.s.z - b.z) < (b.swing ? 1.1 : .5))
-function sitBench(b) { goal('bench'); if (b.swing) { me.swingT = 0; save.swung = 1; store.set(save) } me.seat = { x: b.x, z: b.z, y: .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = .55; me.hop = 0; me.vx = me.vz = 0; hud.say(b.swing ? 'Up you go. You swing a little higher each time. Walk to hop off.' : me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. A little chilly, though: a hot drink or hand warmers help.`) }
+const benchTaken = (b) => [...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - b.x, a.s.z - b.z) < (b.swing || b.hammock ? 1.1 : .5))
+function sitBench(b) { goal('bench'); if (b.swing || b.hammock) { me.swingT = 0; if (b.swing) save.swung = 1; else save.lazed = 1; store.set(save) } me.seat = { x: b.x, z: b.z, y: b.h || .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = b.h || .55; me.hop = 0; me.vx = me.vz = 0; hud.say(b.swing ? 'Up you go. You swing a little higher each time. Walk to hop off.' : b.hammock ? 'You climb into the hammock and it rocks gently. Press E to study here.' : me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. A little chilly, though: a hot drink or hand warmers help.`) }
 const benchDesk = () => me.seat?.bench ? { n: me.seat.bench.park, x: me.seat.out.x, z: me.seat.out.z, i: -1 } : null
 // The holiday market in Bryant Park.
 function stall(s) {
@@ -243,11 +244,12 @@ function reach() {
     if (fishing) { near = fishing.bite ? { say: 'Reel it in!', do: reel } : { say: 'Reel in your line', do: () => stopFishing('You reel in your line.') }; return }
     let d = 2.1; for (const p of places) { const e = Math.hypot(p.x - me.x, p.z - me.z); if (e < d) { d = e; near = { say: `Go into ${p.n}`, do: () => goIn(p) } } } if (near) return
     const pk = props.park; d = 1.6; for (const s of pk.stalls) { const e = Math.hypot(s.at.x - me.x, s.at.z - me.z); if (e < d) { d = e; near = { say: `${STALLS[s.k].n}: have a look`, do: () => stall(s) } } } if (near) return
-    d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: b.swing ? 'Sit on the swing' : 'Sit on the bench', do: () => sitBench(b) } } } if (near) return
+    d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: b.swing ? 'Sit on the swing' : b.hammock ? 'Lie in the hammock' : 'Sit on the bench', do: () => sitBench(b) } } } if (near) return
     d = 1.8; for (const s of pk.scopes || []) { const e = Math.hypot(s.x - me.x, s.z - me.z); if (e < d) { d = e; near = { say: 'Look through the telescope', do: () => startScope(s) } } } if (near) return
     if (fireNear() > .35 && !holding()) { near = { say: 'Toast a marshmallow', do: startToast }; return }
     const gf = !inn && giftNear(); if (gf) { near = { say: 'Open the gift', do: () => openGift(gf) }; return }
     if (!inn && performance.now() > fedAt && wild?.nearDuck(me.x, me.z, 7)) { near = { say: 'Feed the ducks', do: feedDucks }; return }
+    const tr = performance.now() > shakeAt && autumn?.tree(me.x, me.z, 1.25); if (tr && !holding()) { near = { say: 'Shake the tree', do: () => shakeTree(tr) }; return }
     const c = (nature.near > .4 || build.waterN) && castSpot(); if (c) near = save.rod ? { say: 'Cast your line', do: cast } : { say: 'Fish here: a rod is $20 in your Bag', do: bag }; return
   }
   if (me.seat) { near = STUDY.has(inn.place.kind) ? { say: F.phase === 'idle' ? 'Focus here' : 'Timer and music', do: studyMenu } : { say: 'Stand up', do: standUp }; return } let d = 1.15; for (const s of inn.plan.spots) { const e = Math.hypot(s.x - me.x, s.z - me.z); if (e < d) { const a = at(s); if (a) { d = e; near = a } } }
@@ -495,7 +497,7 @@ function frame(now, once) {
   const dt = once ? .016 : clamp((now - last) / 1000, .001, .1); const raw = now - last; if (!once) { stats.ms += (raw - stats.ms) * .04; stats.fps = 1000 / stats.ms } last = now
   const t = Date.now() / 1000, sec = clock(); U.uTime.value = t % 3600; sky.weather = weatherAt(sec)
   if (playing) { if (!once) control(dt); me.actor.petOnTable = !!inn; me.actor.update(dt, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, speed: me.speed, frozen: me.frozen > 0, shovel: me.shovel, aim: input.aim > 0, sit: !!me.seat, wave: me.wave > 0, hold: me.guitar ? 'guitar' : holding(), toast: me.toast, emote: myEmote(), tug: !!fishing?.bite }, t); if (me.actor.tag) { me.actor.tag.scale.set(inn ? .8 : 1.3, inn ? .167 : .27, 1); me.actor.tag.material.opacity = .85 } }
-  others(dt, t); if (lights) { lights.px.value = sky.px || 700; lights.update(dt, t, dayTime(), camera, props.park.fires, !!inn); newYear(t) } if (balloons && !inn) { balloons.update(dt, t, sky.night || 0, me); boats.update(dt, t) } if (!inn) swings(dt); if (me.guitar) guitarTick(); inn ? within(dt, t, sec) : street(dt, t, sec); if (playing) { play(dt, now, t); fishFrame(dt, t); aimBlocks(); publish(now) } else cap.tick(dt); if (snapWanted && building) { build.show(null, null); build.hand.visible = false } post.render(); if (snapWanted) snap()
+  others(dt, t); if (lights) { lights.px.value = sky.px || 700; lights.update(dt, t, dayTime(), camera, props.park.fires, !!inn); newYear(t) } if (balloons && !inn) { balloons.update(dt, t, sky.night || 0, me); boats.update(dt, t) } if (autumn) autumn.update(dt, t, sky.night || 0, me, !!inn); if (!inn) swings(dt); if (me.guitar) guitarTick(); inn ? within(dt, t, sec) : street(dt, t, sec); if (playing) { play(dt, now, t); fishFrame(dt, t); aimBlocks(); publish(now) } else cap.tick(dt); if (snapWanted && building) { build.show(null, null); build.hand.visible = false } post.render(); if (snapWanted) snap()
   // Machines that cannot keep up get fewer pixels before they get a slideshow. If pixels were not the problem, they do without the glow.
   if (!once && playing && rest < 20 && tuner.feed(raw)) { if (tuner.scale < .7) post.enabled = false; size() } else if (!lean && tuner.done && tuner.scale > .7 && stats.cpu > 9) { lean = true; post.enabled = false }
 }
@@ -1104,11 +1106,11 @@ function newYear(now) {
 }
 // Swings: yours goes a little higher with every swing, up to a happy height; anyone else's follows where they are sitting.
 function swings(dt) {
-  const list = props.park.swingSeats; if (!list?.length) return; const L = 2.02
+  const list = props.park.swingSeats; if (!list?.length) return
   for (const s of list) {
-    const b = s.b, fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw); let th = null
-    if (me.seat?.bench === b) { me.swingT = (me.swingT || 0) + dt; const amp = Math.min(.5, .06 + me.swingT * .045); th = Math.sin(me.swingT * 2.2) * amp; const d = Math.sin(th) * L; me.x = me.seat.x = b.x + fx * d; me.z = me.seat.z = b.z + fz * d; me.y = me.seat.y = .55 + (1 - Math.cos(th)) * L }
-    else for (const a of people.values()) { const q = a.s; if (q && !q.place && q.sit && Math.hypot(q.x - b.x, q.z - b.z) < 1.1) { th = Math.asin(clamp(((q.x - b.x) * fx + (q.z - b.z) * fz) / L, -.6, .6)); break } }
+    const b = s.b, fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw), L = s.soft ? .88 : 2.02, h = b.h || .55; let th = null
+    if (me.seat?.bench === b) { me.swingT = (me.swingT || 0) + dt; const amp = s.soft ? .09 : Math.min(.5, .06 + me.swingT * .045); th = Math.sin(me.swingT * (s.soft ? 1.1 : 2.2)) * amp; const d = Math.sin(th) * L; me.x = me.seat.x = b.x + fx * d; me.z = me.seat.z = b.z + fz * d; me.y = me.seat.y = h + (1 - Math.cos(th)) * L }
+    else for (const a of people.values()) { const q = a.s; if (q && !q.place && q.sit && Math.hypot(q.x - b.x, q.z - b.z) < 1.1) { th = Math.asin(clamp(((q.x - b.x) * fx + (q.z - b.z) * fz) / L, -.6, .6)); break } } if (th === null && s.soft) th = Math.sin(performance.now() / 1000 * .7 + b.x) * .025
     s.inner.rotation.x = th ?? s.inner.rotation.x * Math.max(0, 1 - dt * 1.5)
   }
 }
@@ -1135,6 +1137,9 @@ const BADGES = [
   ['swing', 'Higher!', 'Sit on a swing by the river', s => !!s.swung],
   ['guitar', 'Campfire songs', 'Play the guitar outside', s => !!s.strummed],
   ['boat', 'Bon voyage', 'Set a paper boat on the river', s => (s.sailed || 0) >= 1],
+  ['hammock', 'Lazy afternoon', 'Lie in a hammock by a campfire', s => !!s.lazed],
+  ['shake', 'Leaf shower', 'Shake 10 trees', s => (s.shakes || 0) >= 10],
+  ['squirrel', 'Nutty neighbour', 'Startle a squirrel out of a tree', s => (s.squirrels || 0) >= 1],
 ]
 let badgeAt = 0, badgeQueue = []
 function badges(now) {
@@ -1179,4 +1184,13 @@ function sail() {
   const b = save.bag; if (!b.boat || inn || !boats.bank(me.x, me.z)) return; const seed = (Math.random() * 4294967295) >>> 0, x = Math.round(me.x * 10) / 10, z = Math.round(me.z * 10) / 10
   if (!boats.add(x, z, seed)) return; b.boat--; save.sailed = (save.sailed || 0) + 1; store.set(save); $('d-offer').open && $('d-offer').close()
   net.set({ pb: [++boatSeq, seed, x, z] }); audio.pop?.(900, 1.2, .3, .04); hud.say(b.boat ? `Off it goes, downstream. ${b.boat} more in your bag.` : 'Off it goes, downstream with the current.')
+}
+// Shake a tree: a shower of leaves, and now and then a squirrel or a coin. Coins from trees stop at $10 a day.
+function shakeTree(tr) {
+  shakeAt = performance.now() + 1500; autumn.shake(tr[0], tr[1]); me.wave = .5; save.shakes = (save.shakes || 0) + 1
+  const d = dayKey(); if (save.shook?.d !== d) save.shook = { d, paid: 0 }; const S = save.shook, r = Math.random()
+  if (r < .13) { autumn.scamper(tr[0], tr[1], me.x, me.z); save.squirrels = (save.squirrels || 0) + 1; hud.say('A squirrel darts down the trunk with an acorn and is off across the grass!') }
+  else if (r < .22 && S.paid < 10) { S.paid += 2; earn(2); audio.cash(); hud.say('A shiny coin tumbles down with the leaves. $2.') }
+  else hud.say(['Leaves come tumbling down all around you.', 'A shower of red and gold.', 'The branches sway, and down the leaves come.', 'Leaves drift down and settle in the grass.'][save.shakes % 4])
+  store.set(save)
 }

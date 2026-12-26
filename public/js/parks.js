@@ -76,6 +76,23 @@ export function planParks(city) {
       if (open(x, z, 2.6) && open(x - 1.7, z, 1) && open(x + 1.7, z, 1) && !tree(x, z, 2.2) && !tree(x - 1.7, z, 1.3) && !tree(x + 1.7, z, 1.3) && !taken(x, z, 4.5) && dryAt(x, z) && !out.blocks(x, z) && !out.scopes.some(q => Math.hypot(q.x - x, q.z - z) < 4)) {
         out.swings.push({ x, z, yaw: Math.PI, n: f.n }); for (const s of [-.75, .75]) out.benches.push({ x: x + s, z, yaw: Math.PI, park: f.n, swing: true }); made = true; break } } if (made) break }
   }
+  // Hammocks: strung between two trees about four metres apart, a little way back from each of the first five campfires, with
+  // clear grass between the trunks and in front. You lie facing the fire.
+  out.hammocks = []
+  for (const f of out.fires.slice(0, 5)) {
+    const near = []; for (let i = 0; i < td.length; i += 2) { const d = Math.hypot(td[i] - f.x, td[i + 1] - f.z); if (d > 7 && d < 32) near.push([td[i], td[i + 1], d]) }
+    let best = null
+    for (const a of near) for (const b of near) {
+      if (b === a || a[0] > b[0]) continue; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 3.5 || L > 4.6) continue
+      const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, d = Math.hypot(x - f.x, z - f.z); if (best && d >= best.d) continue
+      const clear = (px, pz, r) => near.every(t => t === a || t === b || Math.hypot(t[0] - px, t[1] - pz) > r)
+      if (!open(x, z, 1.4) || !clear(x, z, 1.5) || !clear(x + ux * .9, z + uz * .9, 1) || !clear(x - ux * .9, z - uz * .9, 1) || !clear(x - uz * 1.2, z + ux * 1.2, 1) || !clear(x + uz * 1.2, z - ux * 1.2, 1)) continue
+      if (!dryAt(x, z) || taken(x, z, 3.5) || out.blocks(x, z) || out.swings.some(s => Math.hypot(s.x - x, s.z - z) < 5) || out.scopes.some(q => Math.hypot(q.x - x, q.z - z) < 4) || d < 8) continue
+      let nx = -uz, nz = ux; if (nx * (f.x - x) + nz * (f.z - z) < 0) { nx = -nx; nz = -nz }
+      best = { d, x, z, ux, uz, L, yaw: Math.atan2(-nx, -nz), n: f.n }
+    }
+    if (best) { out.hammocks.push(best); out.benches.push({ x: best.x, z: best.z, yaw: best.yaw, park: best.n, hammock: true, h: .62 }) }
+  }
   // Wildflowers in the grass, in little clumps of one colour: never on a path, in or right by the river, at a fire or against a trunk.
   out.flowers = []; { const cells = new Map(); for (let i = 0; i < td.length; i += 2) { const k = Math.floor(td[i] / 2) * 4096 + Math.floor(td[i + 1] / 2); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(td[i], td[i + 1]) }
     const trunk = (x, z) => { const cx = Math.floor(x / 2), cz = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = cells.get((cx + a) * 4096 + cz + b); if (l) for (let i = 0; i < l.length; i += 2) if (Math.abs(l[i] - x) < .8 && Math.abs(l[i + 1] - z) < .8) return true } return false }
@@ -111,8 +128,19 @@ export function makeParks(scene, city, light, glow, park) {
   const list = park.lamps.map(l => [l.x, .1, l.z, 0]); instanced(scene, post, dress(std(), { cap: .9 }), list, { shadow: false, far: 220 })
   instanced(scene, new THREE.SphereGeometry(.21, 10, 7).translate(0, 3.66, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.35, 1) }), list, { shadow: false, far: 260 })
   for (const l of park.lamps) { S.circle(l.x, l.z, .12); glow.push([l.x, 3.66, l.z, '#ffd29a', 1.5]); light.add(l.x, l.z, 9, '#ffb469', .5) }
+  // Hammocks: a striped cloth bed in three pieces, sagging in the middle, on ropes to the two trunks. It rocks gently about the
+  // line between the trunks, with whoever is lying in it.
+  const CLOTHS = ['#e85d4a', '#3f8fd8', '#f2b440', '#2f9e6b', '#7d4fd0']; park.swingSeats = []
+  park.benches.filter(b => b.hammock).forEach((b, i) => {
+    const h = park.hammocks.find(q => q.x === b.x && q.z === b.z); if (!h) return
+    const L = h.L, bl = L - 1.3, c = CLOTHS[i % CLOTHS.length], k = new Kit(), drop = .88
+    k.box(bl * .56, .05, .86, c, 0, -drop, 0).box(bl * .56, .052, .16, '#f4efe2', 0, -drop, -.2).box(bl * .56, .052, .16, '#f4efe2', 0, -drop, .2)
+    k.box(bl * .26, .05, .86, c, bl * .39, -drop + .04, 0, 0, 0, .3).box(bl * .26, .05, .86, c, -bl * .39, -drop + .04, 0, 0, 0, -.3)
+    for (const s of [-1, 1]) { const ex = s * (bl / 2 + .02), ey = -drop + .1, ax = s * (L / 2 - .2), len = Math.hypot(ax - ex, -ey); for (const w of [-.32, .32]) k.box(.03, len, .03, '#d8c39a', (ax + ex) / 2, ey / 2, w, 0, 0, -Math.asin((ax - ex) / len)) }
+    const outer = new THREE.Group(), inner = new THREE.Group(), m = new THREE.Mesh(k.build(), dress(std(), { cap: .3 })); m.castShadow = true
+    outer.position.set(h.x, 1.5, h.z); outer.rotation.y = Math.atan2(-h.uz, h.ux); inner.add(m); outer.add(inner); scene.add(outer); park.swingSeats.push({ b, inner, soft: true })
+  })
   // Swings: four slanted posts and a top bar. Each seat hangs on two ropes from a pivot under the bar, and swings with whoever sits on it.
-  park.swingSeats = []
   if (park.swings?.length) {
     const wood = dress(std(), { cap: .6 }), frame = new Kit(); for (const sx of [-1.65, 1.65]) frame.box(.13, 2.8, .13, '#6b4428', sx, 1.3, .55, -.37).box(.13, 2.8, .13, '#6b4428', sx, 1.3, -.55, .37); frame.box(3.5, .15, .15, '#7a4e2e', 0, 2.62, 0)
     const fg = frame.build(), seat = new Kit().box(.035, 2, .035, '#d8c39a', -.3, -1, 0).box(.035, 2, .035, '#d8c39a', .3, -1, 0).box(.72, .07, .34, '#8a5a34', 0, -2.02, 0).build()
