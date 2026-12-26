@@ -81,9 +81,9 @@ function groundMaterial(near, uniforms) {
         float h = texture2D(tSnow, g).r * 255.;
         float hx = texture2D(tSnow, g + vec2(e, 0.)).r - texture2D(tSnow, g - vec2(e, 0.)).r, hz = texture2D(tSnow, g + vec2(0., e)).r - texture2D(tSnow, g - vec2(0., e)).r;
         float road = smoothstep(.35, .65, mk.r), ice = smoothstep(.9, .97, mk.b), wat = smoothstep(.7, .74, mk.b) * (1. - smoothstep(.86, .9, mk.b)) * (1. - road), park = smoothstep(.3, .5, mk.b) * (1. - ice) * (1. - wat);
-        cov = smoothstep(2., 15., h + (n2.r - .5) * 13. * fine + (n3.g - .5) * 7. * fine); cov = mix(cov, step(.5, cov), fine) * (1. - wat) * smoothstep(.66, .76, n3.g + n2.r * .25) * .75;
+        cov = smoothstep(2., 15., h + (n2.r - .5) * 13. * fine + (n3.g - .5) * 7. * fine); cov = mix(cov, step(.5, cov), fine) * (1. - wat) * smoothstep(.7, .8, n3.g + n2.r * .25) * .6;
         vec2 cb = fract(vW.xz * 2.); float stone = h1(floor(vW.xz * 2.) + 5.), mortar = step(.88, max(cb.x, cb.y)) * fine; vec3 asphalt = vec3(.34, .31, .26) * (.72 + stone * .45) * (.9 + g8 * .2) * (1. - mortar * .45);
-        vec3 walk = mix(vec3(.16, .3, .08), vec3(.27, .42, .12), n3.r) * (.8 + n2.b * .35) * (.9 + g8 * .2); walk = mix(walk, vec3(.78, .5, .12), step(.88, g8) * .9); walk = mix(walk, vec3(.62, .18, .07), step(.95, g8) * .9); walk = mix(walk, vec3(.9, .56, .68), step(.98, g8) * .9);
+        vec3 walk = mix(vec3(.16, .3, .08), vec3(.27, .42, .12), n3.r) * (.8 + n2.b * .35) * (.9 + g8 * .2); walk = mix(walk, vec3(.62, .42, .12), step(.975, g8) * .55); walk = mix(walk, vec3(.5, .2, .08), step(.992, g8) * .5);
         vec3 grass = mix(vec3(.14, .32, .08), vec3(.24, .46, .12), n3.r) * (.85 + g8 * .3);
         float rip = step(.86, fract(h1(floor(vW.xz * 4.)) + uTime * .12)), flow = h1(floor(vec2(vW.x * 2. - uTime * .8, vW.z * 4.)));
         float sheen = smoothstep(.55, .95, h1(floor(vec2(vW.x * 1.5 - uTime * 1.1, vW.z * 6.))) * (.6 + .4 * sin(vW.x * .7 + uTime * 1.3)));
@@ -91,7 +91,7 @@ function groundMaterial(near, uniforms) {
         vec3 col = mix(walk, grass, park); col = mix(col, vec3(.55, .68, .76), ice); col = mix(col, river, wat); col = mix(col, asphalt, road);
         // Snow on roads is grey-brown where it is thin or freshly thrown, and clean where it settled.
         float churn = road * (1. - smoothstep(20., 44., h)) + smoothstep(62., 130., h) * .55 * smoothstep(.25, .6, n1.r + (1. - mk.a) * .3);
-        vec3 snow = leafC(h1(floor(vW.xz * 8.) + 11.)) * (.8 + n1.g * .25); snow = mix(snow, vec3(.32, .2, .1), clamp(churn, 0., 1.) * (.25 + n2.a * .5));
+        vec3 snow = leafC(h1(floor(vW.xz * .45) + 11.) * .62) * (.84 + h1(floor(vW.xz * 8.) + 4.) * .2) * (.8 + n1.g * .25); snow = mix(snow, vec3(.32, .2, .1), clamp(churn, 0., 1.) * (.25 + n2.a * .5));
         col = mix(col, snow, cov); col *= mix(1., .9 + g8 * .2, fine * cov); wet = max(road * (1. - cov) * smoothstep(.42, .62, n1.b + n2.r * .15) * .5, wat);
         // After rain: the ground darkens, the stone paths shine, and puddles gather in the low places. Rain rings them while it falls.
         float pud = 0., ring = 0.; if (uWet > .01) { float dry = 1. - wat; pud = smoothstep(.615, .64, n2.g * .65 + n3.b * .35 + (n1.b - .5) * .25 - (1. - uWet) * .3) * dry * max(road, (1. - park) * .7) * (1. - cov * .8);
