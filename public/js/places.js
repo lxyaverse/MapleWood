@@ -92,15 +92,16 @@ const PLANS = {
     Object.keys(BOOKS).forEach((name, i) => { const x = [-8.8, -6.1, 6.1, 8.8][i]; items.push(item('stack', x, -2, .7, 8, 2.35, { name })); spots.push(at('shelf:' + name, x, 2.75, x, 1.5, 2.02)) })
     return { w: 22, d: 16, h: 6.8, door: 0, wins: [[-9.5, -6.5, 1.1, 5.4], [-5, -2.4, 1.1, 5.4], [2.4, 5, 1.1, 5.4], [6.5, 9.5, 1.1, 5.4]], back: [[-6.4, -3.6, 1.8, 5.9], [-1.4, 1.4, 1.8, 5.9], [3.6, 6.4, 1.8, 5.9]], items, seats, spots, foot: [7.85, 4.05, HALF_PI], staff: [[-5.6, 5.75, 0]], guests: 5, lamps: [[-2.5, 1.35, -3.4, .55], [-2.5, 1.35, -.6, .55], [2.5, 1.35, -3.4, .55], [2.5, 1.35, -.6, .55], [-7.45, 4.6, -2, 2], [7.45, 4.6, -2, 2], [0, 4.6, 4, 2.2], [0, 4.6, -4.5, 1.6]] }
   },
-  // Upstairs over a café: the same 18 by 13 m, lower and quieter. Tables with four chairs, two sofas round a low table,
-  // a bookcase, and window seats. The spiral stair comes up in the back right corner, where it leaves downstairs.
+  // Upstairs over a café: the same 18 by 13 m, lower and quieter. Tables with four chairs, two sofas by a fire with a cat asleep
+  // in front of it, a piano between the windows, a bookcase, and window seats. The spiral stair comes up in the back right corner, where it leaves downstairs.
   cafeUp() {
-    const items = [item('spiral', 5.4, -5.1, 2.2, 2.2, 3.4, { round: true, down: true }), item('bookcase', -8.62, 3.2, .5, 3.6, 2.2), item('coffee', 3.8, 2.6, 1.3, .7, .42), item('bar', -3.6, 6.18, 7, .5, 1.02), item('plant', -8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, -1, .7, .7, 1.4, { round: true })], seats = []
+    const items = [item('spiral', 5.4, -5.1, 2.2, 2.2, 3.4, { round: true, down: true }), item('bookcase', -8.62, 3.2, .5, 3.6, 2.2), item('coffee', 6, 2.6, 1.3, .7, .42), item('fire', 8.72, 2.6, .56, 2, 3.4), item('napcat', 7.8, 2.6, .5, .62, .3), item('piano', 1, 5.9, 1.5, 1, 1.3), item('pbench', 1, 5, .9, .35, .48), item('bar', -3.6, 6.18, 7, .5, 1.02), item('plant', -8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, -1, .7, .7, 1.4, { round: true })], seats = []
     for (const [x, z] of [[-6.4, -3.7], [-3, -3.7], [-6.4, -.2], [-3, -.2], [.4, -2.2], [3.4, -1.2], [6.6, -1.6]]) { items.push(item('table', x, z, .8, .8, .74, { round: true })); for (const [u, v, yaw] of [[-.78, 0, -HALF_PI], [.78, 0, HALF_PI], [0, -.78, Math.PI], [0, .78, 0]]) { items.push(item('chair', x + u, z + v, .4, .4, .9, { round: true, yaw })); seats.push({ x: x + u, z: z + v, y: .46, yaw }) } }
-    for (const [z, yaw] of [[1.45, Math.PI], [3.75, 0]]) { items.push(item('sofa', 3.8, z, 2.1, .8, .9, { yaw })); for (const u of [-.62, 0, .62]) seats.push({ x: 3.8 + u, z: z + (yaw ? -.06 : .06), y: .42, yaw }) }
+    for (const [z, yaw] of [[1.45, Math.PI], [3.75, 0]]) { items.push(item('sofa', 6, z, 2.1, .8, .9, { yaw })); for (const u of [-.62, 0, .62]) seats.push({ x: 6 + u, z: z + (yaw ? -.06 : .06), y: .42, yaw, fire: true }) }
     for (let i = 0; i < 6; i++) { items.push(item('stool', -6.4 + i * 1.12, 5.5, .36, .36, .66, { round: true })); seats.push({ x: -6.4 + i * 1.12, z: 5.5, y: .66, yaw: Math.PI }) }
-    return { w: 18, d: 13, h: 3.4, up: true, wins: [[-7.6, .4, .9, 2.9], [1.6, 7.6, .9, 2.9]], back: [], items, seats, spots: [at('down', 5.4, -3.5, 5.4, 1.4, -5.1)], arrive: [5.4, -3.3, Math.PI], staff: [], guests: 8,
-      lamps: [[-6.4, 2.1, -3.7, 1], [-3, 2.1, -3.7, 1], [-6.4, 2.1, -.2, 1], [-3, 2.1, -.2, 1], [.4, 2.1, -2.2, 1], [3.4, 2.1, -1.2, 1], [3.8, 2.2, 2.6, 1.2], [-3.6, 2.4, 5.6, 1]] }
+    return { w: 18, d: 13, h: 3.4, up: true, wins: [[-7.6, .4, .9, 2.9], [1.6, 7.6, .9, 2.9]], back: [], items, seats, spots: [at('piano', 1, 4.45, 1, 1.7, 5.9), at('napcat', 7.8, 1.75, 7.8, .9, 2.6), at('down', 5.4, -3.5, 5.4, 1.4, -5.1)], arrive: [5.4, -3.3, Math.PI], staff: [], guests: 8,
+      // The fire is seventh, as downstairs: it flickers.
+      lamps: [[-6.4, 2.1, -3.7, 1], [-3, 2.1, -3.7, 1], [-6.4, 2.1, -.2, 1], [-3, 2.1, -.2, 1], [.4, 2.1, -2.2, 1], [3.4, 2.1, -1.2, 1], [8.3, .7, 2.6, 1.5], [-3.6, 2.4, 5.6, 1]] }
   },
   // Upstairs in the library and the bookshop: a reading loft, 22 by 16 m and much lower than the hall below.
   // Four long tables, bookcases all round, armchairs by the front windows, a sofa corner. The spiral stair comes up at the front right.
@@ -127,6 +128,7 @@ export function plan(place) {
   const p = PLANS[place.floor ? place.kind + 'Up' : place.kind](); p.solid = new Indoors(p.w, p.d, p.h, [...p.items, ...p.staff.map(([x, z]) => ({ x, z, w: .5, d: .5, h: 1, round: true }))]); p.taken = new Set()
   for (let k = 0; p.taken.size < p.guests && k < 60; k++) p.taken.add(hash((place.seed + (place.floor ? 11 : 0)) * 131 + k * 17) * p.seats.length | 0)
   // Upstairs has no door: you come up the stairs and go back down them.
+  const f = p.items.find(i => i.t === 'fire'); if (f) { p.fx = f.x - 3; p.fz = f.z + .3 }
   if (p.up) p.enter = p.arrive; else { p.spots.push(at('door', p.door, p.d / 2 - .75, p.door, 1.5, p.d / 2)); p.enter = [p.door, p.d / 2 - 2.3] }
   // Where you stand up to: the nearest free floor beside each seat.
   for (const s of p.seats) { let best = null; for (let r = .5; r < 1.5 && !best; r += .1) for (let a = 0; a < 6.28; a += .4) { const q = { x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r }; if (p.solid.ok(q, MOVE + .03)) { best = q; break } } s.out = best }

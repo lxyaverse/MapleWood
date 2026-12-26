@@ -177,6 +177,15 @@ export class Room {
       const e = R + .05; for (const [q, u, v, w, d] of [['n', 0, -e, 2 * e, .06], ['s', 0, e, 2 * e, .06], ['e', e, 0, .06, 2 * e], ['w', -e, 0, .06, 2 * e]]) { if (q === side) continue; k.box(w + .06, .07, d + .06, l.wood, i.x + u, .95, i.z + v); for (let t = -1; t <= 1; t += .5) k.box(.05, .95, .05, rail, i.x + u + (w > 1 ? t * e : 0), .47, i.z + v + (d > 1 ? t * e : 0)) } }
     k.box(.9, .02, .9, l.low, i.x + (side === 'w' ? -R - .5 : 0), .006, i.z + (side === 'w' ? 0 : R + .5))
   }
+  // A cat asleep on a cushion in front of the fire. It breathes.
+  napcat(i, l) { this.k.cyl(.36, .4, .07, '#b5653f', i.x, .035, i.z, 0, 0, 0, 16).cyl(.3, .3, .02, '#c97a55', i.x, .075, i.z, 0, 0, 0, 16); const m = new THREE.Mesh(HELD.cat(), indoor); m.scale.set(1.35, .72, 1.35); m.position.set(i.x, .07, i.z); m.rotation.y = Math.PI * .5; this.scene.add(m); this.sleeper = m }
+  // An upright piano with its keys towards the room, a lamp and a page of music on it.
+  piano(i, l) {
+    const { k } = this, z0 = i.z + i.d / 2, back = z0 - .28, front = i.z - i.d / 2 + .2, wood = '#2a1f1a'; k.box(i.w, i.h, .56, wood, i.x, i.h / 2, back).box(i.w + .04, .05, .6, '#3a2c24', i.x, i.h + .02, back).box(i.w, .06, .4, wood, i.x, .74, front + .05).box(i.w - .12, .03, .28, '#f4efe6', i.x, .785, front + .02)
+    for (let n = 0; n < 21; n++) if (![2, 6, 9, 13, 16, 20].includes(n % 21)) k.box(.025, .03, .16, '#141010', i.x - (i.w - .16) / 2 + .03 + n * (i.w - .2) / 20, .81, front + .08); for (const s of [-1, 1]) k.box(.08, .74, .08, wood, i.x + s * (i.w / 2 - .06), .37, front - .1)
+    k.box(.5, .32, .02, '#f1e9da', i.x - .1, 1.02, back - .29, -.25).box(.06, .2, .06, '#c9a24a', i.x + i.w / 2 - .2, i.h + .14, back).box(.2, .12, .2, '#f4d9a0', i.x + i.w / 2 - .2, i.h + .28, back); this.lit.box(.16, .08, .16, '#ffd9a0', i.x + i.w / 2 - .2, i.h + .26, back)
+  }
+  pbench(i, l) { this.k.box(i.w, .07, i.d, l.wood, i.x, i.h - .035, i.z).box(i.w - .1, .04, i.d - .06, l.seat, i.x, i.h + .02, i.z); for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) this.k.box(.05, i.h - .07, .05, l.dark, i.x + u * (i.w / 2 - .06), (i.h - .07) / 2, i.z + v * (i.d / 2 - .05)) }
   // A sofa for three.
   sofa(i, l) { const { k } = this, s = Math.sin(i.yaw), c = Math.cos(i.yaw), b = (w, h, d, u, y, v, col = l.seat) => k.soft(w, h, d, .06, col, i.x + u * c + v * s, y, i.z - u * s + v * c, 0, i.yaw); b(i.w, .26, i.d, 0, .28, 0); b(i.w, .6, .2, 0, .66, .32); for (const u of [-1, 1]) b(.18, .48, i.d, u * (i.w / 2 - .09), .4, 0); for (const u of [-.62, 0, .62]) b(.58, .1, .56, u, .45, -.05, '#d8cbb2'); for (const u of [-1, 1]) b(.36, .3, .1, u * .62, .66, .22, ['#c25a3c', '#4f7d6a'][(u + 1) / 2]) }
   // A low table, with a pot of tea and a book on it.
@@ -185,8 +194,8 @@ export class Room {
   *bookcase(i, l) { const { k, bits } = this, back = i.back, len = back ? i.d : i.d, yaw = back ? 0 : Math.PI / 2, rows = Math.floor(i.h / .46); if (back) { k.box(len, i.h, .05, l.dark, i.x, i.h / 2, i.z - .22); for (const e of [-1, 1]) k.box(.06, i.h, .5, l.wood, i.x + e * (len / 2 - .03), i.h / 2, i.z) } else { k.box(.05, i.h, len, l.dark, i.x + (i.side || -1) * .22, i.h / 2, i.z); for (const e of [-1, 1]) k.box(.5, i.h, .06, l.wood, i.x, i.h / 2, i.z + e * (len / 2 - .03)) } for (let r = 0; r < rows; r++) { const y = .1 + r * .46; if (back) { k.box(len, .04, .46, l.wood, i.x, y, i.z); books(bits, i.x, i.z - .02, len - .12, y + .02, 0, i.x * 10 + i.z + r * 3 + 300, .28) } else { k.box(.46, .04, len, l.wood, i.x, y, i.z); books(bits, i.x, i.z, len - .12, y + .02, (i.side || -1) * Math.PI / 2, i.x * 10 + i.z + r * 3 + 300, .28) } yield } k.box(back ? len + .06 : .52, .06, back ? .52 : len + .06, l.wood, i.x, i.h + .03, i.z) }
   // The loft over a café: lamps over the tables, a rug under the sofas, pictures and a sign.
   cafeUp(p, l) {
-    const { k } = this; for (const [x, y, z] of p.lamps.slice(0, 6)) this.hang(x, y, z, p.h, .2, l.seat); this.hang(3.8, 2.2, 2.6, p.h, .3, l.seat); this.hang(-3.6, 2.4, 5.6, p.h, .2, l.seat)
-    k.box(3.6, .015, 3.4, l.low, 3.8, .008, 2.6).box(3.2, .017, 3, '#d8c39a', 3.8, .01, 2.6); this.sign('The loft', -3.4, 2.5, -p.d / 2 + .04, 0, 2.6, l.low, '#fff4e2'); this.sign('Quiet tables upstairs', -3.4, 2.05, -p.d / 2 + .04, 0, 2.2, l.dark, '#ffe9c9', .3)
+    const { k } = this; for (const [x, y, z] of p.lamps.slice(0, 6)) this.hang(x, y, z, p.h, .2, l.seat); this.hang(-3.6, 2.4, 5.6, p.h, .2, l.seat)
+    k.box(4.4, .015, 3.4, l.low, 6.4, .008, 2.6).box(4, .017, 3, '#d8c39a', 6.4, .01, 2.6); this.sign('The loft', -3.4, 2.5, -p.d / 2 + .04, 0, 2.6, l.low, '#fff4e2'); this.sign('Quiet tables upstairs', -3.4, 2.05, -p.d / 2 + .04, 0, 2.2, l.dark, '#ffe9c9', .3)
     for (const [z, c] of [[-3, '#b5653f'], [-.6, '#4f7d6a'], [1.6, '#c9a24a']]) k.box(.05, .9, 1.2, l.dark, -p.w / 2 + .03, 1.9, z).box(.03, .78, 1.08, c, -p.w / 2 + .06, 1.9, z)
   }
   // The reading loft over the library and the bookshop.
@@ -199,6 +208,7 @@ export class Room {
   enter() { const p = this.plan; for (let i = 0; i < LAMPS; i++) light.lamp.value[i].set(...(p.lamps[i] || [0, 0, 0, 0])); light.lampC.value.set(p.cool ? '#fff4e4' : '#ffddb8'); light.base.value = p.cool ? .34 : .3; light.room.value.set(p.w / 2, p.h, p.d / 2) }
   update(t, sky, calm) {
     light.sky.value.copy(sky); if (this.flames) { this.flames.forEach((f, i) => { f.scale.y = calm ? 1 : .75 + Math.sin(t * (7 + i) + i * 2) * .22 + Math.sin(t * 17 + i) * .1; f.rotation.z = calm ? 0 : Math.sin(t * 5 + i) * .12 }); light.lamp.value[6].w = calm ? 1.5 : 1.45 + Math.sin(t * 9.1) * .12 + Math.sin(t * 23.7) * .08 }
+    if (this.sleeper) this.sleeper.scale.y = .72 + (calm ? 0 : Math.sin(t * 1.2) * .035)
     if (this.animals) this.animals.forEach((a, i) => { a.rotation.y = a.userData.yaw + (calm ? 0 : Math.sin(t * .45 + i * 2) * .5); a.position.y = .02 + (calm ? 0 : Math.max(0, Math.sin(t * 1.6 + i * 1.3)) * .03) })
     if (!calm) for (const [i, g] of [...this.staff, ...this.guests].entries()) { const u = g.userData; u.head.rotation.y = Math.sin(t * .4 + i * 2.1) * .35; if (i < this.staff.length) u.ar.rotation.x = .5 + Math.sin(t * 1.7 + i) * .3; else u.ar.rotation.x = .95 + Math.max(0, Math.sin(t * .5 + i * 1.7) - .8) * 4 }
   }
