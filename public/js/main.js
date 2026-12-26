@@ -312,7 +312,7 @@ let desk = null, aired = false, parked = false, wasUp = false
 const F = new Focus(null, {
   minute() { const d = dayKey(); save.focus.days[d] = (save.focus.days[d] || 0) + 1; save.focus.total++; earn((me.hold === 'laptop' ? 1.5 : 1) + (mates.length ? .5 : 0)); goal('study'); if (mates.length) { goal('together'); save.focus.withFriends = (save.focus.withFriends || 0) + 1 } if (me.hold === 'laptop') goal('laptop'); net.set({ mt: save.focus.days[d] }) },
   done(kind, min, rest) {
-    music.chime(kind); if (kind === 'focus') { aired = parked = false; hud.big(`${min} ${min === 1 ? 'minute' : 'minutes'} focused${mates.length ? ` with ${mates.length > 2 ? `${mates.length} friends` : mates.join(' and ')}` : ''}`, mates.length ? `Studying together paid $${(min * 1.5).toFixed(0)}. Take the ${rest} minute break outside together.` : `That paid $${min}. Now a ${rest} minute break: go for a walk outside.`) }
+    music.chime(kind); if (kind === 'focus') { aired = parked = false; hud.big(`${min} ${min === 1 ? 'minute' : 'minutes'} focused${mates.length ? ` with ${mates.length > 2 ? `${mates.length} friends` : mates.join(' and ')}` : ''}`, mates.length ? `Studying together paid $${(min * 1.5).toFixed(0)}. Take the ${rest} minute break outside together.` : `That paid $${min}. Now a ${rest} minute break: go for a walk outside.`); const idea = breakIdea(); if (idea) setTimeout(() => hud.say(`Break idea: ${idea}`), 4200) }
     else { hud.big('Break is over', `Head back to ${desk ? desk.n : 'a café or library'} and sit down.`); if (desk && me.place !== desk.i) way = desk }
     store.set(save)
   },
@@ -377,6 +377,7 @@ function bag() {
     { name: 'Build with blocks', what: `${myBlocks.length} of ${MAX_BLOCKS} blocks used in this city. Outside, press B${coarse ? ' or tap Build' : ''}`, label: building ? 'Stop' : 'Build', do: () => toggleBuild() },
     { name: 'Share a build', what: 'Copy your builds here as a code for Discord, or paste a friend’s code to build it', label: 'Open', do: planDialog },
     ...(myBlocks.length ? [{ name: 'Clear your builds here', what: 'Takes away every block you placed in this city', label: 'Clear', do: () => show('Clear your builds?', `All ${myBlocks.length} blocks you placed in this city go, and cannot be put back.`, [{ name: 'Yes, clear them', what: 'Your builds in other cities stay', label: 'Clear', do: clearBuilds }]) }] : []),
+    { name: 'Leaf album', what: `${LEAF_KINDS.filter(l => save.album?.[l[0]]).length} of ${LEAF_KINDS.length} leaves pressed. Shake trees to find more`, label: 'Open', do: leafAlbum },
     { name: 'Camera', what: 'Take a photo of the forest, your friends and your pet (K)', label: 'Photo', do: () => { $('d-offer').close(); setTimeout(photo, 250) } },
     save.rod ? { name: 'Fishing rod', what: 'Face the river and press E to cast. Catches pay on study breaks. See what you have caught', label: 'Journal', do: fishBook } : { name: 'A fishing rod', what: 'Fish in the river on your breaks. Catches pay, and fill your fish journal', label: '$20', off: broke(20), do: () => { if (spend(20)) { save.rod = 1; store.set(save); hud.big('You bought a fishing rod', coarse ? 'Face the river and tap Use to cast.' : 'Face the river and press E to cast.') } } },
     save.kite ? { name: 'Kite', what: me.hold === 'kite' ? 'Up in the air. It climbs higher when the wind picks up' : 'Fly it outside on a break. It climbs highest in the gusty wind', label: me.hold === 'kite' ? 'Wind in' : 'Fly', do: flyKite } : { name: 'A kite', what: 'Fly it in the park or by the river. It climbs high when the wind picks up', label: '$15', off: broke(15), do: () => { if (spend(15)) { save.kite = true; store.set(save); audio.cash(); bag() } } },
@@ -1138,6 +1139,8 @@ const BADGES = [
   ['swing', 'Higher!', 'Sit on a swing by the river', s => !!s.swung],
   ['guitar', 'Campfire songs', 'Play the guitar outside', s => !!s.strummed],
   ['boat', 'Bon voyage', 'Set a paper boat on the river', s => (s.sailed || 0) >= 1],
+  ['leaves', 'Leaf collector', 'Press four kinds of leaves in your album', s => LEAF_KINDS.filter(l => s.album?.[l[0]]).length >= 4],
+  ['clover', 'Lucky clover', 'Find a four-leaf clover', s => !!s.album?.clover],
   ['skip', 'Stone skipper', 'Skip a stone six times in one throw', s => (s.skipBest || 0) >= 6],
   ['hammock', 'Lazy afternoon', 'Lie in a hammock by a campfire', s => !!s.lazed],
   ['shake', 'Leaf shower', 'Shake 10 trees', s => (s.shakes || 0) >= 10],
@@ -1193,6 +1196,7 @@ function shakeTree(tr) {
   const d = dayKey(); if (save.shook?.d !== d) save.shook = { d, paid: 0 }; const S = save.shook, r = Math.random()
   if (r < .13) { autumn.scamper(tr[0], tr[1], me.x, me.z); save.squirrels = (save.squirrels || 0) + 1; hud.say('A squirrel darts down the trunk with an acorn and is off across the grass!') }
   else if (r < .22 && S.paid < 10) { S.paid += 2; earn(2); audio.cash(); hud.say('A shiny coin tumbles down with the leaves. $2.') }
+  else if (r < .46 && !(S.trees ||= []).includes(`${Math.round(tr[0])},${Math.round(tr[1])}`)) { S.trees.push(`${Math.round(tr[0])},${Math.round(tr[1])}`); if (S.trees.length > 300) S.trees.shift(); findLeaf() }
   else hud.say(['Leaves come tumbling down all around you.', 'A shower of red and gold.', 'The branches sway, and down the leaves come.', 'Leaves drift down and settle in the grass.'][save.shakes % 4])
   store.set(save)
 }
@@ -1209,4 +1213,29 @@ function skipStone() {
     else hud.say(`${word(n)}.${n >= 6 ? ' A lovely throw!' : n === 1 ? ' Plop.' : ''}`)
     store.set(save)
   })
+}
+// The leaf album: rare leaves turn up when you shake trees (each tree once a day). A new kind pays $3.
+const LEAF_KINDS = [
+  ['maple', 'Scarlet maple', 'Five sharp points, red as a fire engine', 26], ['ginkgo', 'Golden ginkgo', 'A little fan, bright as butter', 18],
+  ['oak', 'Copper oak', 'Round lobes, the colour of an old penny', 18], ['cherry', 'Cherry petal', 'One pink petal, still soft', 14],
+  ['birch', 'Silver birch', 'Small, toothed and pale gold', 10], ['sweetgum', 'Purple sweetgum', 'A star, deep plum at the edges', 7],
+  ['sycamore', 'Sycamore key', 'A seed with one wing: a little helicopter', 5], ['clover', 'Four-leaf clover', 'Not from a tree at all. Very lucky', 2],
+]
+function findLeaf() {
+  let r = Math.random() * LEAF_KINDS.reduce((a, l) => a + l[3], 0), k = LEAF_KINDS[0]; for (const l of LEAF_KINDS) { if ((r -= l[3]) < 0) { k = l; break } }
+  const A = save.album ||= {}, e = A[k[0]]; if (e) { e.n++; hud.say(`Another ${k[1].toLowerCase()}. You press it in your album (I).`) } else { A[k[0]] = { n: 1, d: dayKey() }; earn(3); audio.cash(); hud.big(`For your album: ${k[1]}`, `${k[2]}. $3`) }
+  store.set(save)
+}
+function leafAlbum() {
+  const A = save.album || {}, got = LEAF_KINDS.filter(l => A[l[0]])
+  show('Leaf album', `${got.length} of ${LEAF_KINDS.length} pressed. Shake trees to find leaves: each tree once a day, so wander a little. A new kind pays $3.`, LEAF_KINDS.map(l => { const e = A[l[0]]; return e ? { name: l[1], what: `${l[2]}. Found ${e.n === 1 ? 'one' : e.n}`, label: '✓', off: true, do: () => {} } : { name: '???', what: l[3] <= 5 ? 'Rare. Keep shaking' : 'Not found yet', label: '?', off: true, do: () => {} } }))
+}
+// Break ideas: when a focus session ends, something to do outside for the break, with the way shown to the nearest spot.
+function breakIdea() {
+  if (!playing) return null; const pk = props.park, R = (p) => Math.hypot(p.x - me.x, p.z - me.z), closest = (l) => l.length ? l.reduce((a, b) => R(a) < R(b) ? a : b) : null, ideas = []
+  const sw = closest(pk.benches.filter(b => b.swing)); if (sw) ideas.push([`have a go on the swings at ${sw.park}.`, sw, 'The swings'])
+  const hm = closest(pk.benches.filter(b => b.hammock)); if (hm) ideas.push([`lie in the hammock near ${hm.park}.`, hm, 'A hammock'])
+  const f = closest(pk.fires || []); if (f) ideas.push([save.guitar ? `play a tune by ${f.n} (J).` : `toast a marshmallow at ${f.n}.`, f, f.n])
+  const n = boats.near(me.x, me.z); if (n && n.d < 400) { const [x, z, tx, tz] = boats.at(n.s), o = n.side * (boats.w / 2 + 1.6), bank = { x: x - tz * o, z: z + tx * o }; ideas.push(['skip stones on the river (V). Can you get six skips?', bank, 'The river bank']); if (save.bag?.boat) ideas.push(['set a paper boat on the river.', bank, 'The river bank']) }
+  if (!ideas.length) return null; const [say, at, label] = ideas[Math.floor(Math.random() * ideas.length)]; way = { n: label, x: at.x, z: at.z, i: -1 }; return say.charAt(0).toUpperCase() + say.slice(1) + ' Follow the arrow.'
 }
