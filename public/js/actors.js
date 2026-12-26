@@ -2,18 +2,18 @@
 import * as THREE from 'three'
 import { COLORS, angle, clamp, lerp } from './config.js'
 import { dress, shade } from './materials.js'
-import { HELD, UMBRELLAS, person, snowman, umbrella } from './shapes.js'
+import { HELD, KITES, UMBRELLAS, kite, person, snowman, umbrella } from './shapes.js'
 
 // Bodies have bones and the things they hold do not. Each kind has a material of its own, because switching one back and forth is slow.
 const cloth = () => dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), { cap: .25 }), plain = cloth(); person.mat = cloth()
-const G = {}, geo = (k, f) => G[k] ||= f(), TOAST = [new THREE.Color('#e0a148'), new THREE.Color('#8a4a1c'), new THREE.Color('#1c1512')]
+const KV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], G = {}, geo = (k, f) => G[k] ||= f(), TOAST = [new THREE.Color('#e0a148'), new THREE.Color('#8a4a1c'), new THREE.Color('#1c1512')]
 // Where a pet stands outdoors: on top of any block under it, so it can follow you onto your builds. Set by the game.
 export const petFloor = { f: null, scene: null }
 const label = (text, color) => { const c = document.createElement('canvas'); c.width = 384; c.height = 80; const g = c.getContext('2d'); g.font = '700 38px Overpass, Arial, sans-serif'; const w = Math.min(360, g.measureText(text).width + 56); g.fillStyle = 'rgba(24,23,22,.82)'; g.beginPath(); g.roundRect(192 - w / 2, 10, w, 60, 30); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(192 - w / 2 + 26, 40, 8, 0, 7); g.fill(); g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 202, 43, 320); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, toneMapped: false })); s.scale.set(1.9, .4, 1); s.renderOrder = 9; return s }
 
 export class Actor {
   // How hard it is raining outdoors, 0 to 1. Set by the game every frame.
-  static rain = 0
+  static rain = 0; static wind = 0
   constructor(scene, name, color, tag, deco = 0) { this.scene = scene; this.deco = deco; this.mat = person.mat; this.stuff = plain; this.root = new THREE.Group(); scene.add(this.root); this.color = COLORS[color] || COLORS[0]; this.name = name; this.phase = 0; this.throwT = 0; this.sitting = 0; this.dress(); this.man = new THREE.Mesh(geo('man', snowman), plain); this.man.castShadow = true; this.man.customDepthMaterial = shade(this.man); this.man.visible = false; this.root.add(this.man); if (tag) { this.tag = label(name, this.color); this.root.add(this.tag) } }
   dress() { if (this.body) { this.root.remove(this.body); this.body.skeleton.dispose() } this.body = person(this.color, undefined, undefined, this.deco); this.root.add(this.body); this.held = null; this.holding = ''; this.wear() }
   wear() { this.body.material = this.mat; if (this.man) this.man.material = this.stuff; if (this.held) this.held.material = this.stuff }
@@ -26,15 +26,28 @@ export class Actor {
     const r = this.root, b = this.body, u = b.userData; r.position.set(s.x, s.y, s.z); r.rotation.y = s.yaw; if (this.tag) this.tag.position.y = 2.5 - this.sitting * .4; if (this.bubble) { const b = this.bubble, left = b.userData.until - performance.now(), k = this.tag ? this.tag.scale.x / 1.9 : 1; if (left <= 0) { b.removeFromParent(); b.material.map.dispose(); b.material.dispose(); this.bubble = null } else { b.material.opacity = Math.min(1, left / 600); b.scale.set(2.4 * k, .75 * k, 1); b.position.y = 2.5 - this.sitting * .4 + .62 * k } } this.man.visible = !!s.frozen; b.visible = !s.frozen; if (this.throwT > 0) this.throwT -= dt * 2.6; this.hold(s.shovel ? 'shovel' : s.hold || ''); this.petStep(dt, s)
     this.sitting += ((s.sit ? 1 : 0) - this.sitting) * Math.min(1, dt * 9); const q = this.sitting; this.phase += Math.abs(s.speed) * dt * 2.6; const a = s.sit ? 0 : clamp(Math.abs(s.speed) / 4, 0, 1), k = Math.sin(this.phase) * a
     u.l.rotation.x = k * .85 + q * 1.5; u.r.rotation.x = -k * .85 + q * 1.5; u.al.rotation.x = -k * .8 + q * .7; u.ar.rotation.x = k * .8 + q * .7; u.ar.rotation.z = 0; b.position.y = Math.abs(Math.cos(this.phase)) * .05 * a - q * .66; b.rotation.x = -a * .1
-    if (this.holding === 'laptop') { this.held.visible = q > .6; u.al.rotation.x = u.ar.rotation.x = .7 + q * .5 + Math.sin(t * 13) * .04 } else if (this.holding === 'stick') { u.ar.rotation.x = 1.08 + Math.sin(t * 1.7) * .03; this.toasting(s) } else if (this.holding === 'cup' || this.holding === 'book') u.ar.rotation.x = 1.05 + k * .1 + (this.holding === 'cup' && Math.sin(t * .8 + s.x) > .93 ? .6 : 0); if (s.shovel) { u.al.rotation.x = u.ar.rotation.x = .75 + Math.sin(t * 9) * .4; b.rotation.x = -.3 }
+    if (this.holding === 'laptop') { this.held.visible = q > .6; u.al.rotation.x = u.ar.rotation.x = .7 + q * .5 + Math.sin(t * 13) * .04 } else if (this.holding === 'kite') { u.ar.rotation.x = 2.25 + Math.sin(t * 2.3) * .05 * (1 + Actor.wind * 2); u.ar.rotation.z = -.15 } else if (this.holding === 'stick') { u.ar.rotation.x = 1.08 + Math.sin(t * 1.7) * .03; this.toasting(s) } else if (this.holding === 'cup' || this.holding === 'book') u.ar.rotation.x = 1.05 + k * .1 + (this.holding === 'cup' && Math.sin(t * .8 + s.x) > .93 ? .6 : 0); if (s.shovel) { u.al.rotation.x = u.ar.rotation.x = .75 + Math.sin(t * 9) * .4; b.rotation.x = -.3 }
     if (s.wave) { u.ar.rotation.x = 2.9; u.ar.rotation.z = Math.sin(t * 11) * .45 } if (this.throwT > 0) u.ar.rotation.x = this.throwT > .6 ? lerp(3.1, 2.4, (1 - this.throwT) / .4) : 1.1 * this.throwT / .6; else if (s.aim) u.ar.rotation.x = 2.9
-    this.pose(s, t, b, u); this.shelter(s, u); const f = this.fx; if (f?.parent) { f.userData.t -= dt; f.position.y = 2.9 - this.sitting * .45 + (2.4 - f.userData.t) * .28; f.material.opacity = Math.min(1, f.userData.t * 1.5); if (f.userData.t <= 0) f.removeFromParent() }
+    this.pose(s, t, b, u); this.shelter(s, u); this.flyKite(t, dt); const f = this.fx; if (f?.parent) { f.userData.t -= dt; f.position.y = 2.9 - this.sitting * .45 + (2.4 - f.userData.t) * .28; f.material.opacity = Math.min(1, f.userData.t * 1.5); if (f.userData.t <= 0) f.removeFromParent() }
   }
   // The marshmallow on a toasting stick: white, then golden, brown and at last black. s.toast runs from 0 to 1.2.
   toasting(s) {
     if (!this.mallow) { this.mallow = new THREE.Mesh(new THREE.BoxGeometry(.1, .13, .1), dress(new THREE.MeshStandardMaterial({ color: '#f6f1e6', roughness: .85 }), { cap: .3 })); this.mallow.position.set(0, -1.5, 0); this.mallow.castShadow = true }
     if (this.mallow.parent !== this.held) this.held.add(this.mallow); const v = s.toast || 0, c = this.mallow.material.color
     if (v < .5) c.set('#f6f1e6').lerp(TOAST[0], v / .5); else if (v < .95) c.copy(TOAST[0]).lerp(TOAST[1], (v - .5) / .45 * .6); else c.copy(TOAST[1]).lerp(TOAST[2], Math.min(1, (v - .95) / .15))
+  }
+  // A kite on a string from the right hand. It flies downwind of you: low and lazy in a breeze, high and lively in the gusty wind.
+  // It hangs off the body, so it goes wherever you go, and only flies outdoors.
+  flyKite(t, dt) {
+    const fly = this.holding === 'kite' && this.held && this.mat === person.mat; if (!fly) { if (this.kite?.parent) { this.kite.removeFromParent(); this.kiteLine.removeFromParent(); this.kiteAt = null } return }
+    if (!this.kite) { let h = 0; for (const ch of this.name || '') h = h * 31 + ch.charCodeAt(0) | 0; h = Math.abs(h); const c = KITES[h % KITES.length]; this.kite = new THREE.Mesh(geo('kite' + c[0], () => kite(c)), this.stuff); this.kite.castShadow = true; this.kite.scale.setScalar(1.7); this.kiteSeed = h % 100; this.kiteLine = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(48), 3)), new THREE.LineBasicMaterial({ color: '#f4efe6', transparent: true, opacity: .75 })); this.kiteLine.frustumCulled = false }
+    if (!this.kite.parent) this.root.add(this.kite, this.kiteLine); this.kite.material = this.stuff
+    const w = Actor.wind, L = lerp(13, 22, w), up = lerp(.85, 1.05, w), sway = Math.sin(t * .63 + this.kiteSeed) * lerp(1.2, 3.4, w) + Math.sin(t * 1.9 + this.kiteSeed) * w * .8, bob = Math.sin(t * 1.4 + this.kiteSeed) * lerp(.4, 1.2, w), dx = .944, dz = .33
+    this.root.updateWorldMatrix(true, true); const hand = KV[0].set(0, -.6, -.04).applyMatrix4(this.held.matrixWorld), far = L * Math.cos(up)
+    const goal = KV[1].set(hand.x + dx * far - dz * sway, hand.y + L * Math.sin(up) + bob, hand.z + dz * far + dx * sway); if (!this.kiteAt) this.kiteAt = goal.clone(); else this.kiteAt.lerp(goal, Math.min(1, dt * 1.6))
+    const k = this.kite; k.position.copy(this.kiteAt); this.root.worldToLocal(k.position); k.rotation.set(-.45, Math.atan2(-dx, -dz) - this.root.rotation.y, Math.sin(t * 1.1 + this.kiteSeed) * .25 * (.5 + w), 'YXZ')
+    // The string sags in a light wind and pulls nearly straight in a strong one.
+    const a = this.root.worldToLocal(KV[2].copy(hand)), b = k.position, sag = lerp(1.6, .35, w), pos = this.kiteLine.geometry.attributes.position; for (let i = 0; i < 16; i++) { const f = i / 15; pos.setXYZ(i, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f - Math.sin(f * Math.PI) * sag, a.z + (b.z - a.z) * f) } pos.needsUpdate = true
   }
   // In the rain, outdoors and on your feet, an umbrella goes up in your left hand: one colour for each name, held upright as you walk.
   shelter(s, u) {

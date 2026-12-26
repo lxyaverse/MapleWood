@@ -81,6 +81,11 @@ export const umbrella = (color, kit = new Kit()) => { const k = kit.box(.03, .12
   k.box(1.16, .07, 1.16, color, 0, 1.24, 0).box(.86, .1, .86, color, 0, 1.32, 0).box(.54, .1, .54, color, 0, 1.41, 0).box(.2, .08, .2, color, 0, 1.49, 0).box(.04, .1, .04, '#3a2c24', 0, 1.56, 0)
   for (const x of [-.56, .56]) for (const z of [-.56, .56]) k.box(.06, .06, .06, '#2a2420', x, 1.19, z); return k.build() }
 export const UMBRELLAS = ['#d9473a', '#e8b23a', '#4f9a86', '#4a72b0', '#a05a92', '#f1e9da', '#e0763a']
+// A kite: a stepped diamond in two colours with a cross of sticks and a tail of bows. Faces +z, nose up, about a metre across.
+export const KITES = [['#d9473a', '#f4d35e'], ['#3f7fbf', '#f1e9da'], ['#e8b23a', '#c8553a'], ['#4f9a86', '#f4efe4'], ['#a05a92', '#f4d35e'], ['#e0763a', '#3f7fbf']]
+export const kite = ([a, b], kit = new Kit()) => {
+  const rows = [.16, .4, .64, .86, 1, .82, .62, .42, .22]; rows.forEach((w, i) => { const y = .62 - i * .13; kit.box(w / 2, .13, .03, i < 4 ? a : b, -w / 4, y, 0).box(w / 2, .13, .03, i < 4 ? b : a, w / 4, y, 0) })
+  kit.box(.03, 1.2, .04, '#5a3a28', 0, .05, .02).box(1, .03, .04, '#5a3a28', 0, .1, .02); for (let i = 0; i < 6; i++) { const y = -.55 - i * .26, x = (i % 2 ? .05 : -.05); kit.box(.015, .26, .015, '#f4efe6', x * .5, y + .13, 0).box(.16, .07, .03, i % 2 ? a : b, x, y, 0) } return kit.build() }
 // What people carry in their right hand.
 export const HELD = {
   shovel: () => new Kit().cyl(.018, .018, 1.35, '#b08a5c', 0, -.5, -.55, 1.15).box(.5, .05, .06, '#6b6b6b', 0, -.86, -1.22, .1).box(.04, .04, .14, '#6b6b6b', -.21, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', -.07, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', .07, -.88, -1.27, .1).box(.04, .04, .14, '#6b6b6b', .21, -.88, -1.27, .1).build(),
@@ -98,6 +103,8 @@ export const HELD = {
   // A fishing rod, held out over the water. Its tip is at (0, -1.55, -1.9) in the hand's space.
   rod: () => new Kit().cyl(.026, .026, .34, '#3b2a20', 0, -.636, -.191, 1.079).box(.07, .07, .07, '#9a9a9a', 0, -.7, -.3).cyl(.017, .017, 1, '#8a5a34', 0, -.89, -.67, 1.079).cyl(.011, .011, .82, '#a8743f', 0, -1.36, -1.53, 1.079).build(),
   // A toasting stick held out over a fire. The marshmallow on its end is drawn apart, so it can brown.
+  // A kite string on a spool. The kite itself flies apart, on the string.
+  kite: () => new Kit().box(.16, .08, .08, '#c9a24a', 0, -.6, -.04).box(.18, .03, .1, '#8a5a34', 0, -.6, -.04).build(),
   stick: () => new Kit().cyl(.014, .014, 1.05, '#8a5a34', 0, -.95, 0).box(.03, .05, .03, '#5f3d22', .02, -.62, 0).build(),
   book: () => new Kit().box(.2, .28, .04, '#8c3f2c', 0, -.56, -.1, -.9).box(.18, .26, .03, '#efe6d3', 0, -.545, -.115, -.9).build(),
 }
