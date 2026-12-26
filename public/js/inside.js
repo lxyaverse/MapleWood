@@ -151,6 +151,11 @@ export class Room {
     for (const [n, q] of [-1.2, .6, 2.4].entries()) { k.box(.04, .8, 1, dark, -p.w / 2 + .03, 1.95, q); k.box(.05, .66, .86, art[(n + 3) % 5], -p.w / 2 + .035, 1.95, q) }
     k.cyl(1.7, 1.7, .012, l.seat, 7, .008, -1.2, 0, 0, 0, 40); k.cyl(1.5, 1.5, .016, '#d8cbb2', 7, .008, -1.2, 0, 0, 0, 40)
   }
+  *books(p, l) {
+    const { k, bits } = this, H = p.h; for (const s of [-1, 1]) for (let r = 0; r < 8; r++) { const y = .1 + r * .5; k.box(.36, .04, 13.4, l.wood, s * (p.w / 2 - .18), y, -.9); if (r < 7 || s) books(bits, s * (p.w / 2 - .18), -.9, 13.2, y + .02, -s * Math.PI / 2, r * 7 + s * 3 + 900, .24); yield } for (const s of [-1, 1]) for (let z = -7.6; z < 6; z += 2.23) k.box(.4, 4.2, .07, l.wood, s * (p.w / 2 - .2), 2.1, z)
+    for (let x = -8.25; x < 9; x += 2.75) k.box(.24, .22, p.d, l.dark, x, H - .11, 0); for (const [x, y, z] of p.lamps.slice(4)) { k.cyl(.02, .02, H - y, '#a8823a', x, (H + y) / 2, z); k.add(new THREE.TorusGeometry(.8, .035, 8, 40), '#a8823a', x, y, z, Math.PI / 2); for (let n = 0; n < 8; n++) { const a = n * Math.PI / 4; this.lit.ball(.08, '#fff', x + Math.cos(a) * .8, y + .1, z + Math.sin(a) * .8) } } k.box(2.5, .014, 13, l.seat, 0, .008, .6); k.box(2.2, .018, 12.7, l.floor[0], 0, .008, .6); k.box(2, .022, 12.5, l.seat, 0, .008, .6)
+    this.sign(this.place.n, 0, 6.32, -p.d / 2 + .05, 0, 6, l.dark, '#ffe9c9', .72); this.sign('Quiet, please', 0, 1.35, -p.d / 2 + .05, 0, 1.7, l.dark, '#ffe9c9')
+  }
   market(p, l) { for (const [x, , z] of p.lamps) { this.lit.box(2.2, .05, .2, '#ffffff', x, p.h - .06, z); this.k.box(2.3, .06, .3, '#b9bcc0', x, p.h - .02, z) } this.sign(this.place.n, 0, 3.4, -p.d / 2 + .04, 0, 5, l.low, '#fff', .85); for (let n = 0; n < 5; n++) { const x = -8.3 + n * .02, y = .2 + n * .07; this.k.box(.42, .05, .3, '#a8452f', x, y, 3.2).box(.42, .16, .02, '#c9552f', x, y + .08, 3.05).box(.42, .16, .02, '#c9552f', x, y + .08, 3.35) } }
   // Called when you walk in, and every frame while you stay.
   enter() { const p = this.plan; for (let i = 0; i < LAMPS; i++) light.lamp.value[i].set(...(p.lamps[i] || [0, 0, 0, 0])); light.lampC.value.set(p.cool ? '#fff4e4' : '#ffddb8'); light.base.value = p.cool ? .34 : .3; light.room.value.set(p.w / 2, p.h, p.d / 2) }

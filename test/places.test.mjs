@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { K, MAP } from '../public/js/config.js'
 import { Jobs } from '../public/js/jobs.js'
 import { SnowGrid } from '../public/js/snow.js'
@@ -32,4 +33,5 @@ test('a doorway is dug out in a reasonable time, however you go about it', () =>
   for (const [q, wide] of [.6, .6, .6, 1.1].entries()) { const jobs = new Jobs(city, places, snow), dig = { x: q * 20, z: 5, r: 2.3 }; jobs.job = { kind: 'dig', pay: 45, par: 0, i: 0, left: 0, progress: 0, steps: [{ x: dig.x, z: 5, dig }] }
     let t = 0, a = 0; while (jobs.job && t < 60) { a += (rnd() - .5) * 1.6; const x = dig.x + (rnd() - .5) * 2.6, z = 5 + (rnd() - .5) * 2.6; snow.shovel(x, z, a, wide); jobs.update(.42, { x, z, place: 0 }); t += .42 } took.push(t) }
   assert.ok(Math.max(...took) < 26 && Math.min(...took) > 3, took.map(t => t.toFixed(1)).join()); console.log('    seconds: ' + took.map(t => t.toFixed(1)).join(', ')) })
+test('every kind of place has its room drawn', () => { const src = readFileSync(new URL('../public/js/inside.js', import.meta.url), 'utf8'); for (const kind of ['cafe', 'books', 'market']) assert.ok(new RegExp(`\\n  \\*?${kind}\\(p, l\\) \\{`).test(src), `no room drawn for ${kind}`) })
 console.log(`\n${n} passed`)
