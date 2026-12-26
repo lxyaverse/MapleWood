@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { hash } from './config.js'
 import { U } from './materials.js'
-import { Kit, person } from './shapes.js'
+import { HELD, Kit, person } from './shapes.js'
 import { botTag } from './bottag.js'
 import { bead, fir } from './props.js'
 import { menu, plan } from './places.js'
@@ -72,6 +72,7 @@ const inner = (g) => { const i = g.index.array; for (let k = 0; k < i.length; k 
 const LOOK = {
   cafe: [{ wall: '#7d8a7c', low: '#4a5a50', floor: ['#8a6a4e', '#96755a', '#7f6047'], wood: '#8a5f3f', dark: '#3a2c24', seat: '#b4573b' }, { wall: '#b98f77', low: '#6b3f34', floor: ['#6f5442', '#7a5d49', '#64493a'], wood: '#a2744c', dark: '#2f2622', seat: '#3f6b67' }, { wall: '#8c8fa6', low: '#3f4662', floor: ['#94795c', '#a08566', '#876c50'], wood: '#76553c', dark: '#26262e', seat: '#c79a4a' }],
   books: [{ wall: '#b8a98c', low: '#6f4b34', floor: ['#8f7f68', '#9a8a72', '#85755f'], wood: '#6e452c', dark: '#3b271b', seat: '#7a3b2c' }, { wall: '#8fa19a', low: '#33524c', floor: ['#7d6248', '#886c51', '#725840'], wood: '#8a6242', dark: '#2b2420', seat: '#3f5f7a' }],
+  pets: [{ wall: '#eadfc8', low: '#7d9a6c', floor: ['#c8a77e', '#bd9b72', '#b39169'], wood: '#9a6a44', dark: '#3a2c24', seat: '#d98a4a' }, { wall: '#d9e4dc', low: '#a0664a', floor: ['#b99a74', '#ad8e69', '#a3845f'], wood: '#8a5f3f', dark: '#33281f', seat: '#c77dbb' }],
   market: [{ wall: '#d9d4c6', low: '#5f8a5a', floor: ['#c9c4b8', '#bfb9ac'], wood: '#b08a5c', dark: '#3a3f45', seat: '#5f8a5a' }, { wall: '#d6d2cc', low: '#b4573b', floor: ['#c4c0b9', '#b6b1a8'], wood: '#a37b50', dark: '#34373d', seat: '#b4573b' }],
 }
 
@@ -156,11 +157,22 @@ export class Room {
     for (let x = -8.25; x < 9; x += 2.75) k.box(.24, .22, p.d, l.dark, x, H - .11, 0); for (const [x, y, z] of p.lamps.slice(4)) { k.cyl(.02, .02, H - y, '#a8823a', x, (H + y) / 2, z); k.add(new THREE.TorusGeometry(.8, .035, 8, 40), '#a8823a', x, y, z, Math.PI / 2); for (let n = 0; n < 8; n++) { const a = n * Math.PI / 4; this.lit.ball(.08, '#fff', x + Math.cos(a) * .8, y + .1, z + Math.sin(a) * .8) } } k.box(2.5, .014, 13, l.seat, 0, .008, .6); k.box(2.2, .018, 12.7, l.floor[0], 0, .008, .6); k.box(2, .022, 12.5, l.seat, 0, .008, .6)
     this.sign(this.place.n, 0, 6.32, -p.d / 2 + .05, 0, 6, l.dark, '#ffe9c9', .72); this.sign('Quiet, please', 0, 1.35, -p.d / 2 + .05, 0, 1.7, l.dark, '#ffe9c9')
   }
+  // A pen: straw on the floor, a low fence on three sides and the wall behind, a bed and a bowl.
+  pen(i, l) { const { k } = this, x0 = i.x - i.w / 2, z0 = i.z - i.d / 2; k.box(i.w - .06, .02, i.d - .06, '#d9c27a', i.x, .012, i.z); for (const y of [.28, .56]) { k.box(.05, .06, i.d, l.wood, x0, y, i.z); k.box(i.w, .06, .05, l.wood, i.x, y, z0); k.box(i.w, .06, .05, l.wood, i.x, y, z0 + i.d) } for (const [x, z] of [[x0, z0], [x0, z0 + i.d], [x0, i.z], [i.x, z0], [i.x, z0 + i.d]]) k.box(.08, i.h, .08, l.dark, x, i.h / 2, z)
+    k.cyl(.4, .44, .12, l.seat, i.x + .6, .07, i.z - .6, 0, 0, 0, 16).cyl(.32, .32, .04, '#efe6d3', i.x + .6, .14, i.z - .6, 0, 0, 0, 16).cyl(.12, .1, .07, '#b9bcc0', i.x - .5, .05, i.z + .7, 0, 0, 0, 14); if (i.pet === 'cat') k.box(.16, 1.1, .16, '#c9a77a', i.x + .9, .55, i.z + .8).box(.5, .06, .5, l.seat, i.x + .9, 1.12, i.z + .8)
+    this.sign({ cat: 'Cat', fox: 'Fox', bunny: 'Bunny' }[i.pet], x0 - .03, .9, i.z, -Math.PI / 2, .9, l.dark, '#fff4e2')
+    const m = new THREE.Mesh(HELD[i.pet](), indoor); m.scale.setScalar(1.25); m.position.set(i.x - .2, .02, i.z); m.userData.yaw = Math.PI / 2; m.rotation.y = Math.PI / 2; this.scene.add(m); (this.animals ||= []).push(m) }
+  // Pet food: shelves of bags and tins against the wall.
+  petshelf(i, l) { const { k } = this, C = ['#c8553a', '#3f7d6e', '#e0a531', '#4a72b0', '#a05a92', '#7a9a4a']; k.box(.05, i.h, i.d, l.wood, i.x - i.w / 2 + .03, i.h / 2, i.z); for (let r = 0; r < 4; r++) { const y = .12 + r * .5; k.box(i.w, .04, i.d, l.wood, i.x, y, i.z); for (let n = 0; n < 9; n++) { const z = i.z - i.d / 2 + .3 + n * (i.d - .5) / 8, c = C[(n + r * 2) % 6]; if (r % 2) k.cyl(.08, .08, .16, c, i.x + .05, y + .1, z, 0, 0, 0, 10); else k.box(.3, .34, .2, c, i.x, y + .19, z) } } }
+  // A table of toys: balls, yarn and a squeaky bone.
+  toys(i, l) { const { k } = this; k.box(i.w, .05, i.d, l.wood, i.x, i.h - .025, i.z); for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.box(.06, i.h - .05, .06, l.dark, i.x + u * (i.w / 2 - .08), (i.h - .05) / 2, i.z + v * (i.d / 2 - .08)); for (const [x, z, r, c] of [[-.5, -.2, .09, '#d9473a'], [-.2, .25, .07, '#4a72b0'], [.3, -.15, .1, '#e8b23a'], [.6, .2, .08, '#4f9a86']]) k.ball(r, c, i.x + x, i.h + r + .02, i.z + z); k.box(.3, .06, .08, '#f1e9da', i.x + .05, i.h + .05, i.z - .05).box(.08, .1, .12, '#f1e9da', i.x - .1, i.h + .05, i.z - .05).box(.08, .1, .12, '#f1e9da', i.x + .2, i.h + .05, i.z - .05) }
+  *pets(p, l) { this.sign(this.place.n, 0, 3.15, -p.d / 2 + .04, 0, 4.2, l.low, '#fff4e2', .7); for (const [x, y, z] of p.lamps) this.hang(x, y, z, p.h, .22, l.seat); this.k.box(2.2, 1.3, .04, l.dark, -4, 2, -p.d / 2 + .02); this.sign('Adopt a friend', -4, 2.4, -p.d / 2 + .05, 0, 2, l.dark, '#ffe9c9', .3); ['Cat  $50', 'Fox  $70', 'Bunny  $40'].forEach((t, n) => this.sign(t, -4, 1.92 - n * .26, -p.d / 2 + .05, 0, 1.2, l.dark, '#ffe9c9', .2)) }
   market(p, l) { for (const [x, , z] of p.lamps) { this.lit.box(2.2, .05, .2, '#ffffff', x, p.h - .06, z); this.k.box(2.3, .06, .3, '#b9bcc0', x, p.h - .02, z) } this.sign(this.place.n, 0, 3.4, -p.d / 2 + .04, 0, 5, l.low, '#fff', .85); for (let n = 0; n < 5; n++) { const x = -8.3 + n * .02, y = .2 + n * .07; this.k.box(.42, .05, .3, '#a8452f', x, y, 3.2).box(.42, .16, .02, '#c9552f', x, y + .08, 3.05).box(.42, .16, .02, '#c9552f', x, y + .08, 3.35) } }
   // Called when you walk in, and every frame while you stay.
   enter() { const p = this.plan; for (let i = 0; i < LAMPS; i++) light.lamp.value[i].set(...(p.lamps[i] || [0, 0, 0, 0])); light.lampC.value.set(p.cool ? '#fff4e4' : '#ffddb8'); light.base.value = p.cool ? .34 : .3; light.room.value.set(p.w / 2, p.h, p.d / 2) }
   update(t, sky, calm) {
     light.sky.value.copy(sky); if (this.flames) { this.flames.forEach((f, i) => { f.scale.y = calm ? 1 : .75 + Math.sin(t * (7 + i) + i * 2) * .22 + Math.sin(t * 17 + i) * .1; f.rotation.z = calm ? 0 : Math.sin(t * 5 + i) * .12 }); light.lamp.value[6].w = calm ? 1.5 : 1.45 + Math.sin(t * 9.1) * .12 + Math.sin(t * 23.7) * .08 }
+    if (this.animals) this.animals.forEach((a, i) => { a.rotation.y = a.userData.yaw + (calm ? 0 : Math.sin(t * .45 + i * 2) * .5); a.position.y = .02 + (calm ? 0 : Math.max(0, Math.sin(t * 1.6 + i * 1.3)) * .03) })
     if (!calm) for (const [i, g] of [...this.staff, ...this.guests].entries()) { const u = g.userData; u.head.rotation.y = Math.sin(t * .4 + i * 2.1) * .35; if (i < this.staff.length) u.ar.rotation.x = .5 + Math.sin(t * 1.7 + i) * .3; else u.ar.rotation.x = .95 + Math.max(0, Math.sin(t * .5 + i * 1.7) - .8) * 4 }
   }
   drop() { this.gone = true; this.scene.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); else if (o.geometry) o.geometry.dispose() }); this.sheet?.dispose() }

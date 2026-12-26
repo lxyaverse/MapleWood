@@ -7,9 +7,10 @@ export const KINDS = {
   cafe: { name: 'Café', many: 'Cafés', color: '#d97757', what: 'Hot drinks and a warm seat' },
   books: { name: 'Books', many: 'Library and bookshop', color: '#5aa08f', what: 'Shelves, reading tables, quiet' },
   market: { name: 'Supermarket', many: 'Supermarkets', color: '#e0b040', what: 'Groceries, boots and rakes' },
+  pets: { name: 'Pet shop', many: 'Pet shop', color: '#c77dbb', what: 'Cats, foxes and bunnies to adopt' },
 }
 // The last number is the most of each kind. The map has a few big cafés and one bookshop now (tools/forest.mjs picks them).
-const MATCH = [['market', /whole foods|deli\b|delis|mart\b|dean & deluca/i, 8], ['books', /barnes|bookoff|kinokuniya|mcnally/i, 1], ['cafe', /coffee|caf[eé]|caffe|espresso|bakery|dunkin|starbucks|watchhouse|ground central|bluestone/i, 5]]
+const MATCH = [['market', /whole foods|deli\b|delis|mart\b|dean & deluca/i, 8], ['books', /barnes|bookoff|kinokuniya|mcnally/i, 1], ['cafe', /coffee|caf[eé]|caffe|espresso|bakery|dunkin|starbucks|watchhouse|ground central|bluestone/i, 5], ['pets', /^maplewood pets$/i, 1]]
 export const kindOf = (name) => /hard rock/i.test(name) ? null : MATCH.find(m => m[1].test(name))?.[0] || null
 
 // Picks the doors, spread over the map. Everyone has the same map, so everyone gets the same list in the same order.
@@ -76,6 +77,14 @@ const PLANS = {
     for (const x0 of [-4.3, 2]) for (let i = 0; i < 5; i++) { items.push(item('stool', x0 + i * 1.1, 5.5, .36, .36, .66, { round: true })); seats.push({ x: x0 + i * 1.1, z: 5.5, y: .66, yaw: Math.PI }) }
     // Light: four tables, the counter, the window bars, the fire (always seventh: it flickers) and one more table.
     return { w: 18, d: 13, h: 4, door: -7, wins: [[-5.6, 1, .95, 3.3], [1.6, 8.2, .95, 3.3]], back: [], items, seats, spots: [at('counter', -4.2, -3.45, -4.2, 1.5, -4.2)], staff: [[-4.2, -5.1, Math.PI], [-7.2, -5.1, Math.PI]], guests: 12, lamps: [[-4, 2.4, -1.2, 1], [2.4, 2.4, -1.2, 1], [-5.6, 2.4, 2.4, 1], [.8, 2.4, 2.4, 1], [-4.8, 2.6, -4.2, 1], [1.3, 2.7, 5.4, 1], [8.3, .7, -1.2, 1.5], [5.6, 2.4, 2.4, .9]] }
+  },
+  // 14 by 11 m: the counter on the left at the back, three pens down the right wall with a cat, a fox and a bunny in them,
+  // pet food along the left wall and a table of toys in the middle.
+  pets() {
+    const pen = (k, z) => item('pen', 5.4, z, 2.8, 2.7, .62, { pet: k }), items = [item('counter', -4, -3.6, 6, .8, 1.05), item('half', -.9, -4.75, .2, 1.5, 1.05), pen('cat', -3.85), pen('fox', -.85), pen('bunny', 2.15), item('petshelf', -6.6, .8, .7, 4.2, 1.9), item('toys', 0, .9, 1.7, 1, .78), item('plant', -6.4, 4.8, .7, .7, 1.4, { round: true })]
+    return { w: 14, d: 11, h: 3.8, door: -4.5, wins: [[-2.6, 3.4, .95, 3]], back: [], items, seats: [], guests: 0, staff: [[-4, -4.65, Math.PI]],
+      spots: [at('counter', -4, -2.85, -4, 1.5, -3.6), ...['cat', 'fox', 'bunny'].map((k, i) => at('pen:' + k, 3.45, -3.85 + i * 3, 5.2, 1.2, -3.85 + i * 3))],
+      lamps: [[-4, 3.2, -3.6, .9], [0, 3.2, -1.2, 1], [0, 3.2, 2.6, 1], [5.4, 3.2, -3.85, .8], [5.4, 3.2, -.85, .8], [5.4, 3.2, 2.15, .8]] }
   },
   books() {
     const items = [item('desk', -5.6, 4.7, 3.6, .9, 1.08), item('globe', 4.6, 5.2, .9, .9, 1.25, { round: true }), item('cards', 8, 5.6, 2.6, .6, 1.3), item('xmas', 0, -7.1, .9, .9, 2.8, { round: true })], seats = [], spots = [at('desk', -5.6, 3.9, -5.6, 1.5, 4.7)]
