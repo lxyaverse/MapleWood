@@ -11,8 +11,11 @@ import { makeAuth } from './auth.mjs'
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
 const PORT = Number(process.env.PORT || 8790), MAX_PLAYERS = 24, MAX_MSG = 8192, TICK = 50
 const files = new Files(ROOT), auth = makeAuth()
+// Which build and which copy answered: on Render, the commit and the instance; on your computer, 'dev'.
+const BUILD = `${(process.env.RENDER_GIT_COMMIT || 'dev').slice(0, 7)}${process.env.RENDER_INSTANCE_ID ? ' ' + process.env.RENDER_INSTANCE_ID.slice(-5) : ''}`
 
 const server = http.createServer((req, res) => {
+  res.setHeader('x-build', BUILD)
   let p
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { res.writeHead(400).end(); return }
   if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.peers.size, 0) })); return }
