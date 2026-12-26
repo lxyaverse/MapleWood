@@ -68,14 +68,14 @@ const HALF_PI = Math.PI / 2, item = (t, x, z, w, d, h, o) => ({ t, x, z, w, d, h
 // Rooms are measured from their middle. The street is at +z, and yaw 0 looks away from it, like everywhere in this game.
 const PLANS = {
   cafe() {
-    // 18 by 13 m: the counter along the back, two rows of tables, armchairs by the fire on the right, and two bars with stools
+    // 18 by 13 m: the counter along the back, two rows of tables with four chairs each, armchairs by the fire on the right, and two bars with stools
     // along the big front windows.
     const items = [item('counter', -5.5, -4.2, 7, .8, 1.08), item('case', -1.25, -4.2, 1.5, .8, 1.36), item('half', -.4, -5.2, .2, 2.6, 1.08), item('fire', 8.72, -1.2, .56, 2, 4), item('bar', -1.9, 6.18, 5.8, .5, 1.02), item('bar', 4.4, 6.18, 5.8, .5, 1.02), item('xmas', 8.45, -5.9, .8, .8, 2.3, { round: true }), item('plant', -8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', -8.45, -3.1, .7, .7, 1.4, { round: true })], seats = []
-    for (const [x, z] of [[-7.2, -1.2], [-4, -1.2], [-.8, -1.2], [2.4, -1.2], [-5.6, 2.4], [-2.4, 2.4], [.8, 2.4], [4, 2.4], [7.2, 2.4]]) { items.push(item('table', x, z, .8, .8, .74, { round: true })); for (const s of [-1, 1]) { items.push(item('chair', x + s * .78, z, .4, .4, .9, { round: true, yaw: s * HALF_PI })); seats.push({ x: x + s * .78, z, y: .46, yaw: s * HALF_PI }) } }
+    for (const [x, z] of [[-7.2, -1.2], [-4, -1.2], [-.8, -1.2], [2.4, -1.2], [-5.6, 2.4], [-2.4, 2.4], [.8, 2.4], [4, 2.4], [7.2, 2.4]]) { items.push(item('table', x, z, .8, .8, .74, { round: true })); for (const [u, v, yaw] of [[-.78, 0, -HALF_PI], [.78, 0, HALF_PI], [0, -.78, Math.PI], [0, .78, 0]]) { items.push(item('chair', x + u, z + v, .4, .4, .9, { round: true, yaw })); seats.push({ x: x + u, z: z + v, y: .46, yaw }) } }
     for (const z of [-2.2, -.2]) { items.push(item('armchair', 7.05, z, .72, .72, .95, { round: true, yaw: -HALF_PI })); seats.push({ x: 7.05, z, y: .42, yaw: -HALF_PI, fire: true }) }
     for (const x0 of [-4.3, 2]) for (let i = 0; i < 5; i++) { items.push(item('stool', x0 + i * 1.1, 5.5, .36, .36, .66, { round: true })); seats.push({ x: x0 + i * 1.1, z: 5.5, y: .66, yaw: Math.PI }) }
     // Light: four tables, the counter, the window bars, the fire (always seventh: it flickers) and one more table.
-    return { w: 18, d: 13, h: 4, door: -7, wins: [[-5.6, 1, .95, 3.3], [1.6, 8.2, .95, 3.3]], back: [], items, seats, spots: [at('counter', -4.2, -3.45, -4.2, 1.5, -4.2)], staff: [[-4.2, -5.1, Math.PI], [-7.2, -5.1, Math.PI]], guests: 8, lamps: [[-4, 2.4, -1.2, 1], [2.4, 2.4, -1.2, 1], [-5.6, 2.4, 2.4, 1], [.8, 2.4, 2.4, 1], [-4.8, 2.6, -4.2, 1], [1.3, 2.7, 5.4, 1], [8.3, .7, -1.2, 1.5], [5.6, 2.4, 2.4, .9]] }
+    return { w: 18, d: 13, h: 4, door: -7, wins: [[-5.6, 1, .95, 3.3], [1.6, 8.2, .95, 3.3]], back: [], items, seats, spots: [at('counter', -4.2, -3.45, -4.2, 1.5, -4.2)], staff: [[-4.2, -5.1, Math.PI], [-7.2, -5.1, Math.PI]], guests: 12, lamps: [[-4, 2.4, -1.2, 1], [2.4, 2.4, -1.2, 1], [-5.6, 2.4, 2.4, 1], [.8, 2.4, 2.4, 1], [-4.8, 2.6, -4.2, 1], [1.3, 2.7, 5.4, 1], [8.3, .7, -1.2, 1.5], [5.6, 2.4, 2.4, .9]] }
   },
   books() {
     const items = [item('desk', -5.6, 4.7, 3.6, .9, 1.08), item('globe', 4.6, 5.2, .9, .9, 1.25, { round: true }), item('cards', 8, 5.6, 2.6, .6, 1.3), item('xmas', 0, -7.1, .9, .9, 2.8, { round: true })], seats = [], spots = [at('desk', -5.6, 3.9, -5.6, 1.5, 4.7)]
