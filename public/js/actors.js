@@ -6,7 +6,7 @@ import { HELD, UMBRELLAS, person, snowman, umbrella } from './shapes.js'
 
 // Bodies have bones and the things they hold do not. Each kind has a material of its own, because switching one back and forth is slow.
 const cloth = () => dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), { cap: .25 }), plain = cloth(); person.mat = cloth()
-const G = {}, geo = (k, f) => G[k] ||= f()
+const G = {}, geo = (k, f) => G[k] ||= f(), TOAST = [new THREE.Color('#e0a148'), new THREE.Color('#8a4a1c'), new THREE.Color('#1c1512')]
 // Where a pet stands outdoors: on top of any block under it, so it can follow you onto your builds. Set by the game.
 export const petFloor = { f: null, scene: null }
 const label = (text, color) => { const c = document.createElement('canvas'); c.width = 384; c.height = 80; const g = c.getContext('2d'); g.font = '700 38px Overpass, Arial, sans-serif'; const w = Math.min(360, g.measureText(text).width + 56); g.fillStyle = 'rgba(24,23,22,.82)'; g.beginPath(); g.roundRect(192 - w / 2, 10, w, 60, 30); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(192 - w / 2 + 26, 40, 8, 0, 7); g.fill(); g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 202, 43, 320); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false, toneMapped: false })); s.scale.set(1.9, .4, 1); s.renderOrder = 9; return s }
@@ -26,9 +26,15 @@ export class Actor {
     const r = this.root, b = this.body, u = b.userData; r.position.set(s.x, s.y, s.z); r.rotation.y = s.yaw; if (this.tag) this.tag.position.y = 2.5 - this.sitting * .4; if (this.bubble) { const b = this.bubble, left = b.userData.until - performance.now(), k = this.tag ? this.tag.scale.x / 1.9 : 1; if (left <= 0) { b.removeFromParent(); b.material.map.dispose(); b.material.dispose(); this.bubble = null } else { b.material.opacity = Math.min(1, left / 600); b.scale.set(2.4 * k, .75 * k, 1); b.position.y = 2.5 - this.sitting * .4 + .62 * k } } this.man.visible = !!s.frozen; b.visible = !s.frozen; if (this.throwT > 0) this.throwT -= dt * 2.6; this.hold(s.shovel ? 'shovel' : s.hold || ''); this.petStep(dt, s)
     this.sitting += ((s.sit ? 1 : 0) - this.sitting) * Math.min(1, dt * 9); const q = this.sitting; this.phase += Math.abs(s.speed) * dt * 2.6; const a = s.sit ? 0 : clamp(Math.abs(s.speed) / 4, 0, 1), k = Math.sin(this.phase) * a
     u.l.rotation.x = k * .85 + q * 1.5; u.r.rotation.x = -k * .85 + q * 1.5; u.al.rotation.x = -k * .8 + q * .7; u.ar.rotation.x = k * .8 + q * .7; u.ar.rotation.z = 0; b.position.y = Math.abs(Math.cos(this.phase)) * .05 * a - q * .66; b.rotation.x = -a * .1
-    if (this.holding === 'laptop') { this.held.visible = q > .6; u.al.rotation.x = u.ar.rotation.x = .7 + q * .5 + Math.sin(t * 13) * .04 } else if (this.holding === 'cup' || this.holding === 'book') u.ar.rotation.x = 1.05 + k * .1 + (this.holding === 'cup' && Math.sin(t * .8 + s.x) > .93 ? .6 : 0); if (s.shovel) { u.al.rotation.x = u.ar.rotation.x = .75 + Math.sin(t * 9) * .4; b.rotation.x = -.3 }
+    if (this.holding === 'laptop') { this.held.visible = q > .6; u.al.rotation.x = u.ar.rotation.x = .7 + q * .5 + Math.sin(t * 13) * .04 } else if (this.holding === 'stick') { u.ar.rotation.x = 1.08 + Math.sin(t * 1.7) * .03; this.toasting(s) } else if (this.holding === 'cup' || this.holding === 'book') u.ar.rotation.x = 1.05 + k * .1 + (this.holding === 'cup' && Math.sin(t * .8 + s.x) > .93 ? .6 : 0); if (s.shovel) { u.al.rotation.x = u.ar.rotation.x = .75 + Math.sin(t * 9) * .4; b.rotation.x = -.3 }
     if (s.wave) { u.ar.rotation.x = 2.9; u.ar.rotation.z = Math.sin(t * 11) * .45 } if (this.throwT > 0) u.ar.rotation.x = this.throwT > .6 ? lerp(3.1, 2.4, (1 - this.throwT) / .4) : 1.1 * this.throwT / .6; else if (s.aim) u.ar.rotation.x = 2.9
     this.pose(s, t, b, u); this.shelter(s, u); const f = this.fx; if (f?.parent) { f.userData.t -= dt; f.position.y = 2.9 - this.sitting * .45 + (2.4 - f.userData.t) * .28; f.material.opacity = Math.min(1, f.userData.t * 1.5); if (f.userData.t <= 0) f.removeFromParent() }
+  }
+  // The marshmallow on a toasting stick: white, then golden, brown and at last black. s.toast runs from 0 to 1.2.
+  toasting(s) {
+    if (!this.mallow) { this.mallow = new THREE.Mesh(new THREE.BoxGeometry(.1, .13, .1), dress(new THREE.MeshStandardMaterial({ color: '#f6f1e6', roughness: .85 }), { cap: .3 })); this.mallow.position.set(0, -1.5, 0); this.mallow.castShadow = true }
+    if (this.mallow.parent !== this.held) this.held.add(this.mallow); const v = s.toast || 0, c = this.mallow.material.color
+    if (v < .5) c.set('#f6f1e6').lerp(TOAST[0], v / .5); else if (v < .95) c.copy(TOAST[0]).lerp(TOAST[1], (v - .5) / .45 * .6); else c.copy(TOAST[1]).lerp(TOAST[2], Math.min(1, (v - .95) / .15))
   }
   // In the rain, outdoors and on your feet, an umbrella goes up in your left hand: one colour for each name, held upright as you walk.
   shelter(s, u) {

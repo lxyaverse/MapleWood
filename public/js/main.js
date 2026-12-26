@@ -192,7 +192,7 @@ function warmth(dt) {
 }
 // ---- Going in and out ----------------------------------------------------------------------------------------
 const fade = (on) => { $('fade').classList.toggle('on', on); return new Promise(r => setTimeout(r, calm ? 0 : 190)) }
-async function goIn(p) {
+async function goIn(p) { if (me.hold === 'stick') { me.hold = ''; me.toast = 0 }
   if (busy || inn) return; busy = true; input.aim = 0; audio.bell(); try {
     await fade(true); const r = room(p); if (coming === p) coming = null; r.enter(); me.place = p.i; me.sx = p.x; me.sz = p.z; [me.x, me.z] = r.plan.enter; me.y = 0; me.hop = 0; me.vx = me.vz = 0; me.yaw = cam.yaw = 0; cam.pitch = .12; cam.near = .6; inn = r; me.basket = []; r.scene.add(marks); me.actor.moveTo(r.scene, indoorBody, indoor); r.update(Date.now() / 1000, U.uSky.value, calm); look(.016, 0); post.rush = true; await p.warming; await post.warm(r.scene); post.scene = r.scene; p.room = r; cam.pos.set(0, -99, 0)
   } finally { post.rush = busy = false; last = performance.now(); fade(false) } hud.big(p.n, KINDS[p.kind].what)
@@ -232,11 +232,13 @@ function standUp() { const q = me.seat; me.seat = null; if (me.hold === 'laptop'
 function reach() {
   near = null; if (!playing || me.frozen || busy) return
   if (!inn) {
-    if (me.seat) { near = { say: F.phase === 'idle' ? 'Focus here' : 'Timer and music', do: studyMenu }; return }
+    if (me.seat) { near = me.hold === 'stick' ? { say: `Eat your marshmallow (${toastWord()})`, do: eatToast } : { say: F.phase === 'idle' ? 'Focus here' : 'Timer and music', do: studyMenu }; return }
+    if (me.hold === 'stick') { near = { say: `Eat your marshmallow (${toastWord()})`, do: eatToast }; return }
     if (fishing) { near = fishing.bite ? { say: 'Reel it in!', do: reel } : { say: 'Reel in your line', do: () => stopFishing('You reel in your line.') }; return }
     let d = 2.1; for (const p of places) { const e = Math.hypot(p.x - me.x, p.z - me.z); if (e < d) { d = e; near = { say: `Go into ${p.n}`, do: () => goIn(p) } } } if (near) return
     const pk = props.park; d = 1.6; for (const s of pk.stalls) { const e = Math.hypot(s.at.x - me.x, s.at.z - me.z); if (e < d) { d = e; near = { say: `${STALLS[s.k].n}: have a look`, do: () => stall(s) } } } if (near) return
     d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: 'Sit on the bench', do: () => sitBench(b) } } } if (near) return
+    if (fireNear() > .35 && !holding()) { near = { say: 'Toast a marshmallow', do: startToast }; return }
     const gf = !inn && giftNear(); if (gf) { near = { say: 'Open the gift', do: () => openGift(gf) }; return }
     if (!inn && performance.now() > fedAt && wild?.nearDuck(me.x, me.z, 7)) { near = { say: 'Feed the ducks', do: feedDucks }; return }
     const c = (nature.near > .4 || build.waterN) && castSpot(); if (c) near = save.rod ? { say: 'Cast your line', do: cast } : { say: 'Fish here: a rod is $20 in your Bag', do: bag }; return
@@ -417,7 +419,7 @@ function others(dt, t) {
     const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook((s.ad ? '★ ' : '') + (str(s.n, 16) || 'Guest'), num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); a.actor.setPet(PETS[s.pt]?.k || ''); a.actor.setPetName(str(s.pn, 14)); if (s.bk !== a.bk) { a.bk = s.bk; build.set(id, unpackBlocks(s.bk)) } if (s.pe && s.pe !== a.pe) { a.pe = s.pe; a.actor.petHearts() } if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
     if (Array.isArray(s.p) && s.p.length >= 9 && s.p.every(Number.isFinite)) a.track.push(s.p.map((v, i) => i < 2 ? clamp(v, -500, 500) : i === 2 ? clamp(v, -1, 60) : i === 4 ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, places.length) : v))
     if (a.sm !== s.sm) { a.sm = s.sm; refreshMen() }
-    const q = a.track.get(); if (!q) { a.actor.root.visible = false; a.first = false; continue } const fl = num(s.p[6], 0, 1023) | 0; q.frozen = !!(fl & 2); q.shovel = !!(fl & 4); q.aim = !!(fl & 8); q.sit = !!(fl & 16); q.wave = !!(fl & 32); q.hold = ['', 'cup', 'book', 'bag', 'laptop', 'rod'][fl >> 6 & 7] || ''; q.emote = a.emote && a.emote.until > performance.now() && Math.abs(q.speed) < .6 ? a.emote.k : ''; q.wide = GEAR.shovel.val[num(s.w, 0, 2) | 0]
+    const q = a.track.get(); if (!q) { a.actor.root.visible = false; a.first = false; continue } const fl = num(s.p[6], 0, 1023) | 0; q.frozen = !!(fl & 2); q.shovel = !!(fl & 4); q.aim = !!(fl & 8); q.sit = !!(fl & 16); q.wave = !!(fl & 32); q.hold = ['', 'cup', 'book', 'bag', 'laptop', 'rod', 'stick'][fl >> 6 & 7] || ''; q.emote = a.emote && a.emote.until > performance.now() && Math.abs(q.speed) < .6 ? a.emote.k : ''; q.wide = GEAR.shovel.val[num(s.w, 0, 2) | 0]
     // Their boots and shovel move the same snow here that they move on their screen.
     const o = a.s; if (o && !q.place && !o.place) { const d = Math.hypot(q.x - o.x, q.z - o.z); if (d < 8 && (a.step = (a.step || 0) - d) < 0) { a.step = 1.1; snow.press(q.x, q.z, .17, .42) } } if (q.shovel && !q.place && (a.dig = (a.dig || 0) - dt) < 0) { a.dig = .42; snow.shovel(q.x, q.z, q.yaw, q.wide) }
     a.s = q; const here = q.place === me.place; a.actor.root.visible = here; if (here) { inn ? a.actor.moveTo(inn.scene, indoorBody, indoor) : a.actor.moveTo(scene); a.actor.petOnTable = !!inn; a.actor.update(dt, q, t) } const d = here ? Math.hypot(q.x - me.x, q.z - me.z) : 999; const near = here ? Math.hypot(q.x - camera.position.x, q.z - camera.position.z) : 999; a.actor.tag.material.opacity = clamp(1.6 - d / 320, 0, 1) * clamp((near - 1.6) / 1.4, 0, 1); a.actor.tag.scale.set(inn ? .95 : 1.9, inn ? .2 : .4, 1)
@@ -433,7 +435,7 @@ const holding = () => { const j = jobs.job; return me.hold || (me.basket.length 
 let mine = null, lastSky = ''
 function publish(now) {
   // With nobody else here, one word every second and a half is enough for whoever comes next.
-  if (now < sendAt) return; sendAt = now + (net.peers.size ? 66 : 1500); const fl = (me.frozen ? 2 : 0) | (me.shovel ? 4 : 0) | (input.aim ? 8 : 0) | (me.seat ? 16 : 0) | (me.wave ? 32 : 0) | Math.max(0, ['', 'cup', 'book', 'bag', 'laptop', 'rod'].indexOf(holding())) << 6, p = [r2(me.x), r2(me.z), r2(me.y), r2(me.yaw), r2(me.speed), me.place, fl, 0], key = p.join(); if (key === mine && now < (me.beat || 0)) return; mine = key; me.beat = now + 1500; me.seq = (me.seq + 1) % 1e6; const patch = { p: [...p, me.seq] }
+  if (now < sendAt) return; sendAt = now + (net.peers.size ? 66 : 1500); const fl = (me.frozen ? 2 : 0) | (me.shovel ? 4 : 0) | (input.aim ? 8 : 0) | (me.seat ? 16 : 0) | (me.wave ? 32 : 0) | Math.max(0, ['', 'cup', 'book', 'bag', 'laptop', 'rod', 'stick'].indexOf(holding())) << 6, p = [r2(me.x), r2(me.z), r2(me.y), r2(me.yaw), r2(me.speed), me.place, fl, 0], key = p.join(); if (key === mine && now < (me.beat || 0)) return; mine = key; me.beat = now + 1500; me.seq = (me.seq + 1) % 1e6; const patch = { p: [...p, me.seq] }
   const add = (k, v) => { const j = JSON.stringify(v); if ((publish.last ||= {})[k] !== j) { publish.last[k] = j; patch[k] = v } }; add('w', save.gear.shovel); add('k', Math.floor(save.cash / 5) * 5); add('g', F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]); net.set(patch)
 }
 
@@ -474,7 +476,7 @@ const stats = { fps: 60, ms: 16, cpu: 5 }; let frames = 0, lean = false; const t
 function frame(now, once) {
   const dt = once ? .016 : clamp((now - last) / 1000, .001, .1); const raw = now - last; if (!once) { stats.ms += (raw - stats.ms) * .04; stats.fps = 1000 / stats.ms } last = now
   const t = Date.now() / 1000, sec = clock(); U.uTime.value = t % 3600; sky.weather = weatherAt(sec)
-  if (playing) { if (!once) control(dt); me.actor.petOnTable = !!inn; me.actor.update(dt, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, speed: me.speed, frozen: me.frozen > 0, shovel: me.shovel, aim: input.aim > 0, sit: !!me.seat, wave: me.wave > 0, hold: holding(), emote: myEmote(), tug: !!fishing?.bite }, t); if (me.actor.tag) { me.actor.tag.scale.set(inn ? .8 : 1.3, inn ? .167 : .27, 1); me.actor.tag.material.opacity = .85 } }
+  if (playing) { if (!once) control(dt); me.actor.petOnTable = !!inn; me.actor.update(dt, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, speed: me.speed, frozen: me.frozen > 0, shovel: me.shovel, aim: input.aim > 0, sit: !!me.seat, wave: me.wave > 0, hold: holding(), toast: me.toast, emote: myEmote(), tug: !!fishing?.bite }, t); if (me.actor.tag) { me.actor.tag.scale.set(inn ? .8 : 1.3, inn ? .167 : .27, 1); me.actor.tag.material.opacity = .85 } }
   others(dt, t); inn ? within(dt, t, sec) : street(dt, t, sec); if (playing) { play(dt, now, t); fishFrame(dt, t); aimBlocks(); publish(now) } else cap.tick(dt); if (snapWanted && building) { build.show(null, null); build.hand.visible = false } post.render(); if (snapWanted) snap()
   // Machines that cannot keep up get fewer pixels before they get a slideshow. If pixels were not the problem, they do without the glow.
   if (!once && playing && rest < 20 && tuner.feed(raw)) { if (tuner.scale < .7) post.enabled = false; size() } else if (!lean && tuner.done && tuner.scale > .7 && stats.cpu > 9) { lean = true; post.enabled = false }
@@ -488,6 +490,7 @@ function target() {
 const exit = () => { const q = inn.plan.spots.at(-1); return { x: q.mx, y: 2.5, z: q.mz - .3, spot: true, out: true } }
 let bowSaid = 0
 function play(dt, now, t) {
+  if (me.hold === 'stick') toastTick(dt)
   errand(jobs.update(dt, me)); const j = jobs.job, w = sky.weather, to = target(); if (w.soon && !warned) { warned = 1; hud.say('Gusty wind coming. A good time to be indoors.') } if (w.name !== lastSky) { const sm = lastSky && !inn && ({ 'Light snow': 'Light snow is starting to fall.', 'Clear skies': 'The sky clears.', 'Cherry blossom shower': 'Cherry blossoms drift down.', 'Soft rain': 'A soft rain starts. A good time for a café.', 'Falling leaves': 'Maple leaves start to fall again.' })[w.name]; if (sm) hud.say(sm); lastSky = w.name } if (w.storm > .5) warned = 0; if (w.bow > .5 && !bowSaid && !inn && sky.night < .4) { bowSaid = 1; hud.say('A rainbow over the forest, away from the sun.') } else if (!w.bow) bowSaid = 0
   beacon.visible = !!to && !inn && Math.hypot(to.x - me.x, to.z - me.z) > 4; if (beacon.visible) { beacon.position.set(to.x, 0, to.z); beacon.material.uniforms.near.value = clamp((Math.hypot(to.x - camera.position.x, to.z - camera.position.z) - 6) / 40, .16, 1) } marks.visible = !!(inn && to); if (marks.visible) { marks.position.set(to.x, to.y + (calm ? 0 : Math.sin(t * 3) * .06), to.z); marks.rotation.y = t * 1.5 } if (props.star) props.star.rotation.y = t
   point(to); const ox = inn ? me.sx : me.x, oz = inn ? me.sz : me.z; if (now > whereAt) { whereAt = now + 300; me.where = city.where(ox, oz) }
@@ -949,4 +952,19 @@ function flattenBuilds(t) {
   for (const list of build.owners.values()) for (const b of list) { if (b[1] !== 0) continue; const k = b[0] * 4096 + b[2]; if (seen.has(k)) continue; seen.add(k); let changed = false
     for (let u = -.125; u < 1.2; u += .25) for (let v = -.125; v < 1.2; v += .25) { const i = snow.i(b[0] + u, b[2] + v); if (i >= 0 && H[i] > 4) { H[i] = i * 7 & 3; changed = true } }
     if (changed) snow.touch(b[0] + .5, b[2] + .5, 1) }
+}
+// Toasting marshmallows at any campfire, the forest's or one you built. It browns only while you hold it over the fire: about six
+// seconds to golden, and about five more before it darkens. Eaten golden it warms you right up; it can catch fire if you wait too long.
+function fireNear() { return inn ? 0 : Math.max(nature.fireNear, build.fireNear) }
+function toastWord(v = me.toast || 0) { return v < .25 ? 'still white' : v < .5 ? 'warming up' : v < .95 ? 'golden' : v < 1.1 ? 'getting dark' : 'burnt' }
+function startToast() { me.hold = 'stick'; me.toast = 0; me.toastSaid = 0; audio.pop(700, 1, .1, .12); hud.say('Hold it over the fire. Press E to eat it when it is golden.') }
+function toastTick(dt) {
+  const f = fireNear(); if (f > .3) me.toast = Math.min(1.2, (me.toast || 0) + dt / 14 * Math.min(1.3, f * 1.6))
+  if (me.toast >= .52 && me.toastSaid < 1) { me.toastSaid = 1; hud.say('Golden now. Press E to eat it.'); audio.pop(1800, 2, .05, .08) }
+  if (me.toast >= 1.1 && me.toastSaid < 2) { me.toastSaid = 2; hud.say('Oops, it caught fire and went black.'); audio.pop(320, .8, .2, .16, 'lowpass') }
+}
+function eatToast() {
+  const v = me.toast || 0, w = toastWord(v); me.hold = ''; me.toast = 0; audio.pop(520, 1, .12, .16); audio.pop(640, 1, .1, .12)
+  const [say, warm] = w === 'golden' ? ['Golden all the way round. Perfect.', 1] : w === 'warming up' ? ['Warm and gooey.', .25] : w === 'getting dark' ? ['A bit dark, still sweet.', .3] : w === 'burnt' ? ['Charred black. You eat it anyway.', .15] : ['Soft and cold in the middle. Hold it over the fire a little longer next time.', .1]
+  me.warm = Math.min(1, me.warm + warm); if (w === 'golden') { save.mallows = (save.mallows || 0) + 1; store.set(save); puffs.burst(me.x, 1.2, me.z, 8, 1.2, .2) } hud.say(say + (w === 'golden' && save.mallows % 5 === 0 ? ` That is ${save.mallows} perfect ones.` : ''))
 }

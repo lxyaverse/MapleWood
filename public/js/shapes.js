@@ -97,6 +97,8 @@ export const HELD = {
   bunny: () => new Kit().box(.22, .2, .3, '#efe8dc', 0, .14, 0).box(.18, .17, .17, '#efe8dc', 0, .28, -.17).box(.05, .2, .04, '#efe8dc', -.05, .46, -.15).box(.05, .2, .04, '#efe8dc', .05, .46, -.15).box(.03, .14, .01, '#f2b8c6', -.05, .46, -.172).box(.03, .14, .01, '#f2b8c6', .05, .46, -.172).box(.035, .035, .01, '#2a2420', -.05, .31, -.257).box(.035, .035, .01, '#2a2420', .05, .31, -.257).box(.03, .025, .01, '#e58a9c', 0, .27, -.257).box(.09, .09, .07, '#ffffff', 0, .18, .17).build(),
   // A fishing rod, held out over the water. Its tip is at (0, -1.55, -1.9) in the hand's space.
   rod: () => new Kit().cyl(.026, .026, .34, '#3b2a20', 0, -.636, -.191, 1.079).box(.07, .07, .07, '#9a9a9a', 0, -.7, -.3).cyl(.017, .017, 1, '#8a5a34', 0, -.89, -.67, 1.079).cyl(.011, .011, .82, '#a8743f', 0, -1.36, -1.53, 1.079).build(),
+  // A toasting stick held out over a fire. The marshmallow on its end is drawn apart, so it can brown.
+  stick: () => new Kit().cyl(.014, .014, 1.05, '#8a5a34', 0, -.95, 0).box(.03, .05, .03, '#5f3d22', .02, -.62, 0).build(),
   book: () => new Kit().box(.2, .28, .04, '#8c3f2c', 0, -.56, -.1, -.9).box(.18, .26, .03, '#efe6d3', 0, -.545, -.115, -.9).build(),
 }
 // One mesh per pedestrian for the crowd; the legs swing in the vertex shader.
