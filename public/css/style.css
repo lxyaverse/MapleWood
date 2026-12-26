@@ -147,3 +147,9 @@ body.build #aim{width:6px;height:6px;margin:-3px;border:0;border-radius:50%;back
 #signins #signin,#signins #signin-g{border-radius:12px!important}
 #signin{background:#5865f2;color:#fff}#signin:hover{background:#4752c4}#signin-g{background:#fff;color:#1f1f1f}#signin-g:hover{background:#f1f1f1}
 #signin svg,#signin-g svg{width:20px;height:20px;flex:none}
+/* Looking through a telescope: everything but a round window goes dark. */
+#scope { position: fixed; inset: 0; z-index: 4; pointer-events: none; display: none; background: radial-gradient(circle at 50% 46%, transparent 0 39vmin, rgba(8, 8, 12, .55) 40vmin, rgba(4, 4, 8, .96) 42vmin) }
+body.scoping #scope { display: block }
+#scope b, #scope i { position: absolute; left: 0; right: 0; text-align: center; color: #f4efe6; text-shadow: 0 1px 3px #000 }
+#scope b { top: calc(46% + 42vmin); font-weight: 800; font-size: 20px; line-height: 1.3 }
+#scope i { bottom: 4vh; font-style: normal; font-size: 14px; opacity: .8 }

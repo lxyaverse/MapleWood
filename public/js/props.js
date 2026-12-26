@@ -101,7 +101,7 @@ export function makeProps(scene, city, light, quality, sheets) {
   for (const p of [...city.d.places].sort((a, b) => !kindOf(a.n) - !kindOf(b.n))) { let { x, z } = p; for (let i = 0; i < 6; i++) { const d = city.wall(x, z) - .25; if (Math.abs(d) < .05) break; const [a, b] = city.normal(x, z); x -= a * d; z -= b * d } if (Math.abs(city.wall(x, z) - .25) > .4 || Math.hypot(x - p.x, z - p.z) > 26 || Math.abs(x) > 480 || Math.abs(z) > 485) continue; const [nx, nz] = city.normal(x, z), sx = x + nx * 3, sz = z + nz * 3; if (city.wall(sx, sz) < 1.5 || Math.max(Math.abs(nx), Math.abs(nz)) < .9) continue; if (shops.some(s => Math.hypot(s.wx - x, s.wz - z) < 5)) continue; shops.push({ n: p.n, k: p.k, wx: x, wz: z, x: sx, z: sz, nx, nz }) }
   shops.length = Math.min(shops.length, 192); const SR = 48
   panels(scene, shops.map((s, i) => [s.wx + s.nx * .12, 4.32, s.wz + s.nz * .12, Math.atan2(s.nx, s.nz), 4.4, .69, i]), 4, SR, pictured(new THREE.MeshBasicMaterial({ map: atlas(2048, 48 * SR, 4, SR, (g, w, h) => shops.forEach((s, i) => { const x = i % 4 * w, y = Math.floor(i / 4) * h, c = [['#7d1f18', '#ffe9c9'], ['#17362f', '#f6e7c4'], ['#1c1c20', '#ffd08a'], ['#efe6d2', '#33241a'], ['#23365a', '#fff']][i % 5]; g.fillStyle = c[0]; g.fillRect(x, y, w, h); g.fillStyle = c[1]; g.font = `700 30px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.n, x + w / 2, y + h / 2 + 3, w - 24) })) })))
-  for (const s of shops) light.add(s.x, s.z, 8, '#ffc07a', .34); out.places = findPlaces(city); doors(scene, out.places, light, glow)
+  for (const s of shops) light.add(s.x, s.z, 8, '#ffc07a', .34); out.places = findPlaces(city); doors(scene, out.places, light, glow); telescopes(scene, park.scopes || [])
   if (!city.d.calm) { parked(scene, city, out); billboards(scene, city, light, sheets.ads) } rock(scene, city, light, glow, out); christmas(scene, city, glow, lamps, out); makeParks(scene, city, light, glow, park); crowd(scene, city, out, quality)
   out.glowU = glows(scene, glow, quality); return out
 }
@@ -148,6 +148,13 @@ function christmas(scene, city, glow, lamps, out) {
   instanced(scene, fir().build(), dress(std({ roughness: .85 }), { cap: .3 }), trees, { far: 240 }); out.xmas = { garlands: wire.length / 6, trees: trees.length, lamps: lamps.length }
 }
 
+// A brass telescope on a wooden tripod, tilted up at the sky.
+function telescopes(scene, list) {
+  if (!list.length) return; const k = new Kit(), A = .9, ax = [0, Math.cos(A), Math.sin(A)], at = (d) => [0, 1.32 + ax[1] * d, ax[2] * d]
+  for (const a of [0, 2.1, 4.2]) k.box(.05, 1.36, .05, '#6b4a30', Math.sin(a) * .26, .64, Math.cos(a) * .26, -.33 * Math.cos(a), 0, .33 * Math.sin(a))
+  k.box(.14, .1, .14, '#2a2420', 0, 1.3, 0).cyl(.09, .09, 1.3, '#3f5f7f', ...at(.25), A).cyl(.11, .11, .14, '#c9a24a', ...at(.88), A).cyl(.06, .06, .18, '#c9a24a', ...at(-.42), A).cyl(.03, .03, .4, '#2a2420', .1, ...at(.25).slice(1).map((v, i) => v + [.06, -.05][i]), A)
+  const g = k.build(), m = dress(std({ roughness: .5, metalness: .2 }), { cap: .8 }); for (const s of list) { const o = new THREE.Mesh(g, m); o.position.set(s.x, 0, s.z); o.rotation.y = s.yaw; o.castShadow = true; scene.add(o) }
+}
 // Doors that open: a lit doorway, an awning in the colour of what is inside, and a sign that sticks out over the pavement.
 function doors(scene, places, light, glow) {
   const frame = new Kit().box(.14, 2.75, .3, '#2b2320', -.72, 1.37, 0).box(.14, 2.75, .3, '#2b2320', .72, 1.37, 0).box(1.58, .16, .3, '#2b2320', 0, 2.72, 0).box(1.7, .1, .9, '#8d8a84', 0, .05, .4).box(1.1, .5, .05, '#5a3a28', 0, .38, .02).box(.04, .04, .8, '#1c1c20', .98, 3.75, .5).cyl(.02, .02, .4, '#d8b25a', .4, 1.15, .1).build(), pane = new Kit().box(1.3, 2.1, .03, '#ffd9a0', 0, 1.62, 0).build(), cloth = new Kit(); for (let i = 0; i < 8; i++) cloth.box(.3, .05, 1.25, i % 2 ? '#f4efe4' : '#ffffff', -1.05 + i * .3, 2.98, .62, .5).box(.3, .22, .03, i % 2 ? '#f4efe4' : '#ffffff', -1.05 + i * .3, 2.6, 1.16)

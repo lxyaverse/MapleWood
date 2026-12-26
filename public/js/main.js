@@ -10,7 +10,7 @@ import { makeBuildings } from './buildings.js'
 import { cull, drawSheets, makeProps, put } from './props.js'
 import { BOOKS, DRINKS, GOODS, KINDS, MOVE, SPECIALS, STALLS, STAMPS, effect, menu, orders } from './places.js'
 import { indoor, indoorBody, prepare, room, sampler } from './inside.js'
-import { Sky, weatherAt } from './sky.js'
+import { SIGHTS, Sky, weatherAt } from './sky.js'
 import { Nature } from './nature.js'
 import { Traffic, amber, avenueGreen } from './traffic.js'
 import { Actor, Puffs, Track, petFloor } from './actors.js'
@@ -170,7 +170,7 @@ const R = .32, earn = (n) => { save.cash += n }, spend = (n) => { if (save.cash 
 function control(dt) {
   const k = input.keys, on = (...c) => c.some(x => k.has(x)); let f = (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0) - input.stick[1], s = (on('KeyA', 'ArrowLeft') ? 1 : 0) - (on('KeyD', 'ArrowRight') ? 1 : 0) - input.stick[0]; f = clamp(f, -1, 1); s = clamp(s, -1, 1); if (busy) f = s = 0
   if (me.frozen > 0) { me.frozen -= dt; if (me.frozen <= 0) { me.frozen = 0; me.chill = 0; puffs.burst(me.x, me.y + 1, me.z, 40, 5, .5); audio.splat(.5) } f = s = 0 } else me.chill = Math.max(0, me.chill - dt * .16)
-  me.wave = Math.max(0, me.wave - dt); me.quick = Math.max(0, me.quick - dt); warmth(dt); if (me.seat) { if (Math.abs(f) + Math.abs(s) > .3 || on('Space')) standUp(); else { me.speed = 0; me.vx = me.vz = 0; return } }
+  me.wave = Math.max(0, me.wave - dt); me.quick = Math.max(0, me.quick - dt); warmth(dt); if (me.scope) { if (Math.abs(f) + Math.abs(s) > .3 || inn) stopScope(); else { me.speed = 0; me.vx = me.vz = 0; return } } if (me.seat) { if (Math.abs(f) + Math.abs(s) > .3 || on('Space')) standUp(); else { me.speed = 0; me.vx = me.vz = 0; return } }
   me.wade = !inn && !me.fly && build.count > 0 && build.at(Math.floor(me.x), Math.floor(me.y + .25), Math.floor(me.z))?.t === WATER; if (me.wade && me.speed > .8 && performance.now() > (me.splashAt || 0)) { me.splashAt = performance.now() + 380; audio.pop(820 + Math.random() * 360, .8, .14, .07, 'bandpass') }
   const run = me.fly ? 1.5 : on('ShiftLeft', 'ShiftRight') || Math.hypot(...input.stick) > .95 ? 1.7 : 1, d = inn ? 0 : snow.depth(me.x, me.z), v = (inn ? 2.9 : 4.3) * (inn ? Math.min(run, 1.35) : run) * (1 - clamp((d - 25) / 110, 0, .5) * GEAR.boots.val[save.gear.boots]) * (.78 + .22 * smooth(0, .3, me.warm)) * (me.quick ? 1.12 : 1) * (me.wade ? .6 : 1), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), l = Math.max(1, Math.hypot(f, s)), ice = !inn && city.kindAt(me.x, me.z) === K.ICE, skates = ice && save.skates === dayKey(), g = ice ? skates ? 1.55 : .7 : 1, q = Math.min(1, dt * (ice ? skates ? 2.2 : 1.2 : 10))
   if (ice !== !!me.onIce) { me.onIce = ice; if (ice && performance.now() > (me.iceSaid || 0)) { me.iceSaid = performance.now() + 60e3; hud.say(skates ? 'On the ice. Push off and glide.' : 'Slippery! Skates from the rental stall make it easy.') } }
@@ -233,12 +233,14 @@ function reach() {
   near = null; if (!playing || me.frozen || busy) return
   if (!inn) {
     if (me.seat) { near = me.hold === 'stick' ? { say: `Eat your marshmallow (${toastWord()})`, do: eatToast } : { say: F.phase === 'idle' ? 'Focus here' : 'Timer and music', do: studyMenu }; return }
+    if (me.scope) { near = { say: 'Step back from the telescope', do: stopScope }; return }
     if (me.hold === 'stick') { near = { say: `Eat your marshmallow (${toastWord()})`, do: eatToast }; return }
     if (performance.now() < wishUntil) { near = { say: 'Make a wish', do: wish }; return }
     if (fishing) { near = fishing.bite ? { say: 'Reel it in!', do: reel } : { say: 'Reel in your line', do: () => stopFishing('You reel in your line.') }; return }
     let d = 2.1; for (const p of places) { const e = Math.hypot(p.x - me.x, p.z - me.z); if (e < d) { d = e; near = { say: `Go into ${p.n}`, do: () => goIn(p) } } } if (near) return
     const pk = props.park; d = 1.6; for (const s of pk.stalls) { const e = Math.hypot(s.at.x - me.x, s.at.z - me.z); if (e < d) { d = e; near = { say: `${STALLS[s.k].n}: have a look`, do: () => stall(s) } } } if (near) return
     d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: 'Sit on the bench', do: () => sitBench(b) } } } if (near) return
+    d = 1.8; for (const s of pk.scopes || []) { const e = Math.hypot(s.x - me.x, s.z - me.z); if (e < d) { d = e; near = { say: 'Look through the telescope', do: () => startScope(s) } } } if (near) return
     if (fireNear() > .35 && !holding()) { near = { say: 'Toast a marshmallow', do: startToast }; return }
     const gf = !inn && giftNear(); if (gf) { near = { say: 'Open the gift', do: () => openGift(gf) }; return }
     if (!inn && performance.now() > fedAt && wild?.nearDuck(me.x, me.z, 7)) { near = { say: 'Feed the ducks', do: feedDucks }; return }
@@ -422,7 +424,7 @@ function refreshMen() { men.length = 0; if (!menMesh) return; const add = (l) =>
 // ---- Other players -------------------------------------------------------------------------------------------
 function others(dt, t) {
   for (const [id, a] of people) {
-    const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook((s.ad ? '★ ' : '') + (str(s.n, 16) || 'Guest'), num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); a.actor.setPet(PETS[s.pt]?.k || ''); a.actor.setPetName(str(s.pn, 14)); if (s.bk !== a.bk) { a.bk = s.bk; build.set(id, unpackBlocks(s.bk)) } if (s.pe && s.pe !== a.pe) { a.pe = s.pe; a.actor.petHearts() } if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
+    const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook((s.ad ? '★ ' : '') + (str(s.n, 16) || 'Guest'), num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); a.actor.setPet(PETS[s.pt]?.k || ''); a.actor.setPetName(str(s.pn, 14)); if (s.bk !== a.bk) { a.bk = s.bk; build.set(id, unpackBlocks(s.bk)) } if (s.pe && s.pe !== a.pe) { a.pe = s.pe; a.actor.petHearts() } if (a.pi === undefined) a.pi = Array.isArray(s.pi) ? s.pi[0] : 0; else if (Array.isArray(s.pi) && s.pi[0] !== a.pi) { a.pi = s.pi[0]; a.actor.notes(); if (inn && a.s?.place === me.place) phrase(num(s.pi[1], 0, 4294967295), .6) } if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
     if (Array.isArray(s.p) && s.p.length >= 9 && s.p.every(Number.isFinite)) a.track.push(s.p.map((v, i) => i < 2 ? clamp(v, -500, 500) : i === 2 ? clamp(v, -1, 60) : i === 4 ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, places.length * 2) : v))
     if (a.sm !== s.sm) { a.sm = s.sm; refreshMen() }
     const q = a.track.get(); if (!q) { a.actor.root.visible = false; a.first = false; continue } const fl = num(s.p[6], 0, 1023) | 0; q.frozen = !!(fl & 2); q.shovel = !!(fl & 4); q.aim = !!(fl & 8); q.sit = !!(fl & 16); q.wave = !!(fl & 32); q.hold = ['', 'cup', 'book', 'bag', 'laptop', 'rod', 'stick', 'kite'][fl >> 6 & 7] || ''; q.emote = a.emote && a.emote.until > performance.now() && Math.abs(q.speed) < .6 ? a.emote.k : ''; q.wide = GEAR.shovel.val[num(s.w, 0, 2) | 0]
@@ -449,6 +451,7 @@ function publish(now) {
 const T = new THREE.Vector3(), W = new THREE.Vector3()
 function look(dt, t) {
   if (!playing) { const a = calm ? .5 : t * .018, z = 214 - (calm ? 40 : (t * 3.2) % 330); camera.position.set(-11 + Math.sin(a * 3) * 5, 7.5 + Math.sin(a * 2) * 2, z); camera.lookAt(-11 + Math.sin(a) * 9, 17, z - 90); cam.pos.copy(camera.position); return }
+  if (me.scope) return scopeLook(dt)
   if (building && !inn) return eyes(dt)
   const aim = input.aim > 0, sit = !!me.seat, dist = inn ? sit ? 3.1 : 3.9 : aim ? 3.3 : 5, h = sit ? 1.05 : inn ? 1.55 : 1.75, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), side = aim ? .75 : inn ? .5 : .35, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); T.set(me.x, me.y + h, me.z)
   { const f = inn ? inn.plan.solid.ray(T.x, T.y, T.z, cy, 0, -sy, side) : city.ray(T.x, T.z, cy, -sy, side); T.x += cy * Math.min(side, f); T.z -= sy * Math.min(side, f) } const far = inn ? inn.plan.solid.ray(T.x, T.y, T.z, sy * cp, sp, cy * cp, dist) : Math.min(city.ray(T.x, T.z, sy * cp, cy * cp, dist), blockRay(T, sy * cp, sp, cy * cp, dist)), free = clamp(far / dist, .1, 1)
@@ -1003,12 +1006,35 @@ function flyKite() {
   me.hold = 'kite'; me.toast = 0; $('d-offer').close(); audio.pop(700, 2, .2, .08); hud.say(sky.weather.storm > .4 ? 'Up it goes, high on the gusty wind!' : 'Up it goes. It climbs higher when the wind picks up.')
 }
 // The piano in the café loft: each press plays a short, gentle phrase in D dorian, the key the radio's waltz is in.
+// The phrase comes from a number, which is sent round, so everyone in the loft hears the same tune.
 const KEYS_D = [293.66, 329.63, 349.23, 392, 440, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99, 880]
-let pianoUntil = 0
+let pianoUntil = 0, pianoSeq = 0
 function piano() {
-  me.yaw = Math.PI; me.vx = me.vz = 0; if (!audio.c) return hud.say('Turn the sound on to hear the piano.'); const t0 = Math.max(audio.c.currentTime, pianoUntil); let n = 4 + (Math.random() * 3 | 0), t = t0
+  me.yaw = Math.PI; me.vx = me.vz = 0; const seed = Math.random() * 4e9 >>> 0; net.set({ pi: [++pianoSeq, seed] }); me.actor.notes()
+  if (!audio.c) return hud.say('Turn the sound on to hear the piano.'); phrase(seed, 1); hud.say(['You play a soft little tune.', 'A quiet melody fills the loft.', 'The regulars look up and smile.'][Math.random() * 3 | 0])
+}
+function phrase(seed, v) {
+  if (!audio.c) return; let r = seed >>> 0; const rnd = () => (r = (Math.imul(r, 1103515245) + 12345) >>> 0) / 4294967296, t0 = Math.max(audio.c.currentTime, pianoUntil); let n = 4 + (rnd() * 3 | 0), t = t0
   // A bass note and its fifth, then a melody that wanders by steps and comes home.
-  audio.tone(KEYS_D[0] / 2, 2.6, .035, t, 'triangle'); audio.tone(KEYS_D[4] / 2, 2.4, .025, t + .02, 'triangle')
-  for (let i = 0; i < 9; i++) { const len = [.32, .32, .64][Math.random() * 3 | 0]; audio.tone(KEYS_D[n], len * 2.2, .05, t, 'triangle'); audio.tone(KEYS_D[n] * 2, len * 1.2, .012, t); t += len; n = i === 7 ? 7 : Math.max(0, Math.min(KEYS_D.length - 1, n + [-2, -1, -1, 1, 1, 2][Math.random() * 6 | 0])) }
-  audio.tone(KEYS_D[0], 2.4, .03, t, 'triangle'); pianoUntil = t + .3; hud.say(['You play a soft little tune.', 'A quiet melody fills the loft.', 'The regulars look up and smile.'][Math.random() * 3 | 0])
+  audio.tone(KEYS_D[0] / 2, 2.6, .035 * v, t, 'triangle'); audio.tone(KEYS_D[4] / 2, 2.4, .025 * v, t + .02, 'triangle')
+  for (let i = 0; i < 9; i++) { const len = [.32, .32, .64][rnd() * 3 | 0]; audio.tone(KEYS_D[n], len * 2.2, .05 * v, t, 'triangle'); audio.tone(KEYS_D[n] * 2, len * 1.2, .012 * v, t); t += len; n = i === 7 ? 7 : Math.max(0, Math.min(KEYS_D.length - 1, n + [-2, -1, -1, 1, 1, 2][rnd() * 6 | 0])) }
+  audio.tone(KEYS_D[0], 2.4, .03 * v, t, 'triangle'); pianoUntil = t + .3
+}
+// The telescopes by the river campfires. At night, look through one and find the moon and four star patterns: each is worth $1 the
+// first time you spot it each day, and spotting all five for the first time ever is worth $10.
+const SC = new THREE.Vector3()
+function startScope(s) {
+  if (sky.night < .45) return hud.say('Too bright for stars just now. Come back after dark.')
+  me.scope = s; me.vx = me.vz = 0; me.speed = 0; me.x = s.x - Math.sin(s.yaw) * .8; me.z = s.z - Math.cos(s.yaw) * .8; me.yaw = cam.yaw = s.yaw + Math.PI; cam.pitch = .2; me.sight = ''
+  let o = $('scope'); if (!o) { o = document.createElement('div'); o.id = 'scope'; o.innerHTML = '<b></b><i></i>'; document.body.append(o) } o.querySelector('b').textContent = ''; o.querySelector('i').textContent = 'Move the mouse to look round the sky. Find the moon and the star patterns. Press E or walk to step back.'; document.body.classList.add('scoping'); audio.pop(600, 3, .1, .08)
+}
+function stopScope() { me.scope = null; document.body.classList.remove('scoping'); me.actor.root.visible = true; cam.pitch = .2 }
+function scopeLook(dt) {
+  const s = me.scope, el = lerp(1.35, .2, clamp((cam.pitch + .55) / 1.7, 0, 1)), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), ce = Math.cos(el)
+  camera.position.set(s.x - Math.sin(s.yaw) * .3, snow.ground(s.x, s.z) + 1.4, s.z - Math.cos(s.yaw) * .3); SC.set(-sy * ce, Math.sin(el), -cy * ce); T.copy(camera.position).add(SC); camera.lookAt(T); cam.pos.copy(camera.position); me.actor.root.visible = false
+  if (Math.abs(camera.fov - 26) > .05) { camera.fov += (26 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix() }
+  const moon = sky.u.dir.value, list = [...SIGHTS, ...(moon.y > .05 ? [{ n: 'The Moon', what: 'Blocky craters, close enough to count', dir: moon }] : [])], hit = list.find(q => SC.dot(q.dir) > .9975), o = $('scope'), n = hit?.n || ''
+  if (n === me.sight) return; me.sight = n; o.querySelector('b').textContent = hit ? `${hit.n}: ${hit.what}` : ''; if (!hit) return
+  const d = dayKey(); if (save.stars?.d !== d) save.stars = { d, seen: [] }; if (save.stars.seen.includes(n)) return; save.stars.seen.push(n); earn(1); audio.tone(1568, .4, .04, audio.c?.currentTime || 0)
+  const ever = save.starlog = [...new Set([...(save.starlog || []), n])]; store.set(save); if (ever.length === SIGHTS.length + 1 && !save.stargazer) { save.stargazer = true; earn(10); store.set(save); hud.big('Stargazer: $10', 'You found the moon and every star pattern.') } else hud.say(`You spotted ${n}. $1.`)
 }

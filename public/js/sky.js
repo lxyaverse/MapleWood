@@ -20,6 +20,20 @@ const KEYS = [
 // A fifteen-minute round: falling leaves with a spell of soft rain, clear skies, a cherry blossom shower, a gust of wind, light snow,
 // then clear again.
 export const ROUND = 900
+// Star patterns to find with the telescope, as offsets in degrees round a centre at [azimuth, elevation]: the Plough, Cassiopeia,
+// Orion and the Pleiades. They are drawn a little brighter than the other stars, so you can find them by eye too.
+const PATTERNS = [
+  ['The Plough', 'Seven bright stars in the shape of a ladle', 35, 58, [[0, 0], [0, -5], [-8, -6], [-9, -1], [-14, 0], [-19, -1], [-25, -4]]],
+  ['Cassiopeia', 'Five stars in a big W', 150, 52, [[0, 0], [4, -4], [8, -1], [12, -5], [16, 0]]],
+  ['Orion', 'The hunter, with three stars in a row for his belt', 250, 38, [[0, 0], [1.6, -.5], [3.2, -1], [-4, 8], [6, 7], [-3, -8], [6, -9]]],
+  ['The Pleiades', 'The seven sisters: a tiny, tight cluster', 310, 62, [[0, 0], [.7, .3], [1.1, -.2], [.4, -.7], [-.5, -.4], [.9, .9], [-.2, .6]]],
+]
+export const SIGHTS = [], STARS = []
+for (const [n, what, az, el, pts] of PATTERNS) {
+  const D = Math.PI / 180, c = new THREE.Vector3(Math.cos(el * D) * Math.sin(az * D), Math.sin(el * D), Math.cos(el * D) * Math.cos(az * D)), e = new THREE.Vector3(c.z, 0, -c.x).normalize(), u = c.clone().cross(e).normalize(), mid = new THREE.Vector3()
+  // Drawn at a bit over half their real size, so each fits in the telescope's eyepiece.
+  const k = n === 'The Pleiades' ? 1 : .55; for (const [x, y] of pts) { const s = c.clone().addScaledVector(e, Math.tan(x * k * D)).addScaledVector(u, Math.tan(y * k * D)).normalize(); STARS.push(s); mid.add(s) } SIGHTS.push({ n, what, dir: mid.normalize() })
+}
 const WHITE = new THREE.Color('#f2f4f8')
 export function weatherAt(sec) {
   const t = (sec % ROUND) / ROUND, win = (a, b) => smooth(a, a + .03, t) * (1 - smooth(b - .03, b, t))
@@ -33,10 +47,10 @@ export class Sky {
     this.scene = scene; this.fog = scene.fog = new THREE.FogExp2('#fff', .003)
     this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.castShadow = quality > 0; const s = this.sun.shadow; s.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); Object.assign(s.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 10, far: 620 }); s.bias = -.0006; s.normalBias = .35
     this.fill = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(this.sun, this.sun.target, this.fill)
-    this.u = { top: { value: C('#000') }, low: { value: C('#000') }, sunC: { value: C('#000') }, dir: { value: new THREE.Vector3() }, storm: { value: 0 }, bow: { value: 0 }, shoot: { value: new THREE.Vector4(0, 0, 1, -99) }, night: U.uNight, time: U.uTime, tNoise: U.tNoise }
+    this.u = { stars: { value: STARS }, top: { value: C('#000') }, low: { value: C('#000') }, sunC: { value: C('#000') }, dir: { value: new THREE.Vector3() }, storm: { value: 0 }, bow: { value: 0 }, shoot: { value: new THREE.Vector4(0, 0, 1, -99) }, night: U.uNight, time: U.uTime, tNoise: U.tNoise }
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
       vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 top, low, sunC, dir; uniform vec4 shoot; uniform float storm, bow, night, time; uniform sampler2D tNoise;
+      fragmentShader: `varying vec3 d; uniform vec3 top, low, sunC, dir; uniform vec4 shoot; uniform float storm, bow, night, time; uniform sampler2D tNoise; uniform vec3 stars[26];
         void main(){ vec3 v = normalize(d); float y = max(v.y, 0.); vec3 c = mix(low, top, pow(smoothstep(0., .75, y), .62));
           float s = max(dot(v, normalize(dir)), 0.); vec3 sd = normalize(dir), st = normalize(cross(sd, vec3(0., 1., 0.)) + vec3(1e-4)), sb = cross(st, sd); vec2 sq = abs(vec2(dot(v, st), dot(v, sb))); float disk = step(max(sq.x, sq.y), .045) * step(0., dot(v, sd)); c += sunC * (pow(s, 7.) * .28 + disk * 1.3) * (1. - night * .75);
           // By night the same square is a blocky moon with a few darker patches.
@@ -46,6 +60,7 @@ export class Sky {
           float ph = (time - shoot.w) / 1.3; if (ph > 0. && ph < 1.) { vec2 a = vec2(atan(v.z, v.x), asin(clamp(v.y, -1., 1.))), dr = normalize(vec2(shoot.z, -.55)), ab = dr * .15, q = a - shoot.xy - dr * ph * .5 + ab; q.x = mod(q.x + 3.14159, 6.28318) - 3.14159; float ca = cos(a.y); q.x *= ca; ab.x *= ca; float tt = clamp(dot(q, ab) / dot(ab, ab), 0., 1.);
             c += vec3(1., .94, .82) * smoothstep(.003, .0, length(q - ab * tt)) * tt * tt * sin(ph * 3.14159) * 2. * smoothstep(.6, .9, night) * (1. - step(.56, cl) * .55); }
           c += step(.9975, fract(sin(dot(floor(v.xz / (v.y + .4) * 190.), vec2(12.9, 78.2))) * 43758.5)) * smoothstep(.8, 1., night) * smoothstep(.5, .35, cl) * y;
+          float sn = smoothstep(.75, 1., night) * smoothstep(.5, .35, cl); if (sn > .01) for (int i = 0; i < 26; i++) { float dd = distance(v, stars[i]); c += vec3(1., .96, .88) * (smoothstep(.0042, .0028, dd) + smoothstep(.009, 0., dd) * .06) * sn; }
           // After the rain, a rainbow away from the sun, in blocky bands: red outside, violet inside. Drawn as if the sun were low, so it always arcs high.
           if (bow > .01) { vec3 ah = normalize(vec3(-dir.x, 0., -dir.z) + vec3(1e-4, 0., 0.)), ap = normalize(ah * .966 - vec3(0., .259, 0.)); float an = degrees(acos(clamp(dot(v, ap), -1., 1.))), rq = (an - 40.2) / 2.6;
             if (rq > 0. && rq < 1.) { float hb = (1. - (floor(rq * 6.) + .5) / 6.) * .8; vec3 rb = clamp(abs(mod(hb * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); c += rb * sin(rq * 3.14159) * bow * (1. - smoothstep(.3, .6, night)) * smoothstep(0., .1, y) * .42; } }

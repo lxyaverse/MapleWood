@@ -49,7 +49,7 @@ export function planParks(city) {
     }
   }
   // Campfires on the river's near bank: a ring of stones, and logs to sit on around the fire, facing it and the water.
-  out.fires = []; const river = city.d.areas.find(a => a.k === 'water'), FIRES = ['Campfire by the river', 'Campfire at the bend', 'Campfire under the maples']
+  out.fires = []; out.scopes = []; const river = city.d.areas.find(a => a.k === 'water'), FIRES = ['Campfire by the river', 'Campfire at the bend', 'Campfire under the maples']
   if (river) {
     const P = river.p, L = P.length, bankAt = (x) => { let z = null; for (let i = 0; i < L; i += 2) { const ax = P[i], az = P[i + 1], bx = P[(i + 2) % L], bz = P[(i + 3) % L]; if (ax !== bx && (ax - x) * (bx - x) <= 0) { const q = az + (bz - az) * (x - ax) / (bx - ax); if (z === null || q < z) z = q } } return z }
     for (const x0 of [-10, 70, -95, 150, -175, 230]) {
@@ -63,6 +63,9 @@ export function planParks(city) {
         break
       }
     }
+    // A telescope a few steps from the first three campfires, pointing away from the fire, for looking at the stars.
+    // It needs open sky: no tree within six metres.
+    for (const f of out.fires.slice(0, 3)) for (const r of [6.5, 9, 12]) for (const t of [0, .6, -.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3.14]) { const x = f.x + Math.cos(t) * r, z = f.z + Math.sin(t) * r; if (out.scopes.some(q => q.n === f.n)) break; if (open(x, z, 1.4) && !taken(x, z, 1.5) && !tree(x, z, 6)) { out.scopes.push({ x, z, yaw: Math.atan2(x - f.x, z - f.z), n: f.n }); out.keep.push([x - 1.2, z - 1.2, x + 1.2, z + 1.2]); break } }
   }
   out.blocks = (x, z) => out.keep.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)
   return out

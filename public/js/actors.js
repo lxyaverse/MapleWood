@@ -84,6 +84,7 @@ export class Actor {
   setPet(k) { if ((k || '') === (this.petKind || '')) return; this.petKind = k || ''; this.pet?.removeFromParent(); this.pet = null; this.petLabel = null; if (k && HELD[k]) { this.pet = new THREE.Mesh(geo(k, HELD[k]), this.stuff); this.pet.castShadow = true; this.pet.scale.setScalar(1.7); this.pet.userData = { snap: true, hop: 0 }; this.scene.add(this.pet) } }
   // A small name tag over the pet, and hearts when someone pets it.
   setPetName(n) { n = n || ''; if (n === this.petLabel) return; this.petLabel = n; this.petTag?.material.map.dispose(); this.petTag?.material.dispose(); this.petTag?.removeFromParent(); this.petTag = null; if (n && this.pet) { this.petTag = word(n, 'rgba(30,22,18,.7)', '#ffe9c9'); this.petTag.scale.set(.5, .16, 1); this.petTag.position.y = .62; this.pet.add(this.petTag) } }
+  notes() { const h = this.music || (this.music = word('♪ ♫', 'rgba(0,0,0,0)', '#ffe9a8')); h.scale.set(.5, .17, 1); this.root.add(h); h.position.set(.3, 2.5, 0); h.userData.t = 2.4; h.material.opacity = 1 }
   petHearts() { if (!this.pet) return; const h = this.hearts || (this.hearts = word('♥ ♥', 'rgba(0,0,0,0)', '#ff6b8b')); h.scale.set(.42, .14, 1); this.pet.add(h); h.position.y = .7; h.userData.t = 1.6; h.material.opacity = 1 }
   petStep(dt, s) {
     const p = this.pet; if (!p) return; p.visible = this.root.visible && !s.frozen; const u = p.userData, side = s.sit ? 1.3 : .95, back = s.sit ? -.1 : -.15
@@ -96,6 +97,7 @@ export class Actor {
     if (u.table) { u.table = false; u.snap = true }
     const go = d > .25 ? Math.min(d, Math.max(2.2, d * 3.2) * dt) : 0; if (go) { p.position.x += dx / d * go; p.position.z += dz / d * go; p.rotation.y += angle(Math.atan2(-dx, -dz) - p.rotation.y) * Math.min(1, dt * 10) } else p.rotation.y += angle(s.yaw - p.rotation.y) * Math.min(1, dt * 3)
     u.idle = go ? 0 : (u.idle || 0) + dt; const rest = s.sit && u.idle > 1.5; u.lie = (u.lie || 0) + ((rest ? 1 : 0) - (u.lie || 0)) * Math.min(1, dt * 3); p.scale.set(1.7, 1.7 * (1 - u.lie * .4), 1.7 * (1 + u.lie * .12)); if (!go && !rest && u.idle > 2) p.rotation.y += Math.sin(u.idle * .9) * dt * .6;
+    const mu = this.music; if (mu?.parent) { mu.userData.t -= dt; mu.position.y = 2.5 + (2.4 - mu.userData.t) * .3; mu.material.opacity = Math.min(1, mu.userData.t); if (mu.userData.t <= 0) mu.removeFromParent() }
     const h = this.hearts; if (h?.parent) { h.userData.t -= dt; h.position.y = .7 + (1.6 - h.userData.t) * .25; h.material.opacity = Math.min(1, h.userData.t); if (h.userData.t <= 0) h.removeFromParent() }
     u.hop += go ? dt * (this.petKind === 'bunny' ? 9 : 14) : 0; p.position.y = (petFloor.f && this.scene === petFloor.scene ? petFloor.f(p.position.x, p.position.z, s.y) : s.y > .3 && !s.sit ? s.y : 0) + (go ? Math.abs(Math.sin(u.hop)) * (this.petKind === 'bunny' ? .14 : .04) : 0)
   }
