@@ -2,10 +2,10 @@
 import * as THREE from 'three'
 import { HALF, MAP, N, UNIT } from './config.js'
 
-export const U = { tSnow: { value: null }, tMask: { value: null }, tLight: { value: null }, tNoise: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uFlurry: { value: 0 }, uRain: { value: 0 }, uWet: { value: 0 } }
+export const U = { tSnow: { value: null }, tMask: { value: null }, tLight: { value: null }, tNoise: { value: null }, uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color() }, uFlurry: { value: 0 }, uRain: { value: 0 }, uWet: { value: 0 }, uFrost: { value: 0 } }
 
 export const LIB = /* glsl */`
-  uniform sampler2D tSnow, tMask, tLight, tNoise; uniform float uNight, uTime, uFlurry, uRain, uWet; uniform vec3 uSky;
+  uniform sampler2D tSnow, tMask, tLight, tNoise; uniform float uNight, uTime, uFlurry, uRain, uWet, uFrost; uniform vec3 uSky;
   float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec2 cuv(vec3 w){ return (w.xz + ${HALF.toFixed(1)}) / ${(HALF * 2).toFixed(1)}; }
   vec3 leafC(float g){ return g < .26 ? vec3(.86, .6, .16) : g < .46 ? vec3(.8, .4, .11) : g < .62 ? vec3(.5, .28, .1) : g < .74 ? vec3(.62, .17, .08) : g < .8 ? vec3(.93, .74, .3) : g < .93 ? vec3(.92, .62, .72) : vec3(.88, .5, .64); }
@@ -97,6 +97,8 @@ function groundMaterial(near, uniforms) {
         float pud = 0., ring = 0.; if (uWet > .01) { float dry = 1. - wat; pud = smoothstep(.615, .64, n2.g * .65 + n3.b * .35 + (n1.b - .5) * .25 - (1. - uWet) * .3) * dry * max(road, (1. - park) * .7) * (1. - cov * .8);
           col *= 1. - uWet * .16 * dry; col = mix(col, vec3(.03, .035, .04), pud * .85); wet = max(wet, max(road * (1. - cov) * uWet * .55, pud));
           if (uRain > .05) { vec2 rc = floor(vW.xz * 2.), rf = fract(vW.xz * 2.) - .5 - (vec2(h1(rc), h1(rc + 3.)) - .5) * .5; float rt = fract(uTime * 1.1 + h1(rc + 9.)); ring = step(abs(length(rf) - rt * .42), .022) * (1. - rt) * step(.5, pud) * uRain * fine; } }
+        // Light snow settles in white blocks half a metre across, more the longer it falls, and melts away after.
+        if (uFrost > .01) { float fr = step(1. - uFrost * .42, h1(floor(vW.xz * 2.) + 7.) * .55 + n3.b * .45) * (1. - wat) * (1. - road * .4); col = mix(col, vec3(.9, .93, .97) * (.93 + g8 * .08), fr); }
         float ao = mix(.62, 1., smoothstep(0., .5, mk.a)); diffuseColor.rgb = col * ao;
         vec2 bump = (vec2(texture2D(tNoise, (vW.xz + vec2(.08, 0.)) * .5).r - texture2D(tNoise, (vW.xz - vec2(.08, 0.)) * .5).r, texture2D(tNoise, (vW.xz + vec2(0., .08)) * .5).r - texture2D(tNoise, (vW.xz - vec2(0., .08)) * .5).r)) * cov * 1.3 * fine;
         float k = ${(255 * UNIT).toFixed(3)} / (2. * e * 1024.); gN = normalize(vec3(-hx * k - bump.x, 1., -hz * k - bump.y));
