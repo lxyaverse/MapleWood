@@ -71,12 +71,12 @@ const PLANS = {
   cafe() {
     // 18 by 13 m: the counter along the back, two rows of tables with four chairs each, armchairs by the fire on the right, and two bars with stools
     // along the big front windows.
-    const items = [item('counter', -5.5, -4.2, 7, .8, 1.08), item('case', -1.25, -4.2, 1.5, .8, 1.36), item('half', -.4, -5.2, .2, 2.6, 1.08), item('fire', 8.72, -1.2, .56, 2, 4), item('bar', -1.9, 6.18, 5.8, .5, 1.02), item('bar', 4.4, 6.18, 5.8, .5, 1.02), item('xmas', 8.45, -5.9, .8, .8, 2.3, { round: true }), item('plant', -8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', -8.45, -3.1, .7, .7, 1.4, { round: true })], seats = []
+    const items = [item('counter', -5.5, -4.2, 7, .8, 1.08), item('case', -1.25, -4.2, 1.5, .8, 1.36), item('half', -.4, -5.2, .2, 2.6, 1.08), item('fire', 8.72, -1.2, .56, 2, 4), item('bar', -1.9, 6.18, 5.8, .5, 1.02), item('bar', 4.4, 6.18, 5.8, .5, 1.02), item('xmas', 8.45, -5.9, .8, .8, 2.3, { round: true }), item('plant', -8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', -8.45, -3.1, .7, .7, 1.4, { round: true }), item('spiral', 5.4, -5.1, 2.2, 2.2, 4, { round: true })], seats = []
     for (const [x, z] of [[-7.2, -1.2], [-4, -1.2], [-.8, -1.2], [2.4, -1.2], [-5.6, 2.4], [-2.4, 2.4], [.8, 2.4], [4, 2.4], [7.2, 2.4]]) { items.push(item('table', x, z, .8, .8, .74, { round: true })); for (const [u, v, yaw] of [[-.78, 0, -HALF_PI], [.78, 0, HALF_PI], [0, -.78, Math.PI], [0, .78, 0]]) { items.push(item('chair', x + u, z + v, .4, .4, .9, { round: true, yaw })); seats.push({ x: x + u, z: z + v, y: .46, yaw }) } }
     for (const z of [-2.2, -.2]) { items.push(item('armchair', 7.05, z, .72, .72, .95, { round: true, yaw: -HALF_PI })); seats.push({ x: 7.05, z, y: .42, yaw: -HALF_PI, fire: true }) }
     for (const x0 of [-4.3, 2]) for (let i = 0; i < 5; i++) { items.push(item('stool', x0 + i * 1.1, 5.5, .36, .36, .66, { round: true })); seats.push({ x: x0 + i * 1.1, z: 5.5, y: .66, yaw: Math.PI }) }
     // Light: four tables, the counter, the window bars, the fire (always seventh: it flickers) and one more table.
-    return { w: 18, d: 13, h: 4, door: -7, wins: [[-5.6, 1, .95, 3.3], [1.6, 8.2, .95, 3.3]], back: [], items, seats, spots: [at('counter', -4.2, -3.45, -4.2, 1.5, -4.2)], staff: [[-4.2, -5.1, Math.PI], [-7.2, -5.1, Math.PI]], guests: 12, lamps: [[-4, 2.4, -1.2, 1], [2.4, 2.4, -1.2, 1], [-5.6, 2.4, 2.4, 1], [.8, 2.4, 2.4, 1], [-4.8, 2.6, -4.2, 1], [1.3, 2.7, 5.4, 1], [8.3, .7, -1.2, 1.5], [5.6, 2.4, 2.4, .9]] }
+    return { w: 18, d: 13, h: 4, door: -7, wins: [[-5.6, 1, .95, 3.3], [1.6, 8.2, .95, 3.3]], back: [], items, seats, spots: [at('counter', -4.2, -3.45, -4.2, 1.5, -4.2), at('up', 5.4, -3.5, 5.4, 1.6, -5.1)], foot: [5.4, -3.3, Math.PI], staff: [[-4.2, -5.1, Math.PI], [-7.2, -5.1, Math.PI]], guests: 12, lamps: [[-4, 2.4, -1.2, 1], [2.4, 2.4, -1.2, 1], [-5.6, 2.4, 2.4, 1], [.8, 2.4, 2.4, 1], [-4.8, 2.6, -4.2, 1], [1.3, 2.7, 5.4, 1], [8.3, .7, -1.2, 1.5], [5.6, 2.4, 2.4, .9]] }
   },
   // 14 by 11 m: the counter on the left at the back, three pens down the right wall with a cat, a fox and a bunny in them,
   // pet food along the left wall and a table of toys in the middle.
@@ -87,10 +87,32 @@ const PLANS = {
       lamps: [[-4, 3.2, -3.6, .9], [0, 3.2, -1.2, 1], [0, 3.2, 2.6, 1], [5.4, 3.2, -3.85, .8], [5.4, 3.2, -.85, .8], [5.4, 3.2, 2.15, .8]] }
   },
   books() {
-    const items = [item('desk', -5.6, 4.7, 3.6, .9, 1.08), item('globe', 4.6, 5.2, .9, .9, 1.25, { round: true }), item('cards', 8, 5.6, 2.6, .6, 1.3), item('xmas', 0, -7.1, .9, .9, 2.8, { round: true })], seats = [], spots = [at('desk', -5.6, 3.9, -5.6, 1.5, 4.7)]
+    const items = [item('desk', -5.6, 4.7, 3.6, .9, 1.08), item('globe', 4.6, 5.2, .9, .9, 1.25, { round: true }), item('cards', 8, 5.6, 2.6, .6, 1.3), item('xmas', 0, -7.1, .9, .9, 2.8, { round: true }), item('spiral', 9.45, 4.05, 2, 2, 6.8, { round: true })], seats = [], spots = [at('desk', -5.6, 3.9, -5.6, 1.5, 4.7), at('up', 8, 4.05, 9.45, 1.6, 4.05)]
     for (const x of [-2.5, 2.5]) { items.push(item('long', x, -2, 1.3, 6.6, .76)); for (const z of [-4.2, -2, .2]) for (const s of [-1, 1]) { items.push(item('chair', x + s * .98, z, .42, .42, .95, { round: true, yaw: s * HALF_PI })); seats.push({ x: x + s * .98, z, y: .46, yaw: s * HALF_PI }) } }
     Object.keys(BOOKS).forEach((name, i) => { const x = [-8.8, -6.1, 6.1, 8.8][i]; items.push(item('stack', x, -2, .7, 8, 2.35, { name })); spots.push(at('shelf:' + name, x, 2.75, x, 1.5, 2.02)) })
-    return { w: 22, d: 16, h: 6.8, door: 0, wins: [[-9.5, -6.5, 1.1, 5.4], [-5, -2.4, 1.1, 5.4], [2.4, 5, 1.1, 5.4], [6.5, 9.5, 1.1, 5.4]], back: [[-6.4, -3.6, 1.8, 5.9], [-1.4, 1.4, 1.8, 5.9], [3.6, 6.4, 1.8, 5.9]], items, seats, spots, staff: [[-5.6, 5.75, 0]], guests: 5, lamps: [[-2.5, 1.35, -3.4, .55], [-2.5, 1.35, -.6, .55], [2.5, 1.35, -3.4, .55], [2.5, 1.35, -.6, .55], [-7.45, 4.6, -2, 2], [7.45, 4.6, -2, 2], [0, 4.6, 4, 2.2], [0, 4.6, -4.5, 1.6]] }
+    return { w: 22, d: 16, h: 6.8, door: 0, wins: [[-9.5, -6.5, 1.1, 5.4], [-5, -2.4, 1.1, 5.4], [2.4, 5, 1.1, 5.4], [6.5, 9.5, 1.1, 5.4]], back: [[-6.4, -3.6, 1.8, 5.9], [-1.4, 1.4, 1.8, 5.9], [3.6, 6.4, 1.8, 5.9]], items, seats, spots, foot: [7.85, 4.05, HALF_PI], staff: [[-5.6, 5.75, 0]], guests: 5, lamps: [[-2.5, 1.35, -3.4, .55], [-2.5, 1.35, -.6, .55], [2.5, 1.35, -3.4, .55], [2.5, 1.35, -.6, .55], [-7.45, 4.6, -2, 2], [7.45, 4.6, -2, 2], [0, 4.6, 4, 2.2], [0, 4.6, -4.5, 1.6]] }
+  },
+  // Upstairs over a café: the same 18 by 13 m, lower and quieter. Tables with four chairs, two sofas round a low table,
+  // a bookcase, and window seats. The spiral stair comes up in the back right corner, where it leaves downstairs.
+  cafeUp() {
+    const items = [item('spiral', 5.4, -5.1, 2.2, 2.2, 3.4, { round: true, down: true }), item('bookcase', -8.62, 3.2, .5, 3.6, 2.2), item('coffee', 3.8, 2.6, 1.3, .7, .42), item('bar', -3.6, 6.18, 7, .5, 1.02), item('plant', -8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, 5.95, .7, .7, 1.4, { round: true }), item('plant', 8.45, -1, .7, .7, 1.4, { round: true })], seats = []
+    for (const [x, z] of [[-6.4, -3.7], [-3, -3.7], [-6.4, -.2], [-3, -.2], [.4, -2.2], [3.4, -1.2], [6.6, -1.6]]) { items.push(item('table', x, z, .8, .8, .74, { round: true })); for (const [u, v, yaw] of [[-.78, 0, -HALF_PI], [.78, 0, HALF_PI], [0, -.78, Math.PI], [0, .78, 0]]) { items.push(item('chair', x + u, z + v, .4, .4, .9, { round: true, yaw })); seats.push({ x: x + u, z: z + v, y: .46, yaw }) } }
+    for (const [z, yaw] of [[1.45, Math.PI], [3.75, 0]]) { items.push(item('sofa', 3.8, z, 2.1, .8, .9, { yaw })); for (const u of [-.62, 0, .62]) seats.push({ x: 3.8 + u, z: z + (yaw ? -.06 : .06), y: .42, yaw }) }
+    for (let i = 0; i < 6; i++) { items.push(item('stool', -6.4 + i * 1.12, 5.5, .36, .36, .66, { round: true })); seats.push({ x: -6.4 + i * 1.12, z: 5.5, y: .66, yaw: Math.PI }) }
+    return { w: 18, d: 13, h: 3.4, up: true, wins: [[-7.6, .4, .9, 2.9], [1.6, 7.6, .9, 2.9]], back: [], items, seats, spots: [at('down', 5.4, -3.5, 5.4, 1.4, -5.1)], arrive: [5.4, -3.3, Math.PI], staff: [], guests: 8,
+      lamps: [[-6.4, 2.1, -3.7, 1], [-3, 2.1, -3.7, 1], [-6.4, 2.1, -.2, 1], [-3, 2.1, -.2, 1], [.4, 2.1, -2.2, 1], [3.4, 2.1, -1.2, 1], [3.8, 2.2, 2.6, 1.2], [-3.6, 2.4, 5.6, 1]] }
+  },
+  // Upstairs in the library and the bookshop: a reading loft, 22 by 16 m and much lower than the hall below.
+  // Four long tables, bookcases all round, armchairs by the front windows, a sofa corner. The spiral stair comes up at the front right.
+  booksUp() {
+    const items = [item('spiral', 9.45, 4.05, 2, 2, 4.2, { round: true, down: true }), item('coffee', -6.6, 4.4, 1.3, .7, .42), item('xmas', 0, -7.1, .9, .9, 2.6, { round: true })], seats = []
+    for (const [x, z] of [[-10.62, -3.4], [-10.62, 1.4], [10.62, -3.4], [10.62, -.2]]) items.push(item('bookcase', x, z, .5, 4.2, 2.6, { side: Math.sign(x) }))
+    for (const x of [-8.6, -5.4, 5.4, 8.6]) items.push(item('bookcase', x, -7.62, .5, 2.6, 2.6, { back: true }))
+    for (const x of [-7.2, -2.5, 2.5, 7.2]) { items.push(item('long', x, -2.2, 1.3, 6.6, .76)); for (const z of [-4.4, -2.2, 0]) for (const s of [-1, 1]) { items.push(item('chair', x + s * .98, z, .42, .42, .95, { round: true, yaw: s * HALF_PI })); seats.push({ x: x + s * .98, z, y: .46, yaw: s * HALF_PI }) } }
+    for (const [z, yaw] of [[3.25, Math.PI], [5.55, 0]]) { items.push(item('sofa', -6.6, z, 2.1, .8, .9, { yaw })); for (const u of [-.62, 0, .62]) seats.push({ x: -6.6 + u, z: z + (yaw ? -.06 : .06), y: .42, yaw }) }
+    for (const x of [-1.6, 1.6, 4.6]) { items.push(item('armchair', x, 6.4, .72, .72, .95, { round: true, yaw: Math.PI })); seats.push({ x, z: 6.4, y: .42, yaw: Math.PI }) }
+    return { w: 22, d: 16, h: 4.2, up: true, wins: [[-9.5, -6.5, 1, 3.4], [-5, -2.4, 1, 3.4], [-1, 1, 1, 3.4], [2.4, 5, 1, 3.4]], back: [[-1.4, 1.4, 1.2, 3.5]], items, seats, spots: [at('down', 8, 4.05, 9.45, 1.4, 4.05)], arrive: [7.85, 4.05, HALF_PI], staff: [], guests: 7,
+      lamps: [[-2.5, 1.3, -3.6, .55], [-2.5, 1.3, -.8, .55], [2.5, 1.3, -3.6, .55], [2.5, 1.3, -.8, .55], [-6.6, 2.8, 4.4, 1.3], [1.5, 3, 6, 1.3], [-8, 3.4, -3, 1.4], [8, 3.4, -3, 1.4]], cool: true }
   },
   market() {
     const items = [item('till', -2.6, 4.2, .9, 2.4, .95), item('till', .7, 4.2, .9, 2.4, .95, { shut: true }), item('fridge', 0, -6.05, 14, .9, 2.3), item('bread', -8.55, -1.5, .8, 4.2, 1.95), item('fruit', 6.4, -.6, 1.7, 4.4, .9), item('gear', 6.2, 5.2, 3.2, .7, 1.9), item('xmas', -8.25, 5.6, .8, .8, 2.3, { round: true })]
@@ -102,8 +124,10 @@ const PLANS = {
 }
 // The plan of a room, with its walls to bump into and the seats that regulars have taken.
 export function plan(place) {
-  const p = PLANS[place.kind](); p.solid = new Indoors(p.w, p.d, p.h, [...p.items, ...p.staff.map(([x, z]) => ({ x, z, w: .5, d: .5, h: 1, round: true }))]); p.taken = new Set()
-  for (let k = 0; p.taken.size < p.guests && k < 60; k++) p.taken.add(hash(place.seed * 131 + k * 17) * p.seats.length | 0); p.spots.push(at('door', p.door, p.d / 2 - .75, p.door, 1.5, p.d / 2)); p.enter = [p.door, p.d / 2 - 2.3]
+  const p = PLANS[place.floor ? place.kind + 'Up' : place.kind](); p.solid = new Indoors(p.w, p.d, p.h, [...p.items, ...p.staff.map(([x, z]) => ({ x, z, w: .5, d: .5, h: 1, round: true }))]); p.taken = new Set()
+  for (let k = 0; p.taken.size < p.guests && k < 60; k++) p.taken.add(hash((place.seed + (place.floor ? 11 : 0)) * 131 + k * 17) * p.seats.length | 0)
+  // Upstairs has no door: you come up the stairs and go back down them.
+  if (p.up) p.enter = p.arrive; else { p.spots.push(at('door', p.door, p.d / 2 - .75, p.door, 1.5, p.d / 2)); p.enter = [p.door, p.d / 2 - 2.3] }
   // Where you stand up to: the nearest free floor beside each seat.
   for (const s of p.seats) { let best = null; for (let r = .5; r < 1.5 && !best; r += .1) for (let a = 0; a < 6.28; a += .4) { const q = { x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r }; if (p.solid.ok(q, MOVE + .03)) { best = q; break } } s.out = best }
   return p

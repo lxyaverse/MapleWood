@@ -249,6 +249,7 @@ function reach() {
 }
 const affords = (o, go) => ({ name: o.name, what: o.what, label: `$${o.price}`, off: save.cash < o.price, do: () => { if (spend(o.price)) go() } })
 function at(s) {
+  if (s.id === 'up' || s.id === 'down') return { say: s.id === 'up' ? 'Go upstairs' : 'Go downstairs', do: () => stairs(s.id === 'up') }
   if (s.id === 'door') return { say: 'Go out', do: goOut }; const kind = inn.place.kind, want = jobs.wants(me.place, s.id); if (want) return { say: want, do: () => { const st = jobs.step, ev = jobs.use(me.place, s.id); audio.pop(900, 1, .12, .15); if (st.list && ev?.got) hud.say(`${ev.got}: ${st.say ? 'done' : 'got it'}.`); errand(ev) } }
   if (kind === 'cafe' && s.id === 'counter') return { say: 'Look at the menu', do: counter }
   if (kind === 'pets') { if (s.id === 'counter') return { say: 'Adopt a pet', do: petShop }; const k = s.id.slice(4), n = { cat: 'cat', fox: 'fox', bunny: 'bunny' }[k]; if (n) return { say: `Say hello to the ${n}`, do: () => greet(k) } }
@@ -419,7 +420,7 @@ function refreshMen() { men.length = 0; if (!menMesh) return; const add = (l) =>
 function others(dt, t) {
   for (const [id, a] of people) {
     const s = net.peers.get(id)?.s; if (!s) continue; a.actor.setLook((s.ad ? '★ ' : '') + (str(s.n, 16) || 'Guest'), num(s.c, 0, 7) | 0, num(s.d, 0, 5) | 0); a.actor.setPet(PETS[s.pt]?.k || ''); a.actor.setPetName(str(s.pn, 14)); if (s.bk !== a.bk) { a.bk = s.bk; build.set(id, unpackBlocks(s.bk)) } if (s.pe && s.pe !== a.pe) { a.pe = s.pe; a.actor.petHearts() } if (a.hi && s.n) { a.hi = false; hud.say('joined the city', a.actor.name, a.actor.color) } if (a.t0 !== s.t0) { a.t0 = s.t0; adoptClock(s.t0) }
-    if (Array.isArray(s.p) && s.p.length >= 9 && s.p.every(Number.isFinite)) a.track.push(s.p.map((v, i) => i < 2 ? clamp(v, -500, 500) : i === 2 ? clamp(v, -1, 60) : i === 4 ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, places.length) : v))
+    if (Array.isArray(s.p) && s.p.length >= 9 && s.p.every(Number.isFinite)) a.track.push(s.p.map((v, i) => i < 2 ? clamp(v, -500, 500) : i === 2 ? clamp(v, -1, 60) : i === 4 ? clamp(v, -12, 12) : i === 5 ? clamp(v | 0, 0, places.length * 2) : v))
     if (a.sm !== s.sm) { a.sm = s.sm; refreshMen() }
     const q = a.track.get(); if (!q) { a.actor.root.visible = false; a.first = false; continue } const fl = num(s.p[6], 0, 1023) | 0; q.frozen = !!(fl & 2); q.shovel = !!(fl & 4); q.aim = !!(fl & 8); q.sit = !!(fl & 16); q.wave = !!(fl & 32); q.hold = ['', 'cup', 'book', 'bag', 'laptop', 'rod', 'stick'][fl >> 6 & 7] || ''; q.emote = a.emote && a.emote.until > performance.now() && Math.abs(q.speed) < .6 ? a.emote.k : ''; q.wide = GEAR.shovel.val[num(s.w, 0, 2) | 0]
     // Their boots and shovel move the same snow here that they move on their screen.
@@ -487,7 +488,7 @@ let warned = 0, turn = 0
 // Where the arrow and the light point: the place you picked on the list, or the next step of the errand.
 function target() {
   if (way) { if (me.place === way.i || (!inn && Math.hypot(way.x - me.x, way.z - me.z) < 2.5)) way = null; else return inn ? exit() : { x: way.x, z: way.z } } const s = jobs.step; if (!s) return null
-  if (!s.place) return inn ? exit() : s; if (s.place !== me.place) { if (inn) return exit(); const p = places[s.place - 1]; return { x: p.x, z: p.z } } const id = s.list ? 'shelf:' + s.list.find(n => !s.got.includes(n)) : s.spot, q = inn.plan.spots.find(o => o.id === id); return { x: q.mx, y: q.my + .55, z: q.mz, spot: true }
+  if (!s.place) return inn ? exit() : s; if (s.place !== me.place) { if (inn) return exit(); const p = placeAt(s.place); return { x: p.x, z: p.z } } const id = s.list ? 'shelf:' + s.list.find(n => !s.got.includes(n)) : s.spot, q = inn.plan.spots.find(o => o.id === id); return { x: q.mx, y: q.my + .55, z: q.mz, spot: true }
 }
 const exit = () => { const q = inn.plan.spots.at(-1); return { x: q.mx, y: 2.5, z: q.mz - .3, spot: true, out: true } }
 let bowSaid = 0
@@ -500,7 +501,7 @@ function play(dt, now, t) {
   if (now > slowAt) { slowAt = now + 80; study(); reach(); tips(); audio.nature(!!inn, 1 - sky.night, sky.night, nature.near, sky.weather); audio.frame(!!inn, sky.weather, inn?.flames ? clamp(1.3 - Math.hypot(me.x - 5.7, me.z + .9) / 9, .2, 1) : inn ? 0 : Math.max(nature.fireNear, build.fireNear)); const e = me.seat ? seated() ? `E  ${F.phase === 'idle' ? 'Focus here' : 'Timer and music'}\nF  Stand up` : 'F  Stand up' : inn ? 'E  Use what is near\nF  Sit\nM  Map' : 'F  Sit\nM  Map', dist = !to || to.out ? 0 : Math.hypot(to.x - me.x, to.z - me.z)
     hud.frame({ warm: me.warm, feel: me.hot ? 'Cozy from your drink' : me.warm > .7 ? 'Cozy' : me.warm > .4 ? 'Comfy' : me.warm > .25 ? 'A bit chilly' : 'Chilly', weather: w.soon ? `Wind in ${w.soon} s` : w.name, cash: save.cash, where: inn ? inn.place.n : me.where.main, at: inn ? 'on ' + me.where.main : me.where.at ? 'at ' + me.where.at : '', prompt: near ? `${coarse ? '' : 'E  '}${near.say}` : '', keys: (building ? (coarse ? 'Place or Break on the right' : 'Click  Place\nRight click  Break\n1 to 9  Pick a block\nTab  All blocks\nCtrl+Z  Undo\nB  Stop building') : e + '\nI  Bag\nB  Build') + (save.snacks ? `\nQ  Eat (${save.snacks})` : ''), job: j, dist, chill: me.chill }); $('aim').style.opacity = inn ? 0 : input.aim || building ? 1 : .55; $('aim').style.transform = `scale(${1.25 - input.aim * .6})`; $('t-use').classList.toggle('on', !!near); $('t-eat').hidden = !save.snacks; document.body.classList.toggle('in', !!inn)
     // The map changes slowly, so it is drawn a few times a second and not at all while something covers it.
-    if (turn++ % 2 === 0) { const dots = [...people.values()].filter(a => a.s).map(a => { const p = places[a.s.place - 1] || a.s; return { x: p.x, z: p.z, c: a.actor.color } }), goal = inn ? null : to; map.mx = map.mz = undefined; map.draw($('mini'), ox, oz, me.yaw, 300, dots, goal); if ($('d-map').open) { map.mx = ox; map.mz = oz; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, goal) } } hud.caps[0].tick(.08) }
+    if (turn++ % 2 === 0) { const dots = [...people.values()].filter(a => a.s).map(a => { const p = placeAt(a.s.place) || a.s; return { x: p.x, z: p.z, c: a.actor.color } }), goal = inn ? null : to; map.mx = map.mz = undefined; map.draw($('mini'), ox, oz, me.yaw, 300, dots, goal); if ($('d-map').open) { map.mx = ox; map.mz = oz; map.draw($('bigmap'), 0, 0, me.yaw, 1010, dots, goal) } } hud.caps[0].tick(.08) }
   if (now > playersAt) { playersAt = now + 1000; shareTimer(); const today = save.focus.days[dayKey()] || 0, note = (g) => Array.isArray(g) && g[0] === 2 ? (g[1] ? `studying: ${str(g[1], 40)}` : 'studying') : g === 1 ? 'on a break' : '', l = [{ name: save.name, color: save.color, cash: Math.floor(save.cash), mins: today, me: true, note: note(F.phase === 'idle' ? 0 : F.phase === 'break' ? 1 : [2, save.goal]) }, ...[...people].map(([id, a]) => ({ name: a.actor.name, color: COLORS.indexOf(a.actor.color), cash: Math.floor(num(net.peers.get(id)?.s.k, 0, 1e9)), mins: num(net.peers.get(id)?.s.mt, 0, 1440) | 0, note: note(net.peers.get(id)?.s.g) }))].sort((a, b) => b.mins - a.mins || b.cash - a.cash).slice(0, 8); hud.players(l, net.full ? 'That city is full. Playing alone.' : net.online ? (people.size ? '' : `City code: ${net.code}`) : net.mode === 'solo' ? 'Playing alone' : net.mode === 'connecting' ? 'Connecting' : 'Reconnecting'); if ((saves = (saves + 1) % 8) === 0) store.set(save) }
 }
 let saves = 0
@@ -980,3 +981,13 @@ function wish() {
 // In the pet shop: say hello to the animals in their pens.
 const HELLO = { cat: ['The cat stretches and purrs at you.', 'The cat bumps its head against your hand.'], fox: ['The fox tilts its head, then yips.', 'The fox wags its big tail.'], bunny: ['The bunny wiggles its nose and hops over.', 'The bunny flops down, very relaxed.'] }
 function greet(k) { const l = HELLO[k]; audio.pop(k === 'fox' ? 1300 : k === 'cat' ? 900 : 1800, 2, .08, .12); me.warm = Math.min(1, me.warm + .08); hud.say(l[Math.random() * l.length | 0] + (save.pets?.includes(k) ? '' : ' You can adopt one at the counter.')) }
+// Upstairs. Cafés and the library and bookshop have a loft up a spiral stair. Upstairs counts as a place of its own, numbered after
+// all the doors, so people see only who is on their floor.
+const floors = new Map()
+function upstairs(p) { let u = floors.get(p); if (!u) floors.set(p, u = { ...p, i: places.length + p.i, floor: 1, base: p }); return u }
+function placeAt(i) { return i > places.length ? places[i - places.length - 1] : places[i - 1] }
+async function stairs(up) {
+  if (busy || !inn) return; busy = true; audio.pop(420, 3, .09, .1); const base = inn.place.base || inn.place, p = up ? upstairs(base) : base; try {
+    await fade(true); const r = room(p); r.enter(); me.place = p.i; me.seat = null; const [x, z, yaw] = up ? r.plan.arrive : r.plan.foot; me.x = x; me.z = z; me.y = 0; me.hop = 0; me.vx = me.vz = 0; me.yaw = cam.yaw = yaw; cam.pitch = .12; inn = r; r.scene.add(marks); me.actor.moveTo(r.scene, indoorBody, indoor); r.update(Date.now() / 1000, U.uSky.value, calm); look(.016, 0); post.rush = true; await post.warm(r.scene); post.scene = r.scene; p.room = r; cam.pos.set(0, -99, 0)
+  } finally { post.rush = busy = false; last = performance.now(); fade(false) } hud.big(up ? 'Upstairs' : base.n, up ? 'Quiet tables, sofas and window seats' : KINDS[base.kind].what)
+}
