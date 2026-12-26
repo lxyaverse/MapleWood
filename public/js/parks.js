@@ -74,7 +74,7 @@ export function planParks(city) {
     const wet = (x, z) => river && (inside(river.p, x, z) || inside(river.p, x, z - 3) || inside(river.p, x, z + 3)), u = hash
     for (let i = 0; i < 3800; i++) { const cx = (u(i * 8 + 1) - .5) * 1000, cz = (u(i * 8 + 2) - .5) * 1000, c = Math.floor(u(i * 8 + 3) * 6), n = 4 + Math.floor(u(i * 8 + 4) * 7)
       if (!open(cx, cz, 1) || wet(cx, cz) || out.blocks(cx, cz) || out.fires.some(f => Math.abs(f.x - cx) + Math.abs(f.z - cz) < 8) || taken(cx, cz, 2)) continue
-      for (let j = 0; j < n; j++) { const x = cx + (u(i * 64 + j * 4 + 9001) - .5) * 3.4, z = cz + (u(i * 64 + j * 4 + 9002) - .5) * 3.4; if (open(x, z, .3) && !trunk(x, z)) out.flowers.push({ x, z, c, s: 1.6 + u(i * 64 + j * 4 + 9003) * .8, yaw: u(i * 64 + j * 4 + 9004) * 6.28 }) } } }
+      for (let j = 0; j < n; j++) { const x = cx + (u(i * 64 + j * 4 + 9001) - .5) * 3.4, z = cz + (u(i * 64 + j * 4 + 9002) - .5) * 3.4; if (open(x, z, .3) && !trunk(x, z)) out.flowers.push({ x, z, c, s: 1.35 + u(i * 64 + j * 4 + 9003) * .6, yaw: u(i * 64 + j * 4 + 9004) * 6.28 }) } } }
   return out
 }
 
