@@ -115,6 +115,11 @@ export const HELD = {
   // A kite string on a spool. The kite itself flies apart, on the string.
   kite: () => new Kit().box(.16, .08, .08, '#c9a24a', 0, -.6, -.04).box(.18, .03, .1, '#8a5a34', 0, -.6, -.04).build(),
   stick: () => new Kit().cyl(.014, .014, 1.05, '#8a5a34', 0, -.95, 0).box(.03, .05, .03, '#5f3d22', .02, -.62, 0).build(),
+  // An acoustic guitar, lying across the lap: the body on the right, the neck reaching left. Its face looks out, towards -z.
+  guitar: () => new Kit().box(.3, .36, .1, '#c98a4a', .17, 0, 0).box(.22, .27, .1, '#c98a4a', -.02, 0, 0).box(.31, .37, .02, '#7a4a26', .17, 0, .055).box(.23, .28, .02, '#7a4a26', -.02, 0, .055)
+    .box(.09, .09, .012, '#2b1a10', .05, 0, -.054).box(.035, .13, .016, '#3a2418', .23, 0, -.056).box(.46, .06, .05, '#7a4e2e', -.35, 0, -.005).box(.46, .052, .014, '#2b1d14', -.35, 0, -.035)
+    .box(.12, .08, .04, '#5f3d22', -.63, 0, -.004).box(.025, .025, .03, '#d8c39a', -.6, .05, 0).box(.025, .025, .03, '#d8c39a', -.66, .05, 0).box(.025, .025, .03, '#d8c39a', -.6, -.05, 0).box(.025, .025, .03, '#d8c39a', -.66, -.05, 0)
+    .box(.8, .006, .006, '#efe6d0', -.2, .013, -.046).box(.8, .006, .006, '#efe6d0', -.2, -.013, -.046).build(),
   book: () => new Kit().box(.2, .28, .04, '#8c3f2c', 0, -.56, -.1, -.9).box(.18, .26, .03, '#efe6d3', 0, -.545, -.115, -.9).build(),
 }
 // One mesh per pedestrian for the crowd; the legs swing in the vertex shader.

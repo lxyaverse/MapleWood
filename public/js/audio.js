@@ -34,6 +34,20 @@ export class Audio {
   }
   pop(f, q, t, g, type = 'bandpass') { if (!this.c) return; const c = this.c, s = c.createBufferSource(); s.buffer = this.noise; const l = c.createBiquadFilter(); l.type = type; l.frequency.value = f; l.Q.value = q; const a = c.createGain(); a.gain.setValueAtTime(g, c.currentTime); a.gain.exponentialRampToValueAtTime(.0001, c.currentTime + t); s.connect(l); l.connect(a); a.connect(this.out); s.start(0, Math.random()); s.stop(c.currentTime + t) }
   tone(f, t, g, at = 0, type = 'sine', to = this.out, soft = .006) { if (!this.c) return; const c = this.c, n = Math.max(c.currentTime, at), o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.value = f; a.gain.setValueAtTime(.0001, n); a.gain.linearRampToValueAtTime(g, n + soft); a.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(a); a.connect(to); o.start(n); o.stop(n + t + .05) }
+  // A plucked guitar string (Karplus-Strong): a short burst of soft noise goes round a delay line one period long, and each time
+  // round it is averaged with its neighbour, so the high overtones die first, the way a real string rings out. One buffer per note.
+  pluck(f, at = 0, g = .07, to = this.out) {
+    if (!this.c) return; const c = this.c, key = Math.round(f * 4); let b = (this.strings ||= new Map()).get(key)
+    if (!b) {
+      const sr = c.sampleRate, n = Math.floor(sr * 2.6), d = new Float32Array(n), p = Math.max(2, Math.round(sr / f - .5)); let r = key * 2654435761 >>> 0
+      for (let i = 0; i < p; i++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; d[i] = r / 2147483648 - 1 }
+      for (let k = 0; k < 2; k++) for (let i = p - 1; i > 0; i--) d[i] = (d[i] + d[i - 1]) * .5
+      const keep = f < 160 ? .9985 : f < 320 ? .997 : .995; for (let i = p; i < n; i++) d[i] = (d[i - p] + d[i - p + 1]) * .5 * keep
+      for (let i = n - 2400; i < n; i++) d[i] *= (n - i) / 2400
+      b = c.createBuffer(1, n, sr); b.copyToChannel(d, 0); this.strings.set(key, b)
+    }
+    const s = c.createBufferSource(), a = c.createGain(), n = Math.max(c.currentTime, at); s.buffer = b; a.gain.value = g; s.connect(a); a.connect(to); s.start(n)
+  }
   // A duck on the river: two short, nasal calls.
   quack(v = 1) { if (!this.c) return; const c = this.c, t0 = c.currentTime, n = 1 + (Math.random() < .6 ? 1 : 0) + (Math.random() < .3 ? 1 : 0); for (let i = 0; i < n; i++) { const t = t0 + i * .2, o = c.createOscillator(), f = c.createBiquadFilter(), a = c.createGain(), p = 430 + Math.random() * 60; o.type = 'sawtooth'; o.frequency.setValueAtTime(p, t); o.frequency.exponentialRampToValueAtTime(p * .72, t + .13); f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 2.2; a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(.05 * v, t + .015); a.gain.exponentialRampToValueAtTime(.0001, t + .15); o.connect(f).connect(a).connect(this.out); o.start(t); o.stop(t + .17) } }
   step() { this.pop(1100 + Math.random() * 500, 1.1, .1, .09) } whoosh() { this.pop(900, .7, .22, .16) } splat(g = .3) { this.pop(620, .8, .16, g, 'lowpass') } thud(v) { this.pop(170, .8, .3, clamp(v / 14, .05, .8), 'lowpass') }
