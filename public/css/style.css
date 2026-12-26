@@ -156,3 +156,17 @@ body.scoping #scope { display: block }
 #ad-to { flex: 1; min-width: 180px; padding: 6px; font: inherit }
 #map-admin { margin: 4px 0 0; font-size: 13px; opacity: .8 }
 body.admin #bigmap { cursor: crosshair }
+/* The first screen: a dark veil between camera shots, what you can do, and how many people are here now. */
+#cine{position:fixed;inset:0;background:#120d0a;opacity:0;pointer-events:none;z-index:4}
+#feats{list-style:none;margin:-6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+#feats li{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(233,145,62,.16);color:#f4c58f;box-shadow:inset 0 0 0 1px rgba(233,145,62,.35)}
+#live{margin:0 0 -8px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:#bfe8b0}
+#live i{width:9px;height:9px;border-radius:50%;background:#6fd36a;box-shadow:0 0 0 0 rgba(111,211,106,.6);animation:live 2s infinite}
+@keyframes live{70%{box-shadow:0 0 0 8px rgba(111,211,106,0)}100%{box-shadow:0 0 0 0 rgba(111,211,106,0)}}
+@media(prefers-reduced-motion:reduce){#live i{animation:none}}
+/* On a wide screen the card sits on the left, so the forest shows beside it. */
+@media(min-width:1180px){
+  #start{align-items:flex-start;padding-left:max(48px,6vw);background:linear-gradient(90deg,rgba(27,20,16,.5),transparent 50%),linear-gradient(transparent 35%,rgba(27,20,16,.45))}
+  #start h1{text-align:left;margin-bottom:40px}#logo{margin:0 0 18px}
+  #card{width:min(580px,100%)}#credit{text-align:left;max-width:580px}#start>#links{justify-content:flex-start}
+}

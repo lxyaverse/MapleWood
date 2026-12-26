@@ -38,7 +38,9 @@ export class Wild {
   // A spot over grass r0 to r1 m from you, or null.
   air(px, pz, r0, r1) { for (let i = 0; i < 20; i++) { const r = r0 + Math.random() * (r1 - r0), an = Math.random() * 6.283, x = px + Math.cos(an) * r, z = pz + Math.sin(an) * r; if (this.dry(x, z)) return [x, z] } return null }
   // The nearest flower block within 9 m with open air above it.
-  flower(x, z) { let best = null, bd = 9; for (const list of this.build.owners.values()) for (const b of list) if (FLOWER.has(b[3])) { const d = Math.hypot(b[0] + .5 - x, b[2] + .5 - z); if (d < bd && !this.build.at(b[0], b[1] + 1, b[2])) { bd = d; best = b } } return best }
+  flower(x, z) { let best = null, bd = 9; for (const list of this.build.owners.values()) for (const b of list) if (FLOWER.has(b[3])) { const d = Math.hypot(b[0] + .5 - x, b[2] + .5 - z); if (d < bd && !this.build.at(b[0], b[1] + 1, b[2])) { bd = d; best = b } }
+    // Wildflowers too: the butterfly lands on top of the head.
+    let wf = null; for (const f of this.meadow || []) if (Math.abs(f.x - x) < bd && Math.abs(f.z - z) < bd) { const d = Math.hypot(f.x - x, f.z - z); if (d < bd) { bd = d; wf = f } } return wf ? [wf.x - .5, .06 + .38 * wf.s + .02 - .74, wf.z - .5, 0] : best }
   base(x, z) { return Math.max(this.ground(x, z), this.build.floor(x, z, 60, .1)) }
   flutter(dt, me, day) {
     for (const f of this.flies) {

@@ -54,11 +54,14 @@
 <canvas id="view" tabindex="-1" aria-label="The city. Use the keyboard to walk."></canvas>
 <div id="chill" aria-hidden="true"></div><div id="fade" aria-hidden="true"></div>
 
+<div id="cine" aria-hidden="true"></div>
 <main id="start">
   <div><claude-people></claude-people><claude-share></claude-share></div>
   <h1><img id="logo" src="icons/icon-128.png" alt="" width="128" height="128">Maplewood</h1>
   <form id="card">
-    <p id="lede">A calm study town in a golden autumn forest of maples and cherry blossoms. Study in a café or the library, take your breaks on the forest paths and by the river, build with blocks and grow a garden while you focus. Bring your friends.</p>
+    <p id="live" hidden><i aria-hidden="true"></i><span></span></p>
+    <p id="lede">A calm study town in a golden autumn forest of maples and cherry blossoms. Study in a cozy café or the library, take your breaks by the river, and bring your friends.</p>
+    <ul id="feats" aria-label="What you can do"><li>Focus timer</li><li>Cafés and a library</li><li>Pets</li><li>Kites</li><li>Campfires</li><li>Stargazing</li><li>Northern lights</li><li>Build with blocks</li></ul>
     <div id="who" hidden><img id="who-pic" alt="" width="40" height="40"><span>Signed in with <span id="who-via">Discord</span> as <b id="who-name"></b></span><button type="button" id="signout">Sign out</button></div>
     <div class="row">
       <label for="name">Your name<input id="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Leaf walker"></label>

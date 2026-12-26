@@ -88,7 +88,7 @@ $('city-new').onclick = () => {
 const pickedCity = () => { const c = cityOf($('code').value) || 'welcome'; for (const b of $('city-list').children) b.setAttribute('aria-pressed', b.dataset.code === c) }
 const openCities = async () => {
   if (playing || document.hidden) return; const r = await fetch('/cities', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (!Array.isArray(r?.cities) || playing) return
-  cityBoss = r.admin === true; openNow = r.cities.filter(c => c && typeof c.code === 'string' && cityOf(c.code) === c.code).slice(0, 12); if ($('d-cities').open) cityDialog()
+  cityBoss = r.admin === true; { const n = r.cities.reduce((s, c) => s + (c?.here > 0 ? c.here : 0), 0); $('live').hidden = !n; $('live').lastChild.textContent = n === 1 ? '1 person in Maplewood right now' : `${n} people in Maplewood right now` } openNow = r.cities.filter(c => c && typeof c.code === 'string' && cityOf(c.code) === c.code).slice(0, 12); if ($('d-cities').open) cityDialog()
   // The buttons: cities with people in them, then your own latest few.
   const yours = save.cities.filter(x => !openNow.some(o => o.code === x.c)).slice(0, 3).map(x => ({ code: x.c, here: 0, yours: true }))
   $('city-list').replaceChildren(...[...openNow, ...yours].map(c => {
@@ -139,7 +139,7 @@ async function boot() {
   // Traffic keeps the streets down to a dusting; the pavements are for you.
   for (const g of city.segs) wearSeg(g)
   U.tNoise.value = noiseTexture(baked.noise); U.tSnow.value = tSnow = snowTexture(snow); U.tMask.value = maskTexture(city); survive(renderer, again); const signs = await sheets; status('Switching on the lights'); await breathe()
-  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); wild = new Wild(scene, city, (x, z) => snow.ground(x, z), build); wild.onquack = (v) => { if (!inn) audio.quack(v) }; sky.onshoot = shootingStar; sky.onaurora = () => { if (!inn) hud.say('The northern lights are out. Look up!') }; build.ondoor = (x, y, z, open) => { const d = Math.hypot(x - me.x, z - me.z); if (inn || d > 14) return; const v = 1 - d / 14; if (open) { audio.pop(420, 6, .32, .1 * v, 'bandpass'); audio.pop(260, 3, .2, .06 * v, 'bandpass') } else audio.pop(170, 1, .14, .22 * v, 'lowpass') }; petFloor.scene = scene; petFloor.f = (x, z, y) => build.count ? Math.max(0, build.floor(x, z, y + .1, .12)) : 0; U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
+  const light = new LightMap(); props = makeProps(scene, city, light, quality, signs); nature.addFires(props.park.fires || []); build = new Builds(scene); wild = new Wild(scene, city, (x, z) => snow.ground(x, z), build); wild.meadow = props.park.flowers; wild.onquack = (v) => { if (!inn) audio.quack(v) }; sky.onshoot = shootingStar; sky.onaurora = () => { if (!inn) hud.say('The northern lights are out. Look up!') }; build.ondoor = (x, y, z, open) => { const d = Math.hypot(x - me.x, z - me.z); if (inn || d > 14) return; const v = 1 - d / 14; if (open) { audio.pop(420, 6, .32, .1 * v, 'bandpass'); audio.pop(260, 3, .2, .06 * v, 'bandpass') } else audio.pop(170, 1, .14, .22 * v, 'lowpass') }; petFloor.scene = scene; petFloor.f = (x, z, y) => build.count ? Math.max(0, build.floor(x, z, y + .1, .12)) : 0; U.tLight.value = light.texture(); lanterns(light); await breathe(); traffic = new Traffic(scene, city); shadeAll(scene); places = props.places; for (const p of props.paths) snow.wear(...p.p, ...p.q, 1.7, 26); for (const p of places) snow.wear(p.wx, p.wz, p.wx + p.nx * 4, p.wz + p.nz * 4, 1.5, 12); await breathe()
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.blocks = build; map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get wild() { return wild }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onkept = kept; net.onadmin = (m) => { if (m.clear) { const n = myBlocks.length; clearBuilds(); hud.big('Builds cleared', `An admin took away your ${n} ${n === 1 ? 'block' : 'blocks'} in this city.`); return } if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
 net.onstatus = () => { playersAt = 0; if (net.closedCity === 4004 && !net.toldClosed) { net.toldClosed = true; hud.big('City closed', 'An admin closed this city. Leave and pick another one.') } if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; $('map-admin').hidden = !net.admin; document.body.classList.toggle('admin', !!net.admin); if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
@@ -450,7 +450,7 @@ function publish(now) {
 // ---- Camera --------------------------------------------------------------------------------------------------
 const T = new THREE.Vector3(), W = new THREE.Vector3()
 function look(dt, t) {
-  if (!playing) { const a = calm ? .5 : t * .018, z = 214 - (calm ? 40 : (t * 3.2) % 330); camera.position.set(-11 + Math.sin(a * 3) * 5, 7.5 + Math.sin(a * 2) * 2, z); camera.lookAt(-11 + Math.sin(a) * 9, 17, z - 90); cam.pos.copy(camera.position); return }
+  if (!playing) { cine(t); return } if (cineOn) { cineOn = false; $('cine').style.opacity = 0 }
   if (me.scope) return scopeLook(dt)
   if (building && !inn) return eyes(dt)
   const aim = input.aim > 0, sit = !!me.seat, dist = inn ? sit ? 3.1 : 3.9 : aim ? 3.3 : 5, h = sit ? 1.05 : inn ? 1.55 : 1.75, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), side = aim ? .75 : inn ? .5 : .35, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); T.set(me.x, me.y + h, me.z)
@@ -1056,3 +1056,18 @@ async function jumpTo(x, z, label, into = null, up = false) {
 }
 // Weather sounds (rain and wind) on or off, kept between visits. The switch is in the radio (R).
 function weatherSound() { const on = save.weatherSound !== false; audio.setWeather(on); $('r-weather').textContent = `Weather sounds: ${on ? 'on' : 'off'}`; $('r-weather').classList.toggle('on', !on) }
+// The first screen: a slow tour of the prettiest spots, 22 seconds each, with a short fade between: the first campfire seen from over
+// the river, the front of a café, and high over the forest along the river. With reduced motion it holds still on the campfire.
+let cineOn = true
+function cine(t) {
+  const f = props.park.fires || [], cafe = places.find(p => p.kind === 'cafe'), shots = []
+  if (f[0]) shots.push((u) => { const a = Math.sin(u * .05) * .75; return [f[0].x + Math.sin(a) * 12.5, 4.3 + Math.sin(u * .07) * .5, f[0].z + Math.cos(a) * 12.5, f[0].x, 1.2, f[0].z - 2.5] })
+  if (cafe) shots.push((u) => { const s = (u - 11) * .4, rx = cafe.nz, rz = -cafe.nx; return [cafe.wx + cafe.nx * 17 + rx * s, 3 + u * .03, cafe.wz + cafe.nz * 17 + rz * s, cafe.wx + rx * s * .3, 2.8, cafe.wz + rz * s * .3] })
+  if (f[1]) shots.push((u) => [f[1].x - 34 + u * 1.2, 22 - u * .2, f[1].z + 30, f[1].x - 4 + u * 1.2, 3, f[1].z - 12])
+  if (!shots.length) return; cineOn = true
+  const len = 22, k = calm ? 0 : Math.floor(t / len) % shots.length, u = calm ? 6 : t % len, p = shots[k](u)
+  // On a wide screen the card covers the left, so aim a little left of what we are looking at: it lands in the open right half.
+  if (innerWidth >= 1180) { const dx = p[3] - p[0], dz = p[5] - p[2], d = Math.hypot(dx, dz) || 1, k = .32; p[3] += dz / d * d * k; p[5] -= dx / d * d * k }
+  camera.position.set(p[0], p[1], p[2]); camera.lookAt(p[3], p[4], p[5]); cam.pos.copy(camera.position)
+  $('cine').style.opacity = calm ? 0 : (1 - clamp(Math.min(u, len - u) / .9, 0, 1)).toFixed(3)
+}

@@ -12,8 +12,8 @@ const KEYS = [
   [.34, '#0b1124', '#2a3149', '#9db4e8', .62, '#42506f', '#2b3040', .8, 1, [-.4, .7, .5]],
   [.66, '#0b1124', '#2a3149', '#9db4e8', .62, '#42506f', '#2b3040', .8, 1, [.4, .7, .5]],
   [.76, '#4b5a86', '#d99f98', '#ffb7a0', 1.5, '#8a93b8', '#7d6d74', 1.0, .6, [.92, .2, .2]],
-  [.86, '#7f9cc4', '#dfe3e8', '#fff0dc', 2.6, '#b9c8de', '#a3a5ab', 1.25, .12, [.6, .6, .45]],
-  [.94, '#7f8fb2', '#e4c39c', '#ffd2a0', 2.9, '#b3b4c6', '#ab957f', 1.25, .18, [-.55, .5, .4]],
+  [.86, '#5f8ed0', '#d6e4ef', '#fff0dc', 2.6, '#b9c8de', '#a3a5ab', 1.25, .12, [.6, .6, .45]],
+  [.94, '#6a8cc6', '#e8c9a0', '#ffd2a0', 2.9, '#b3b4c6', '#ab957f', 1.25, .18, [-.55, .5, .4]],
   [1, '#6b7596', '#e3a870', '#ffb978', 3.1, '#a9a4b8', '#b48a66', 1.25, .32, [-.9, .3, .16]],
 ].map(k => k.map(v => typeof v === 'string' ? C(v) : v))
 
@@ -56,7 +56,7 @@ export class Sky {
           // By night the same square is a blocky moon with a few darker patches.
           vec2 mp = floor(vec2(dot(v, st), dot(v, sb)) * 100.); c = mix(c, vec3(.9, .91, .88) - step(.76, fract(sin(dot(mp, vec2(12.9, 78.2))) * 43758.5)) * .1, disk * smoothstep(.75, 1., night));
           vec2 p = floor(v.xz / (v.y + .22) * 7. + vec2(time * .02, 0.)) / 7.; float cl = textureLod(tNoise, p * .11, 0.).r * .65 + textureLod(tNoise, p * .31, 0.).g * .35;
-          c = mix(c, mix(low, sunC, .18) * 1.12 + .04, step(.56, cl) * smoothstep(.02, .3, y) * .7);
+          c = mix(c, mix(mix(low, sunC, .18) * 1.12 + .04, vec3(.97, .96, .94), .4 * (1. - night)), step(.56, cl) * smoothstep(.02, .3, y) * .7);
           float ph = (time - shoot.w) / 1.3; if (ph > 0. && ph < 1.) { vec2 a = vec2(atan(v.z, v.x), asin(clamp(v.y, -1., 1.))), dr = normalize(vec2(shoot.z, -.55)), ab = dr * .15, q = a - shoot.xy - dr * ph * .5 + ab; q.x = mod(q.x + 3.14159, 6.28318) - 3.14159; float ca = cos(a.y); q.x *= ca; ab.x *= ca; float tt = clamp(dot(q, ab) / dot(ab, ab), 0., 1.);
             c += vec3(1., .94, .82) * smoothstep(.003, .0, length(q - ab * tt)) * tt * tt * sin(ph * 3.14159) * 2. * smoothstep(.6, .9, night) * (1. - step(.56, cl) * .55); }
           c += step(.9975, fract(sin(dot(floor(v.xz / (v.y + .4) * 190.), vec2(12.9, 78.2))) * 43758.5)) * smoothstep(.8, 1., night) * smoothstep(.5, .35, cl) * y;

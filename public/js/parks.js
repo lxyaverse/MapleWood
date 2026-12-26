@@ -68,6 +68,13 @@ export function planParks(city) {
     for (const f of out.fires.slice(0, 3)) for (const r of [6.5, 9, 12]) for (const t of [0, .6, -.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3.14]) { const x = f.x + Math.cos(t) * r, z = f.z + Math.sin(t) * r; if (out.scopes.some(q => q.n === f.n)) break; if (open(x, z, 1.4) && !taken(x, z, 1.5) && !tree(x, z, 6)) { out.scopes.push({ x, z, yaw: Math.atan2(x - f.x, z - f.z), n: f.n }); out.keep.push([x - 1.2, z - 1.2, x + 1.2, z + 1.2]); break } }
   }
   out.blocks = (x, z) => out.keep.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)
+  // Wildflowers in the grass, in little clumps of one colour: never on a path, in or right by the river, at a fire or against a trunk.
+  out.flowers = []; { const cells = new Map(); for (let i = 0; i < td.length; i += 2) { const k = Math.floor(td[i] / 2) * 4096 + Math.floor(td[i + 1] / 2); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(td[i], td[i + 1]) }
+    const trunk = (x, z) => { const cx = Math.floor(x / 2), cz = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = cells.get((cx + a) * 4096 + cz + b); if (l) for (let i = 0; i < l.length; i += 2) if (Math.abs(l[i] - x) < .8 && Math.abs(l[i + 1] - z) < .8) return true } return false }
+    const wet = (x, z) => river && (inside(river.p, x, z) || inside(river.p, x, z - 3) || inside(river.p, x, z + 3)), u = hash
+    for (let i = 0; i < 3800; i++) { const cx = (u(i * 8 + 1) - .5) * 1000, cz = (u(i * 8 + 2) - .5) * 1000, c = Math.floor(u(i * 8 + 3) * 6), n = 4 + Math.floor(u(i * 8 + 4) * 7)
+      if (!open(cx, cz, 1) || wet(cx, cz) || out.blocks(cx, cz) || out.fires.some(f => Math.abs(f.x - cx) + Math.abs(f.z - cz) < 8) || taken(cx, cz, 2)) continue
+      for (let j = 0; j < n; j++) { const x = cx + (u(i * 64 + j * 4 + 9001) - .5) * 3.4, z = cz + (u(i * 64 + j * 4 + 9002) - .5) * 3.4; if (open(x, z, .3) && !trunk(x, z)) out.flowers.push({ x, z, c, s: 1.6 + u(i * 64 + j * 4 + 9003) * .8, yaw: u(i * 64 + j * 4 + 9004) * 6.28 }) } } }
   return out
 }
 
@@ -96,6 +103,10 @@ export function makeParks(scene, city, light, glow, park) {
   const list = park.lamps.map(l => [l.x, .1, l.z, 0]); instanced(scene, post, dress(std(), { cap: .9 }), list, { shadow: false, far: 220 })
   instanced(scene, new THREE.SphereGeometry(.21, 10, 7).translate(0, 3.66, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.35, 1) }), list, { shadow: false, far: 260 })
   for (const l of park.lamps) { S.circle(l.x, l.z, .12); glow.push([l.x, 3.66, l.z, '#ffd29a', 1.5]); light.add(l.x, l.z, 9, '#ffb469', .5) }
+  // Wildflowers: a stem with a leaf, and a head of four petals tinted per clump, gone a little way off.
+  if (park.flowers?.length) { const FC = ['#f4f1ea', '#f6d35b', '#b99be6', '#f29bbd', '#f08a4b', '#e2574c'], mat = dress(std({ roughness: .9 }), { cap: 0 })
+    instanced(scene, new Kit().box(.035, .32, .035, '#4f8a3a', 0, .16, 0).box(.11, .03, .05, '#5f9a44', .05, .11, 0).build(), mat, park.flowers.map(f => [f.x, .06, f.z, f.yaw, f.s]), { shadow: false, far: 110 })
+    instanced(scene, new Kit().box(.17, .045, .07, '#ffffff', 0, .34, 0).box(.07, .045, .17, '#ffffff', 0, .34, 0).box(.06, .055, .06, '#ffe28a', 0, .355, 0).build(), mat, park.flowers.map(f => Object.assign([f.x, .06, f.z, f.yaw, f.s], { p: FC[f.c] })), { shadow: false, far: 110, paint: true }) }
   if (park.bushes.length) { instanced(scene, new Kit().put(new THREE.SphereGeometry(.6, 9, 6), '#3c6a46', 0, .4, 0, 0, 0, 0, 1, .75, 1).build(), dress(std(), { cap: .7 }), park.bushes.map(b => [b.x, .1, b.z, b.s * 6, b.s]), { far: 200 }); for (const b of park.bushes) S.circle(b.x, b.z, .5 * b.s) }
   const r = park.rink; if (!r) return
   // The rink: white boards with a rail, open at both ends, and lights along the top.

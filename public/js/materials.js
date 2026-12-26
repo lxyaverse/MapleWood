@@ -87,7 +87,7 @@ function groundMaterial(near, uniforms) {
         vec3 grass = mix(vec3(.14, .32, .08), vec3(.24, .46, .12), n3.r) * (.85 + g8 * .3);
         float rip = step(.86, fract(h1(floor(vW.xz * 4.)) + uTime * .12)), flow = h1(floor(vec2(vW.x * 2. - uTime * .8, vW.z * 4.)));
         float sheen = smoothstep(.55, .95, h1(floor(vec2(vW.x * 1.5 - uTime * 1.1, vW.z * 6.))) * (.6 + .4 * sin(vW.x * .7 + uTime * 1.3)));
-        vec3 river = mix(vec3(.05, .2, .25), vec3(.09, .31, .36), flow) + vec3(.55, .75, .8) * rip * .4 + vec3(.8, .9, .85) * sheen * .22;
+        vec3 river = mix(vec3(.04, .19, .3), vec3(.08, .31, .43), flow) + vec3(.55, .75, .8) * rip * .4 + vec3(.8, .9, .85) * sheen * .22;
         vec3 col = mix(walk, grass, park); col = mix(col, vec3(.55, .68, .76), ice); col = mix(col, river, wat); col = mix(col, asphalt, road);
         // Snow on roads is grey-brown where it is thin or freshly thrown, and clean where it settled.
         float churn = road * (1. - smoothstep(20., 44., h)) + smoothstep(62., 130., h) * .55 * smoothstep(.25, .6, n1.r + (1. - mk.a) * .3);
@@ -107,7 +107,7 @@ function groundMaterial(near, uniforms) {
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float fr = pow(1. - max(dot(V, gN), 0.), 4.); vec3 cl = cityLight(vW);
-        totalEmissiveRadiance += diffuseColor.rgb * cl + (uSky * .5 + cl * .5) * fr * max(wet, ice * .7) * (1. - cov) + sparkle * (vec3(.5) + cl) + (uSky * .75 + cl * .9) * (pud * (.55 + fr * .6) + ring * .5);`)
+        totalEmissiveRadiance += diffuseColor.rgb * cl + (mix(uSky, vec3(.36, .58, .8), wat * .65) * (.5 - wat * .14) + cl * .5) * fr * max(wet, ice * .7) * (1. - cov) + sparkle * (vec3(.5) + cl) + (uSky * .75 + cl * .9) * (pud * (.55 + fr * .6) + ring * .5);`)
   }
   m.customProgramCacheKey = () => 'ground' + near; m.userData.first = near ? 2 : 3; return m
 }
