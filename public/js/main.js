@@ -120,7 +120,7 @@ $('signout').onclick = async () => { await fetch('/auth/logout', { method: 'POST
 let nature, game = null, renderer, post, scene, camera, city, snow, ground, sky, props, traffic, puffs, tSnow, hud, map, jobs, net = new Net(), audio = new Audio(), balls, menMesh, marks, beacon, places = [], inn = null, way = null
 const me = { x: 0, z: 0, y: 0, yaw: 0, speed: 0, place: 0, sx: 0, sz: 0, seat: null, warm: 1, hot: 0, quick: 0, hold: '', basket: [], chill: 0, frozen: 0, wave: 0, seq: 0, vx: 0, vz: 0, hop: 0, vy: 0 }
 const input = { keys: new Set(), look: 0, mx: 0, my: 0, stick: [0, 0], aim: 0, shovel: false }, cam = { yaw: 0, pitch: .24, pos: new THREE.Vector3(), at: new THREE.Vector3(), shake: 0, near: 1 }
-const people = new Map(), shots = [], men = []; let born = Date.now(), wearAt = 0, sendAt = 0, playersAt = 0, slowAt = 0, throwSeq = 0, throws = [], chatSeq = 0, hitSeq = 0, whereAt = 0, stepAt = 0, near = null, busy = false
+const people = new Map(), shots = [], men = []; let wishW = -99, wishUntil = 0, born = Date.now(), wearAt = 0, sendAt = 0, playersAt = 0, slowAt = 0, throwSeq = 0, throws = [], chatSeq = 0, hitSeq = 0, whereAt = 0, stepAt = 0, near = null, busy = false
 
 async function boot() {
   status('Loading the city'); const world = await loadWorld(n => status(`Loading the city, ${Math.round(n / 1024)} KB`)), data = world.d, sheets = signFont().then(() => drawSheets(data)); status('Raising the skyline'); await breathe()
@@ -234,6 +234,7 @@ function reach() {
   if (!inn) {
     if (me.seat) { near = me.hold === 'stick' ? { say: `Eat your marshmallow (${toastWord()})`, do: eatToast } : { say: F.phase === 'idle' ? 'Focus here' : 'Timer and music', do: studyMenu }; return }
     if (me.hold === 'stick') { near = { say: `Eat your marshmallow (${toastWord()})`, do: eatToast }; return }
+    if (performance.now() < wishUntil) { near = { say: 'Make a wish', do: wish }; return }
     if (fishing) { near = fishing.bite ? { say: 'Reel it in!', do: reel } : { say: 'Reel in your line', do: () => stopFishing('You reel in your line.') }; return }
     let d = 2.1; for (const p of places) { const e = Math.hypot(p.x - me.x, p.z - me.z); if (e < d) { d = e; near = { say: `Go into ${p.n}`, do: () => goIn(p) } } } if (near) return
     const pk = props.park; d = 1.6; for (const s of pk.stalls) { const e = Math.hypot(s.at.x - me.x, s.at.z - me.z); if (e < d) { d = e; near = { say: `${STALLS[s.k].n}: have a look`, do: () => stall(s) } } } if (near) return
@@ -491,6 +492,7 @@ const exit = () => { const q = inn.plan.spots.at(-1); return { x: q.mx, y: 2.5, 
 let bowSaid = 0
 function play(dt, now, t) {
   if (me.hold === 'stick') toastTick(dt)
+  { const sw = sky.u.shoot.value.w; if (sw !== wishW) { wishW = sw; if (!inn && sw > 0) { wishUntil = performance.now() + 6000 } } }
   errand(jobs.update(dt, me)); const j = jobs.job, w = sky.weather, to = target(); if (w.soon && !warned) { warned = 1; hud.say('Gusty wind coming. A good time to be indoors.') } if (w.name !== lastSky) { const sm = lastSky && !inn && ({ 'Light snow': 'Light snow is starting to fall.', 'Clear skies': 'The sky clears.', 'Cherry blossom shower': 'Cherry blossoms drift down.', 'Soft rain': 'A soft rain starts. A good time for a café.', 'Falling leaves': 'Maple leaves start to fall again.' })[w.name]; if (sm) hud.say(sm); lastSky = w.name } if (w.storm > .5) warned = 0; if (w.bow > .5 && !bowSaid && !inn && sky.night < .4) { bowSaid = 1; hud.say('A rainbow over the forest, away from the sun.') } else if (!w.bow) bowSaid = 0
   beacon.visible = !!to && !inn && Math.hypot(to.x - me.x, to.z - me.z) > 4; if (beacon.visible) { beacon.position.set(to.x, 0, to.z); beacon.material.uniforms.near.value = clamp((Math.hypot(to.x - camera.position.x, to.z - camera.position.z) - 6) / 40, .16, 1) } marks.visible = !!(inn && to); if (marks.visible) { marks.position.set(to.x, to.y + (calm ? 0 : Math.sin(t * 3) * .06), to.z); marks.rotation.y = t * 1.5 } if (props.star) props.star.rotation.y = t
   point(to); const ox = inn ? me.sx : me.x, oz = inn ? me.sz : me.z; if (now > whereAt) { whereAt = now + 300; me.where = city.where(ox, oz) }
@@ -924,7 +926,7 @@ function buildList(x, z) {
 }
 // A shooting star now and then on clear nights, somewhere in front of you.
 let wishAt = 0
-function shootingStar() { if (inn || !playing) return; save.wishes = (save.wishes || 0) + 1; audio.tone(2093, 1.1, .018); audio.tone(2794, 1.2, .012, (audio.c?.currentTime || 0) + .14); if (performance.now() > wishAt) { wishAt = performance.now() + 240e3; hud.say(save.wishes === 1 ? 'A shooting star! Make a wish.' : 'Another shooting star.') } }
+function shootingStar() { if (inn || !playing) return; save.wishes = (save.wishes || 0) + 1; audio.tone(2093, 1.1, .018); audio.tone(2794, 1.2, .012, (audio.c?.currentTime || 0) + .14); if (performance.now() > wishAt) { wishAt = performance.now() + 240e3; hud.say(save.wishes === 1 ? 'A shooting star! Press E to make a wish.' : 'Another shooting star. Press E to wish.') } }
 // How far the camera can back away from you before it would go into a block.
 function blockRay(o, x, y, z, max) { if (!build.count) return max; const d = blockRay.d ||= {}; d.x = x; d.y = y; d.z = z; const r = build.ray(o, d, max, true); return r && !r.ground ? Math.max(.3, r.t - .3) : max }
 // Gift boxes someone else put down open once a day each, for a dollar or three (up to $10 a day) or a cookie, and a kind note.
@@ -967,4 +969,10 @@ function eatToast() {
   const v = me.toast || 0, w = toastWord(v); me.hold = ''; me.toast = 0; audio.pop(520, 1, .12, .16); audio.pop(640, 1, .1, .12)
   const [say, warm] = w === 'golden' ? ['Golden all the way round. Perfect.', 1] : w === 'warming up' ? ['Warm and gooey.', .25] : w === 'getting dark' ? ['A bit dark, still sweet.', .3] : w === 'burnt' ? ['Charred black. You eat it anyway.', .15] : ['Soft and cold in the middle. Hold it over the fire a little longer next time.', .1]
   me.warm = Math.min(1, me.warm + warm); if (w === 'golden') { save.mallows = (save.mallows || 0) + 1; store.set(save); puffs.burst(me.x, 1.2, me.z, 8, 1.2, .2) } hud.say(say + (w === 'golden' && save.mallows % 5 === 0 ? ` That is ${save.mallows} perfect ones.` : ''))
+}
+// A shooting star gives you six seconds to make a wish. The first wish of the day brings a little luck.
+const WISHES = ['You wish for a calm week and work that goes well. The star winks out.', 'You wish for good friends to study with. Somewhere a door creaks open.', 'You wish to finish what you started. The night feels on your side.', 'You wish for a cosy winter. The fire somewhere crackles in reply.', 'You wish for one more quiet evening like this one.', 'You keep your wish to yourself. That is how they work.']
+function wish() {
+  wishUntil = 0; const d = dayKey(), lucky = save.wished !== d; if (audio.c) { const t0 = audio.c.currentTime; audio.tone(1568, .5, .05, t0); audio.tone(2093, .7, .04, t0 + .14) } puffs.burst(me.x, 2.2, me.z, 14, 2, .3)
+  if (lucky) { save.wished = d; earn(3); store.set(save) } hud.say(WISHES[Math.random() * WISHES.length | 0] + (lucky ? ' A little luck: $3.' : ''))
 }
