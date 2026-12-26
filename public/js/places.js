@@ -78,13 +78,14 @@ const PLANS = {
     // Light: four tables, the counter, the window bars, the fire (always seventh: it flickers) and one more table.
     return { w: 18, d: 13, h: 4, door: -7, wins: [[-5.6, 1, .95, 3.3], [1.6, 8.2, .95, 3.3]], back: [], items, seats, spots: [at('counter', -4.2, -3.45, -4.2, 1.5, -4.2), at('up', 5.4, -3.5, 5.4, 1.6, -5.1)], foot: [5.4, -3.3, Math.PI], staff: [[-4.2, -5.1, Math.PI], [-7.2, -5.1, Math.PI]], guests: 12, lamps: [[-4, 2.4, -1.2, 1], [2.4, 2.4, -1.2, 1], [-5.6, 2.4, 2.4, 1], [.8, 2.4, 2.4, 1], [-4.8, 2.6, -4.2, 1], [1.3, 2.7, 5.4, 1], [8.3, .7, -1.2, 1.5], [5.6, 2.4, 2.4, .9]] }
   },
-  // 14 by 11 m: the counter on the left at the back, three pens down the right wall with a cat, a fox and a bunny in them,
-  // pet food along the left wall and a table of toys in the middle.
+  // 18 by 13 m: the counter on the left at the back, pens along the back and down the right wall with a hedgehog, a red panda, a cat,
+  // a fox, a bunny and a dog in them, the owl on a perch by the window, pet food along the left wall and a table of toys in the middle.
   pets() {
-    const pen = (k, z) => item('pen', 5.4, z, 2.8, 2.7, .62, { pet: k }), items = [item('counter', -4, -3.6, 6, .8, 1.05), item('half', -.9, -4.75, .2, 1.5, 1.05), pen('cat', -3.85), pen('fox', -.85), pen('bunny', 2.15), item('petshelf', -6.6, .8, .7, 4.2, 1.9), item('toys', 0, .9, 1.7, 1, .78), item('plant', -6.4, 4.8, .7, .7, 1.4, { round: true })]
-    return { w: 14, d: 11, h: 3.8, door: -4.5, wins: [[-2.6, 3.4, .95, 3]], back: [], items, seats: [], guests: 0, staff: [[-4, -4.65, Math.PI]],
-      spots: [at('counter', -4, -2.85, -4, 1.5, -3.6), ...['cat', 'fox', 'bunny'].map((k, i) => at('pen:' + k, 3.45, -3.85 + i * 3, 5.2, 1.2, -3.85 + i * 3))],
-      lamps: [[-4, 3.2, -3.6, .9], [0, 3.2, -1.2, 1], [0, 3.2, 2.6, 1], [5.4, 3.2, -3.85, .8], [5.4, 3.2, -.85, .8], [5.4, 3.2, 2.15, .8]] }
+    const back = [['hedgehog', .6], ['redpanda', 3.5]], side = [['cat', -5.15], ['fox', -2.35], ['bunny', .45], ['dog', 3.25]]
+    const items = [item('counter', -5.5, -4.6, 6, .8, 1.05), item('half', -2.4, -5.75, .2, 1.5, 1.05), ...back.map(([k, x]) => item('pen', x, -5.15, 2.8, 2.7, .62, { pet: k, back: true })), ...side.map(([k, z]) => item('pen', 7.6, z, 2.8, 2.7, .62, { pet: k })), item('perch', -1.6, 4.9, .7, .7, 1.6, { round: true }), item('petshelf', -8.6, .8, .7, 4.2, 1.9), item('toys', 1.6, .6, 1.7, 1, .78), item('plant', -8.4, 5.8, .7, .7, 1.4, { round: true }), item('plant', 4.9, -6, .6, .6, 1.3, { round: true })]
+    return { w: 18, d: 13, h: 3.8, door: -6, wins: [[-4.6, 4.2, .95, 3]], back: [], items, seats: [], guests: 0, staff: [[-5.5, -5.6, Math.PI]],
+      spots: [at('counter', -5.5, -3.75, -5.5, 1.5, -4.6), ...back.map(([k, x]) => at('pen:' + k, x, -3.35, x, 1.2, -5.15)), ...side.map(([k, z]) => at('pen:' + k, 5.8, z, 7.4, 1.2, z)), at('pen:owl', -1.6, 4, -1.6, 2.1, 4.9)],
+      lamps: [[-5.5, 3.2, -4.6, .9], [0, 3.2, -.4, 1], [1, 3.2, 3.4, 1], [2, 3.2, -5.1, .8], [7.6, 3.2, -3.75, .8], [7.6, 3.2, 1.85, .8], [-1.6, 3.2, 4.6, .8], [-7.4, 3.2, .8, .8]] }
   },
   books() {
     const items = [item('desk', -5.6, 4.7, 3.6, .9, 1.08), item('globe', 4.6, 5.2, .9, .9, 1.25, { round: true }), item('cards', 8, 5.6, 2.6, .6, 1.3), item('xmas', 0, -7.1, .9, .9, 2.8, { round: true }), item('spiral', 9.45, 4.05, 2, 2, 6.8, { round: true })], seats = [], spots = [at('desk', -5.6, 3.9, -5.6, 1.5, 4.7), at('up', 8, 4.05, 9.45, 1.6, 4.05)]

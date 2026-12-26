@@ -99,7 +99,7 @@ export class Actor {
     u.idle = go ? 0 : (u.idle || 0) + dt; const rest = s.sit && u.idle > 1.5; u.lie = (u.lie || 0) + ((rest ? 1 : 0) - (u.lie || 0)) * Math.min(1, dt * 3); p.scale.set(1.7, 1.7 * (1 - u.lie * .4), 1.7 * (1 + u.lie * .12)); if (!go && !rest && u.idle > 2) p.rotation.y += Math.sin(u.idle * .9) * dt * .6;
     const mu = this.music; if (mu?.parent) { mu.userData.t -= dt; mu.position.y = 2.5 + (2.4 - mu.userData.t) * .3; mu.material.opacity = Math.min(1, mu.userData.t); if (mu.userData.t <= 0) mu.removeFromParent() }
     const h = this.hearts; if (h?.parent) { h.userData.t -= dt; h.position.y = .7 + (1.6 - h.userData.t) * .25; h.material.opacity = Math.min(1, h.userData.t); if (h.userData.t <= 0) h.removeFromParent() }
-    u.hop += go ? dt * (this.petKind === 'bunny' ? 9 : 14) : 0; p.position.y = (petFloor.f && this.scene === petFloor.scene ? petFloor.f(p.position.x, p.position.z, s.y) : s.y > .3 && !s.sit ? s.y : 0) + (go ? Math.abs(Math.sin(u.hop)) * (this.petKind === 'bunny' ? .14 : .04) : 0)
+    const kd = this.petKind, owl = kd === 'owl'; u.hop += go ? dt * (kd === 'bunny' ? 9 : kd === 'hedgehog' ? 20 : 14) : owl ? dt * 3 : 0; p.position.y = (petFloor.f && this.scene === petFloor.scene ? petFloor.f(p.position.x, p.position.z, s.y) : s.y > .3 && !s.sit ? s.y : 0) + (owl ? (s.sit ? .5 : 1.3) + Math.sin(u.hop) * .07 : go ? Math.abs(Math.sin(u.hop)) * (kd === 'bunny' ? .14 : kd === 'dog' ? .07 : kd === 'hedgehog' ? .015 : .04) : 0)
   }
   remove() { this.pet?.removeFromParent(); this.scene.remove(this.root); this.body.skeleton.dispose(); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose() } }
 }

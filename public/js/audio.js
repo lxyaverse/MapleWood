@@ -11,12 +11,14 @@ export class Audio {
   }
   set(v, a, k = .12) { v.setTargetAtTime(a, this.c.currentTime, k) }
   mute(m) { this.muted = m; if (this.c) this.set(this.out.gain, m ? 0 : .8, .05) }
+  // Rain and wind can be turned off on their own; the music, the fire and the birds stay.
+  setWeather(on) { this.weatherOn = on }
   setMusic(on) { this.music = on; if (this.c) this.set(this.radio.gain, on ? .5 : 0, .3) }
   // The wind stays outside; a fireplace crackles; the radio sounds closer in a small room.
   frame(inside, w, fire = 0) {
-    if (!this.c) return; const m = inside ? .16 : 1; this.set(this.wind.g.gain, (.02 + w.storm * .17) * m, .4); this.wind.l.frequency.value = (330 + Math.sin(performance.now() / 1700) * 120 + w.storm * 260) * (inside ? .6 : 1)
+    if (!this.c) return; const m = inside ? .16 : 1, sky = this.weatherOn === false ? 0 : 1; this.set(this.wind.g.gain, (.02 + w.storm * .17) * m * sky, .4); this.wind.l.frequency.value = (330 + Math.sin(performance.now() / 1700) * 120 + w.storm * 260) * (inside ? .6 : 1)
     // Rain: a soft hiss and a low hush, heard through the windows when you are inside, and a drip now and then close by.
-    const r = w.rain || 0; this.set(this.rain.g.gain, r * (inside ? .035 : .11), 1.2); this.set(this.rainLow.g.gain, r * (inside ? .06 : .08), 1.2); this.rain.l.frequency.value = inside ? 700 : 1500; if (r > .3 && !inside && Math.random() < .08) this.pop(2200 + Math.random() * 3200, 5, .02, r * .05)
+    const r = (w.rain || 0) * sky; this.set(this.rain.g.gain, r * (inside ? .035 : .11), 1.2); this.set(this.rainLow.g.gain, r * (inside ? .06 : .08), 1.2); this.rain.l.frequency.value = inside ? 700 : 1500; if (r > .3 && !inside && Math.random() < .08) this.pop(2200 + Math.random() * 3200, 5, .02, r * .05)
     this.set(this.fire.g.gain, fire * .03, .3); if (fire > .1 && Math.random() < .5) this.pop(1500 + Math.random() * 2500, 3, .04, fire * .12); if (this.music !== false) this.play()
   }
   // The forest around you: the brook near the river, birds by day, crickets at night. Called every frame.

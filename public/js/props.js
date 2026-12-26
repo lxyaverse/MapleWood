@@ -130,22 +130,14 @@ export function fir(k = new Kit(), h = 2.3, x = 0, z = 0) {
 }
 const fairy = (glow, x, z, h, s, n, k = 0) => { for (let i = 0; i < n; i++) { const t = i / n, a = i * 2.4 + k, r = (.66 - t * .52) * s; glow.push([x + Math.cos(a) * r, (.7 + t * 1.55) * s, z + Math.sin(a) * r, BULBS[(i + k) % 5], .3]) } }
 function christmas(scene, city, glow, lamps, out) {
-  const wire = [], pts = (a, b, n, sag, col, size = .46) => { let was = null; for (let i = 0; i <= n; i++) { const t = i / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag(t), a[2] + (b[2] - a[2]) * t]; if (was) wire.push(...was, ...p); was = p; if (i && i < n) glow.push([...p, col(i), size]) } }
-  // Across every side street, every 32 metres, between the crossings.
-  for (const s of city.streets) { if (s.ax || s.w > 12 || s.n === 'Broadway') continue; for (let a = -476, j = 0; a < 480; a += 32, j++) {
-    if (s.cuts.some(c => Math.abs(c.v - a) < c.o.w / 2 + 9)) continue; const [x, z] = city.at(s, a), o = s.w / 2 + 2.1, h = hash(j * 13 + Math.round(a)); if (city.kindAt(x, z) !== K.ROAD) continue
-    const kind = h < .5 ? (i) => BULBS[i % 5] : h < .75 ? (i) => i % 2 ? '#ff4a3a' : '#4fd27a' : () => '#ffe2a8'; pts([x, 6.7, z - o], [x, 6.7, z + o], Math.round(o * 2 / .55), t => 4 * t * (1 - t) * 1.1, kind) } }
-  // Along the front of every shop with a sign: two swags of lights above it.
-  for (const s of city.shops) { const yaw = Math.atan2(s.nx, s.nz), rx = Math.cos(yaw), rz = -Math.sin(yaw), x = s.wx + s.nx * .2, z = s.wz + s.nz * .2, h = hash(Math.round(s.wx * 7 + s.wz)); const col = h < .6 ? (i) => BULBS[i % 5] : () => '#ffe2a8'
-    pts([x - rx * 2.3, 4.85, z - rz * 2.3], [x + rx * 2.3, 4.85, z + rz * 2.3], 14, t => Math.abs(Math.sin(t * Math.PI * 2)) * .28, col, .36) }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); const w = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#1d201d' })); w.matrixAutoUpdate = false; w.frustumCulled = false; scene.add(w)
+  // No strings of lights across the streets or along the shop fronts any more: they looked like wires hanging everywhere.
   // Wreaths: on each lamp post, facing the road, and on the glass of each door you can open.
   const mat = dress(std({ roughness: .85 }), { cap: .5 }), doorList = out.places.map(p => [p.wx + p.nx * .06, .1, p.wz + p.nz * .06, Math.atan2(p.nx, p.nz)])
   instanced(scene, city.d.calm ? wreath(new Kit(), 0, 1.9, -.12, .22, -1).build() : wreath(new Kit(), 0, 4.5, -.17, .34, -1).build(), mat, lamps, { shadow: false, far: 150 }); instanced(scene, wreath(new Kit(), 0, 1.95, .12, .3).build(), mat, doorList, { shadow: false, far: 200 })
   // A tree on each side of those doors, where there is pavement for it.
   const trees = []; for (const p of out.places) { const yaw = Math.atan2(p.nx, p.nz), rx = Math.cos(yaw), rz = -Math.sin(yaw); for (const side of [-1, 1]) { const x = p.wx + p.nx * .8 + rx * side * 1.85, z = p.wz + p.nz * .8 + rz * side * 1.85, h = hash(p.i * 7 + side + 3)
     if (city.wall(x, z) < .5 || city.kindAt(x, z) === K.ROAD || Math.hypot(x - p.x, z - p.z) < 1.2) continue; const sc = .95 + h * .15; trees.push([x, .1, z, h * 6.3, sc]); city.solid.circle(x, z, .42 * sc); fairy(glow, x, z, 2.3, sc, 16, p.i) } }
-  instanced(scene, fir().build(), dress(std({ roughness: .85 }), { cap: .3 }), trees, { far: 240 }); out.xmas = { garlands: wire.length / 6, trees: trees.length, lamps: lamps.length }
+  instanced(scene, fir().build(), dress(std({ roughness: .85 }), { cap: .3 }), trees, { far: 240 }); out.xmas = { garlands: 0, trees: trees.length, lamps: lamps.length }
 }
 
 // A brass telescope on a wooden tripod, tilted up at the sky.

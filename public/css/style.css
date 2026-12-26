@@ -153,3 +153,6 @@ body.scoping #scope { display: block }
 #scope b, #scope i { position: absolute; left: 0; right: 0; text-align: center; color: #f4efe6; text-shadow: 0 1px 3px #000 }
 #scope b { top: calc(46% + 42vmin); font-weight: 800; font-size: 20px; line-height: 1.3 }
 #scope i { bottom: 4vh; font-style: normal; font-size: 14px; opacity: .8 }
+#ad-to { flex: 1; min-width: 180px; padding: 6px; font: inherit }
+#map-admin { margin: 4px 0 0; font-size: 13px; opacity: .8 }
+body.admin #bigmap { cursor: crosshair }
