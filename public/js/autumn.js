@@ -28,6 +28,13 @@ export class Autumn {
     const col = new THREE.Color(); for (let i = 0; i < LEAVES; i++) this.leafMesh.setColorAt(i, col.set(LEAF_COLORS[i % LEAF_COLORS.length]))
     this.leaves = Array.from({ length: LEAVES }, () => ({ t: -1, x: 0, y: 0, z: 0, vx: 0, vz: 0, r: 0, q: 0 })); this.hideAll(); scene.add(this.leafMesh); this.next = 0
     this.critter = new THREE.Mesh(squirrel(), lit()); this.critter.visible = false; this.critter.castShadow = true; scene.add(this.critter); this.run = null
+    // Mushrooms in little rings round about one tree in twenty-five. By day they are plain pastel caps; after dark the caps glow.
+    const spots = []; for (let i = 0; i + 1 < trees.length; i += 2) { if (hash(i * 13 + 5) > .04) continue; const n = 3 + Math.floor(hash(i * 13 + 6) * 3); for (let j = 0; j < n; j++) { const a = hash(i * 13 + j * 3 + 7) * 6.283, r = .65 + hash(i * 13 + j * 3 + 8) * .8, s = 1 + hash(i * 13 + j * 3 + 9) * .7; spots.push([trees[i] + Math.cos(a) * r, trees[i + 1] + Math.sin(a) * r, s, Math.floor(hash(i * 13 + 4) * 3)]) } }
+    const CAPS = ['#5ff2d8', '#7ab8ff', '#c08bff'], stemGeo = new THREE.BoxGeometry(.07, .16, .07).translate(0, .08, 0), capGeo = new THREE.BoxGeometry(.24, .08, .24).translate(0, .19, 0)
+    const stems = new THREE.InstancedMesh(stemGeo, new THREE.MeshStandardMaterial({ color: '#efe6d6', roughness: .9 }), spots.length), mm = new THREE.Matrix4(), cc = new THREE.Color()
+    this.caps = new THREE.InstancedMesh(capGeo, new THREE.MeshStandardMaterial({ roughness: .8 }), spots.length); this.glow = new THREE.InstancedMesh(capGeo, new THREE.MeshBasicMaterial({ color: '#ffffff' }), spots.length)
+    spots.forEach(([x, z, s, k], i) => { mm.makeScale(s, s, s).setPosition(x, 0, z); stems.setMatrixAt(i, mm); this.caps.setMatrixAt(i, mm); this.glow.setMatrixAt(i, mm); cc.set(CAPS[k]); this.caps.setColorAt(i, cc.clone().lerp(new THREE.Color('#ffffff'), .35)); this.glow.setColorAt(i, cc) })
+    for (const m of [stems, this.caps, this.glow]) { m.frustumCulled = false; scene.add(m) } this.glow.visible = false; this.mushrooms = spots.length
     // Trees, in a grid of 4 m cells, to find the trunk you are standing by.
     this.grid = new Map(); for (let i = 0; i + 1 < trees.length; i += 2) { const t = [trees[i], trees[i + 1]], k = `${Math.floor(t[0] / 4)},${Math.floor(t[1] / 4)}`; let l = this.grid.get(k); if (!l) this.grid.set(k, l = []); l.push(t) }
   }
@@ -44,6 +51,7 @@ export class Autumn {
   // A squirrel darts down from the tree and off across the grass, away from you.
   scamper(x, z, fromX, fromZ) { const a = Math.atan2(x - fromX, z - fromZ) + (Math.random() - .5) * 1.2; this.run = { x, z, a, t: 0 }; this.critter.visible = true }
   update(dt, now, night, me, inside) {
+    const glowing = night > .45; if (glowing !== this.glow.visible) { this.glow.visible = glowing; this.caps.visible = !glowing } if (glowing) this.glow.material.color.setScalar(.7 + Math.min(1, (night - .45) * 2.5) * .9)
     // Leaves.
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1); let any = false
     for (let i = 0; i < LEAVES; i++) {
