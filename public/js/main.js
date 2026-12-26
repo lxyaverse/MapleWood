@@ -205,8 +205,8 @@ async function goOut() {
 const taken = (i) => inn.plan.taken.has(i) || [...people.values()].some(a => a.s?.place === me.place && a.s.sit && Math.hypot(a.s.x - inn.plan.seats[i].x, a.s.z - inn.plan.seats[i].z) < .4)
 function sitDown(i) { const q = inn.plan.seats[i]; me.seat = q; me.x = q.x; me.z = q.z; me.yaw = q.yaw; me.y = q.y; me.hop = 0; me.vx = me.vz = 0; if (me.hold === 'book') { save.read++; hud.say(`You settle in with ${me.book}.`) } else if (me.hold === 'laptop') { hud.say('You open your laptop. Press E to start the focus timer.') } else if (q.fire) hud.say('The fire is lovely.') }
 // Park benches: sit outside, watch the city, and study if you like. Getting cold is the price of the view.
-const benchTaken = (b) => [...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - b.x, a.s.z - b.z) < .5)
-function sitBench(b) { goal('bench'); me.seat = { x: b.x, z: b.z, y: .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = .55; me.hop = 0; me.vx = me.vz = 0; hud.say(me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. A little chilly, though: a hot drink or hand warmers help.`) }
+const benchTaken = (b) => [...people.values()].some(a => a.s && !a.s.place && a.s.sit && Math.hypot(a.s.x - b.x, a.s.z - b.z) < (b.swing ? 1.1 : .5))
+function sitBench(b) { goal('bench'); if (b.swing) { me.swingT = 0; save.swung = 1; store.set(save) } me.seat = { x: b.x, z: b.z, y: .55, yaw: b.yaw, bench: b, out: { x: b.x - Math.sin(b.yaw) * .95, z: b.z - Math.cos(b.yaw) * .95 } }; me.x = b.x; me.z = b.z; me.yaw = b.yaw; me.y = .55; me.hop = 0; me.vx = me.vz = 0; hud.say(b.swing ? 'Up you go. You swing a little higher each time. Walk to hop off.' : me.hot || me.warm > .7 ? `A bench in ${b.park}. Press E to study here.` : `A bench in ${b.park}. A little chilly, though: a hot drink or hand warmers help.`) }
 const benchDesk = () => me.seat?.bench ? { n: me.seat.bench.park, x: me.seat.out.x, z: me.seat.out.z, i: -1 } : null
 // The holiday market in Bryant Park.
 function stall(s) {
@@ -241,7 +241,7 @@ function reach() {
     if (fishing) { near = fishing.bite ? { say: 'Reel it in!', do: reel } : { say: 'Reel in your line', do: () => stopFishing('You reel in your line.') }; return }
     let d = 2.1; for (const p of places) { const e = Math.hypot(p.x - me.x, p.z - me.z); if (e < d) { d = e; near = { say: `Go into ${p.n}`, do: () => goIn(p) } } } if (near) return
     const pk = props.park; d = 1.6; for (const s of pk.stalls) { const e = Math.hypot(s.at.x - me.x, s.at.z - me.z); if (e < d) { d = e; near = { say: `${STALLS[s.k].n}: have a look`, do: () => stall(s) } } } if (near) return
-    d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: 'Sit on the bench', do: () => sitBench(b) } } } if (near) return
+    d = 1.4; for (const b of pk.benches) { const e = Math.abs(b.x - me.x) + Math.abs(b.z - me.z); if (e < d * 1.5 && Math.hypot(b.x - me.x, b.z - me.z) < d && !benchTaken(b)) { d = Math.hypot(b.x - me.x, b.z - me.z); near = { say: b.swing ? 'Sit on the swing' : 'Sit on the bench', do: () => sitBench(b) } } } if (near) return
     d = 1.8; for (const s of pk.scopes || []) { const e = Math.hypot(s.x - me.x, s.z - me.z); if (e < d) { d = e; near = { say: 'Look through the telescope', do: () => startScope(s) } } } if (near) return
     if (fireNear() > .35 && !holding()) { near = { say: 'Toast a marshmallow', do: startToast }; return }
     const gf = !inn && giftNear(); if (gf) { near = { say: 'Open the gift', do: () => openGift(gf) }; return }
@@ -490,7 +490,7 @@ function frame(now, once) {
   const dt = once ? .016 : clamp((now - last) / 1000, .001, .1); const raw = now - last; if (!once) { stats.ms += (raw - stats.ms) * .04; stats.fps = 1000 / stats.ms } last = now
   const t = Date.now() / 1000, sec = clock(); U.uTime.value = t % 3600; sky.weather = weatherAt(sec)
   if (playing) { if (!once) control(dt); me.actor.petOnTable = !!inn; me.actor.update(dt, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, speed: me.speed, frozen: me.frozen > 0, shovel: me.shovel, aim: input.aim > 0, sit: !!me.seat, wave: me.wave > 0, hold: holding(), toast: me.toast, emote: myEmote(), tug: !!fishing?.bite }, t); if (me.actor.tag) { me.actor.tag.scale.set(inn ? .8 : 1.3, inn ? .167 : .27, 1); me.actor.tag.material.opacity = .85 } }
-  others(dt, t); if (lights) { lights.px.value = sky.px || 700; lights.update(dt, t, dayTime(), camera, props.park.fires, !!inn); newYear(t) } inn ? within(dt, t, sec) : street(dt, t, sec); if (playing) { play(dt, now, t); fishFrame(dt, t); aimBlocks(); publish(now) } else cap.tick(dt); if (snapWanted && building) { build.show(null, null); build.hand.visible = false } post.render(); if (snapWanted) snap()
+  others(dt, t); if (lights) { lights.px.value = sky.px || 700; lights.update(dt, t, dayTime(), camera, props.park.fires, !!inn); newYear(t) } if (!inn) swings(dt); inn ? within(dt, t, sec) : street(dt, t, sec); if (playing) { play(dt, now, t); fishFrame(dt, t); aimBlocks(); publish(now) } else cap.tick(dt); if (snapWanted && building) { build.show(null, null); build.hand.visible = false } post.render(); if (snapWanted) snap()
   // Machines that cannot keep up get fewer pixels before they get a slideshow. If pixels were not the problem, they do without the glow.
   if (!once && playing && rest < 20 && tuner.feed(raw)) { if (tuner.scale < .7) post.enabled = false; size() } else if (!lean && tuner.done && tuner.scale > .7 && stats.cpu > 9) { lean = true; post.enabled = false }
 }
@@ -503,6 +503,7 @@ function target() {
 const exit = () => { const q = inn.plan.spots.at(-1); return { x: q.mx, y: 2.5, z: q.mz - .3, spot: true, out: true } }
 let bowSaid = 0
 function play(dt, now, t) {
+  badges(now)
   if (me.hold === 'stick') toastTick(dt)
   if (me.hold === 'kite' && !inn && (kiteT += dt) >= 60) { kiteT -= 60; goal('kite') }
   { const sw = sky.u.shoot.value.w; if (sw !== wishW) { wishW = sw; if (!inn && sw > 0) { wishUntil = performance.now() + 6000 } } }
@@ -623,7 +624,7 @@ function goal(k) {
   store.set(save); if ($('d-goals').open) goalsDialog()
 }
 function goalsDialog() {
-  if (!Array.isArray(save.todo)) save.todo = []; const list = todays(), D = save.daily
+  badgeList(); if (!Array.isArray(save.todo)) save.todo = []; const list = todays(), D = save.daily
   $('goal-list').replaceChildren(...list.map(g => { const li = document.createElement('li'), have = Math.min(g.n, D.p[g.k] || 0), done = have >= g.n, n = document.createElement('span'), bar = document.createElement('i'), m = document.createElement('small'); n.textContent = (done ? '✓ ' : '') + g.say; m.textContent = done ? 'Done, $15 paid' : `${have} of ${g.n}. Pays $15`; bar.style.width = `${have / g.n * 100}%`; li.className = done ? 'done' : ''; li.append(n, m, bar); return li }))
   $('goal-bonus').textContent = D.bonus ? 'All done today. The $20 bonus is yours.' : 'Finish all three for a $20 bonus. New goals every day.'
   const top = [{ name: save.name + ' (you)', mins: save.focus.days[dayKey()] || 0 }, ...[...people].map(([id, a]) => ({ name: a.actor.name, mins: num(net.peers.get(id)?.s.mt, 0, 1440) | 0 }))].sort((a, b) => b.mins - a.mins).slice(0, 5)
@@ -683,7 +684,7 @@ function photo() { if (!playing) return; snapWanted = true }
 // A postcard of what you see: the picture on cream card, with where you are, the date, a stamp, and the one link to come and join.
 const stampImg = new Image(); stampImg.src = 'icons/icon-128.png'; let cardBlob = null
 function snap() {
-  snapWanted = false; const src = renderer.domElement, w = src.width, h = src.height, b = Math.round(w * .022), hb = Math.round(w * .075), c = document.createElement('canvas'); c.width = w + b * 2; c.height = h + b + hb; const g = c.getContext('2d')
+  snapWanted = false; save.cards = (save.cards || 0) + 1; store.set(save); const src = renderer.domElement, w = src.width, h = src.height, b = Math.round(w * .022), hb = Math.round(w * .075), c = document.createElement('canvas'); c.width = w + b * 2; c.height = h + b + hb; const g = c.getContext('2d')
   g.fillStyle = '#f5ead6'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, b, b); g.strokeStyle = 'rgba(90,52,22,.35)'; g.lineWidth = Math.max(1, w / 900); g.strokeRect(b, b, w, h)
   const where = inn ? `${inn.place.n}${inn.place.floor ? ', upstairs' : ''}` : ($('street').textContent || 'the forest'), date = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
   const x = b * 1.4, y = h + b; g.textBaseline = 'alphabetic'; g.fillStyle = '#5b3416'; g.font = `800 ${Math.round(hb * .36)}px Overpass, system-ui, sans-serif`; g.fillText('Greetings from Maplewood', x, y + hb * .5)
@@ -1085,7 +1086,7 @@ function cine(t) {
 }
 // Sky lanterns: let one go after dark and it floats up over the forest. Everyone in the city sees it rise from where you stand.
 function letGo() {
-  const b = save.bag; if (!b.lantern || inn || sky.night < .35) return; b.lantern--; store.set(save); if ($('d-offer').open) $('d-offer').close()
+  const b = save.bag; if (!b.lantern || inn || sky.night < .35) return; b.lantern--; save.lanterns = (save.lanterns || 0) + 1; store.set(save); if ($('d-offer').open) $('d-offer').close()
   const seed = Math.random() * 4e9 >>> 0; lights.lantern(me.x - Math.sin(me.yaw) * .7, me.y + 1.7, me.z - Math.cos(me.yaw) * .7, seed); net.set({ ln: [++lanternSeq, seed] }); me.wave = 1.2
   audio.tone?.(660, .25, .03); audio.tone?.(990, .35, .025, (audio.c?.currentTime || 0) + .12); hud.say(['Your lantern drifts up into the dark.', 'Up it goes, glowing over the trees.', 'You make a wish and let it go.'][Math.random() * 3 | 0])
 }
@@ -1095,4 +1096,47 @@ function newYear(now) {
   if (!playing) return; const d = new Date(now * 1000)
   if (d.getMonth() === 11 && d.getDate() === 31 && d.getHours() === 23 && d.getMinutes() === 59 && d.getSeconds() >= 50) { const n = 60 - d.getSeconds(); if (n !== nyShown) { nyShown = n; hud.big(String(n), 'Happy New Year in') } }
   else if (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() < 10 && nyShown !== 'ny') { nyShown = 'ny'; hud.big('Happy New Year!', `Welcome to ${d.getFullYear()}, from everyone in Maplewood`); audio.cash?.() }
+}
+// Swings: yours goes a little higher with every swing, up to a happy height; anyone else's follows where they are sitting.
+function swings(dt) {
+  const list = props.park.swingSeats; if (!list?.length) return; const L = 2.02
+  for (const s of list) {
+    const b = s.b, fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw); let th = null
+    if (me.seat?.bench === b) { me.swingT = (me.swingT || 0) + dt; const amp = Math.min(.5, .06 + me.swingT * .045); th = Math.sin(me.swingT * 2.2) * amp; const d = Math.sin(th) * L; me.x = me.seat.x = b.x + fx * d; me.z = me.seat.z = b.z + fz * d; me.y = me.seat.y = .55 + (1 - Math.cos(th)) * L }
+    else for (const a of people.values()) { const q = a.s; if (q && !q.place && q.sit && Math.hypot(q.x - b.x, q.z - b.z) < 1.1) { th = Math.asin(clamp(((q.x - b.x) * fx + (q.z - b.z) * fz) / L, -.6, .6)); break } }
+    s.inner.rotation.x = th ?? s.inner.rotation.x * Math.max(0, 1 - dt * 1.5)
+  }
+}
+// Badges: things you have done in Maplewood, kept for good. Each pays $10 once. They are all in the Goals panel (G).
+const BADGES = [
+  ['sip', 'First sip', 'Buy a drink in a café', s => s.tried.length >= 1],
+  ['regular', 'Café regular', 'Try 8 different drinks', s => s.tried.length >= 8],
+  ['focus', 'First focus', 'Study for 25 minutes', s => s.focus.total >= 25],
+  ['deep', 'Deep work', 'Study for 10 hours in all', s => s.focus.total >= 600],
+  ['scholar', 'Scholar', 'Study for 50 hours in all', s => s.focus.total >= 3000],
+  ['three', 'Three in a row', 'Study on three days in a row', s => streak(s.focus.days) >= 3],
+  ['week', 'A whole week', 'Study seven days in a row', s => streak(s.focus.days) >= 7],
+  ['errands', 'Helping hand', 'Finish 10 errands', s => s.jobs >= 10],
+  ['reader', 'Bookworm', 'Sit down with 5 library books', s => s.read >= 5],
+  ['pet', 'Best friend', 'Adopt a pet', s => (s.pets || []).length >= 1],
+  ['zoo', 'Animal lover', 'Adopt four pets', s => (s.pets || []).length >= 4],
+  ['fish', 'First catch', 'Catch a fish', s => Object.keys(s.fishbook || {}).length >= 1],
+  ['angler', 'Angler', 'Catch six kinds of fish', s => Object.keys(s.fishbook || {}).length >= 6],
+  ['stars', 'Stargazer', 'Find every sight through a telescope', s => !!s.stargazer],
+  ['kite', 'High flyer', 'Buy a kite', s => !!s.kite],
+  ['mallow', 'Golden brown', 'Toast 5 marshmallows', s => (s.mallows || 0) >= 5],
+  ['lantern', 'Make a wish', 'Let a sky lantern go', s => (s.lanterns || 0) >= 1],
+  ['card', 'Wish you were here', 'Take a postcard', s => (s.cards || 0) >= 1],
+  ['swing', 'Higher!', 'Sit on a swing by the river', s => !!s.swung],
+]
+let badgeAt = 0, badgeQueue = []
+function badges(now) {
+  if (!playing || now < badgeAt) return; if (!badgeAt) { badgeAt = now + 8000; return } badgeAt = now + 2000; if (!Array.isArray(save.badges)) save.badges = []
+  if (badgeQueue.length) { const b = badgeQueue.shift(); hud.big(`Badge: ${b[1]}`, `${b[2]}. $10`); audio.tone?.(880, .15, .05); audio.tone?.(1320, .3, .04, (audio.c?.currentTime || 0) + .12); badgeAt = now + 3800; return }
+  let got = false; for (const b of BADGES) if (!save.badges.includes(b[0])) { let ok = false; try { ok = !!b[3](save) } catch { } if (ok) { save.badges.push(b[0]); earn(10); badgeQueue.push(b); got = true } }
+  if (got) { store.set(save); if ($('d-goals').open) goalsDialog() }
+}
+function badgeList() {
+  if (!Array.isArray(save.badges)) save.badges = []; $('badge-count').textContent = `${save.badges.length} of ${BADGES.length}`
+  $('badge-list').replaceChildren(...BADGES.map(b => { const li = document.createElement('li'), h = document.createElement('b'), m = document.createElement('small'), got = save.badges.includes(b[0]); if (got) li.className = 'got'; h.textContent = b[1]; m.textContent = got ? b[2] : `${b[2]}. Pays $10`; li.append(h, m); return li }))
 }

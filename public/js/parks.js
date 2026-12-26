@@ -68,6 +68,14 @@ export function planParks(city) {
     for (const f of out.fires.slice(0, 3)) for (const r of [6.5, 9, 12]) for (const t of [0, .6, -.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3.14]) { const x = f.x + Math.cos(t) * r, z = f.z + Math.sin(t) * r; if (out.scopes.some(q => q.n === f.n)) break; if (open(x, z, 1.4) && !taken(x, z, 1.5) && !tree(x, z, 6)) { out.scopes.push({ x, z, yaw: Math.atan2(x - f.x, z - f.z), n: f.n }); out.keep.push([x - 1.2, z - 1.2, x + 1.2, z + 1.2]); break } }
   }
   out.blocks = (x, z) => out.keep.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)
+  // Swings: a wooden frame with two seats, a short walk back from each of the first three campfires, facing the fire and the river.
+  out.swings = []; const dryAt = (x, z) => !river || !(inside(river.p, x, z) || inside(river.p, x, z + 3) || inside(river.p, x, z - 3))
+  for (const f of out.fires.slice(0, 3)) {
+    let made = false
+    for (const r of [12, 15, 18, 21]) { for (const t of [-1.57, -1.1, -2.04, -.7, -2.44, -.3, -2.84]) { const x = f.x + Math.cos(t) * r, z = f.z + Math.sin(t) * r
+      if (open(x, z, 2.6) && open(x - 1.7, z, 1) && open(x + 1.7, z, 1) && !tree(x, z, 2.2) && !tree(x - 1.7, z, 1.3) && !tree(x + 1.7, z, 1.3) && !taken(x, z, 4.5) && dryAt(x, z) && !out.blocks(x, z) && !out.scopes.some(q => Math.hypot(q.x - x, q.z - z) < 4)) {
+        out.swings.push({ x, z, yaw: Math.PI, n: f.n }); for (const s of [-.75, .75]) out.benches.push({ x: x + s, z, yaw: Math.PI, park: f.n, swing: true }); made = true; break } } if (made) break }
+  }
   // Wildflowers in the grass, in little clumps of one colour: never on a path, in or right by the river, at a fire or against a trunk.
   out.flowers = []; { const cells = new Map(); for (let i = 0; i < td.length; i += 2) { const k = Math.floor(td[i] / 2) * 4096 + Math.floor(td[i + 1] / 2); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(td[i], td[i + 1]) }
     const trunk = (x, z) => { const cx = Math.floor(x / 2), cz = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = cells.get((cx + a) * 4096 + cz + b); if (l) for (let i = 0; i < l.length; i += 2) if (Math.abs(l[i] - x) < .8 && Math.abs(l[i + 1] - z) < .8) return true } return false }
@@ -85,7 +93,7 @@ export function makeParks(scene, city, light, glow, park) {
   const bench = new Kit(); for (const z of [-.17, 0, .17]) bench.box(1.8, .045, .13, '#80552f', 0, .45, z)
   for (const y of [.64, .8]) bench.box(1.8, .11, .04, '#80552f', 0, y, .3, .2, 0, 0)
   for (const x of [-.8, .8]) bench.box(.07, .45, .07, '#1d2023', x, .225, -.2).box(.07, .92, .07, '#1d2023', x, .46, .27, .2, 0, 0).box(.07, .05, .52, '#1d2023', x, .64, -.01)
-  instanced(scene, bench.build(), dress(std(), { cap: .9 }), park.benches.filter(b => !b.log).map(b => [b.x, .1, b.z, b.yaw]), { far: 200 })
+  instanced(scene, bench.build(), dress(std(), { cap: .9 }), park.benches.filter(b => !b.log && !b.swing).map(b => [b.x, .1, b.z, b.yaw]), { far: 200 })
   // Campfires: logs to sit on, a ring of stones, and a stack of wood. The flames themselves move, so nature.js draws them.
   const logs = park.benches.filter(b => b.log)
   if (logs.length) {
@@ -103,6 +111,14 @@ export function makeParks(scene, city, light, glow, park) {
   const list = park.lamps.map(l => [l.x, .1, l.z, 0]); instanced(scene, post, dress(std(), { cap: .9 }), list, { shadow: false, far: 220 })
   instanced(scene, new THREE.SphereGeometry(.21, 10, 7).translate(0, 3.66, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.35, 1) }), list, { shadow: false, far: 260 })
   for (const l of park.lamps) { S.circle(l.x, l.z, .12); glow.push([l.x, 3.66, l.z, '#ffd29a', 1.5]); light.add(l.x, l.z, 9, '#ffb469', .5) }
+  // Swings: four slanted posts and a top bar. Each seat hangs on two ropes from a pivot under the bar, and swings with whoever sits on it.
+  park.swingSeats = []
+  if (park.swings?.length) {
+    const wood = dress(std(), { cap: .6 }), frame = new Kit(); for (const sx of [-1.65, 1.65]) frame.box(.13, 2.8, .13, '#6b4428', sx, 1.3, .55, -.37).box(.13, 2.8, .13, '#6b4428', sx, 1.3, -.55, .37); frame.box(3.5, .15, .15, '#7a4e2e', 0, 2.62, 0)
+    const fg = frame.build(), seat = new Kit().box(.035, 2, .035, '#d8c39a', -.3, -1, 0).box(.035, 2, .035, '#d8c39a', .3, -1, 0).box(.72, .07, .34, '#8a5a34', 0, -2.02, 0).build()
+    for (const s of park.swings) { const m = new THREE.Mesh(fg, wood); m.position.set(s.x, .1, s.z); m.rotation.y = s.yaw; m.castShadow = m.receiveShadow = true; scene.add(m); for (const sx of [-1.65, 1.65]) for (const sz of [-1, 1]) S.circle(s.x + sx, s.z + sz, .15) }
+    for (const b of park.benches) if (b.swing) { const outer = new THREE.Group(), inner = new THREE.Group(), m = new THREE.Mesh(seat, wood); outer.position.set(b.x, 2.57, b.z); outer.rotation.y = b.yaw; m.castShadow = true; inner.add(m); outer.add(inner); scene.add(outer); park.swingSeats.push({ b, inner }) }
+  }
   // Wildflowers: a stem with a leaf, and a head of four petals tinted per clump, gone a little way off.
   if (park.flowers?.length) { const FC = ['#f4f1ea', '#f6d35b', '#b99be6', '#f29bbd', '#f08a4b', '#e2574c'], mat = dress(std({ roughness: .9 }), { cap: 0 })
     instanced(scene, new Kit().box(.035, .32, .035, '#4f8a3a', 0, .16, 0).box(.11, .03, .05, '#5f9a44', .05, .11, 0).build(), mat, park.flowers.map(f => [f.x, .06, f.z, f.yaw, f.s]), { shadow: false, far: 110 })

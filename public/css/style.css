@@ -171,3 +171,7 @@ body.admin #bigmap { cursor: crosshair }
   #card{width:min(580px,100%)}#credit{text-align:left;max-width:580px}#start>#links{justify-content:flex-start}
 }
 #card-img{display:block;width:100%;border-radius:6px;margin-top:12px;box-shadow:0 6px 24px rgba(0,0,0,.35)}#d-card{width:min(760px,calc(100% - 32px))}
+#badge-list{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#badge-list li{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);opacity:.6}
+#badge-list li.got{opacity:1;background:rgba(233,145,62,.18);box-shadow:inset 0 0 0 1px rgba(233,145,62,.5)}
+#badge-list b{display:block;font-size:14px}#badge-list small{display:block;font-size:12px;opacity:.8;margin-top:2px}#badge-count{font-weight:600;opacity:.7;font-size:.8em;margin-left:6px}
