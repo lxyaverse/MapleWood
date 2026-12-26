@@ -10,6 +10,8 @@ export class Stones {
     this.scene = scene; this.audio = audio; this.wet = wet; this.list = []; this.rings = []
     this.stoneGeo = new THREE.BoxGeometry(.16, .035, .12); this.stoneMat = new THREE.MeshStandardMaterial({ color: '#8d8a84', roughness: .7 })
     this.ringGeo = new THREE.RingGeometry(.82, 1, 24); this.ringGeo.rotateX(-Math.PI / 2)
+    this.jumpAt = 6; this.jump = null; this.river = null
+    this.fish = new THREE.Mesh(new THREE.BoxGeometry(.13, .17, .5), new THREE.MeshStandardMaterial({ color: '#b8c9d2', roughness: .35, metalness: .25 })); this.fish.add(new THREE.Mesh(new THREE.BoxGeometry(.03, .2, .14).translate(0, 0, -.3), this.fish.material), new THREE.Mesh(new THREE.BoxGeometry(.03, .08, .14).translate(0, .12, .02), this.fish.material)); this.fish.rotation.order = 'YXZ'; this.fish.visible = false; scene.add(this.fish)
     for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: '#e8f4ff', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); this.rings.push({ m, t: 1 }) }
   }
   ring(x, z, big = 1) { const r = this.rings.find(q => q.t >= 1) || this.rings[0]; r.t = 0; r.big = big; r.m.position.set(x, WATER + .01, z); r.m.visible = true }
@@ -20,7 +22,16 @@ export class Stones {
     const m = new THREE.Mesh(this.stoneGeo, this.stoneMat); m.castShadow = true; m.position.set(x, y, z); this.scene.add(m)
     this.list.push({ m, x, y, z, dx, dz, hops, k: 0, from: 0, t: 0, h0: y, n, mine, done, end: null })
   }
-  update(dt) {
+  // Now and then a fish jumps out of the river near you: up in an arc, nose first back in, a ring where it went out and in.
+  leap(me) {
+    const R = this.river, n = R?.near(me.x, me.z); if (!n || n.d > 45) return
+    const [x, z, tx, tz] = R.at(Math.max(1, Math.min(R.len - 1, n.s + (Math.random() - .5) * 50))), o = (Math.random() - .5) * (R.w - 6), px = x - tz * o, pz = z + tx * o
+    if (!this.wet(px, pz)) return; this.jump = { x: px, z: pz, a: Math.random() * 6.283, t: 0 }; this.fish.visible = true; this.ring(px, pz, .7); this.audio.pop?.(1300, 1.4, .1, .025)
+  }
+  update(dt, me) {
+    if (me && (this.jumpAt -= dt) <= 0) { this.jumpAt = 9 + Math.random() * 12; if (!this.jump) this.leap(me) }
+    const j = this.jump; if (j) { j.t += dt; const u = j.t / .95, d = Math.min(1, u) * 1.9, fx = j.x + Math.sin(j.a) * d, fz = j.z + Math.cos(j.a) * d
+      if (u >= 1) { this.ring(fx, fz, .9); this.audio.pop?.(700, 1.3, .18, .03); this.jump = null; this.fish.visible = false } else { this.fish.position.set(fx, WATER + Math.sin(Math.PI * u) * 1.05, fz); this.fish.rotation.set(-Math.cos(Math.PI * u) * .9, j.a, 0) } }
     for (const r of this.rings) { if (r.t >= 1) continue; r.t = Math.min(1, r.t + dt / 1.1); const s = (.25 + r.t * 1.3) * r.big; r.m.scale.set(s, 1, s); r.m.material.opacity = (1 - r.t) * .7; if (r.t >= 1) r.m.visible = false }
     for (const s of [...this.list]) {
       if (s.end) { s.end -= dt; s.m.position.y -= dt * .35; if (s.end <= 0) { this.scene.remove(s.m); this.list.splice(this.list.indexOf(s), 1) } continue }
