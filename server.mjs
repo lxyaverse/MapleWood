@@ -42,6 +42,7 @@ const server = http.createServer((req, res) => {
 // rebroadcasts each tick. The last known street state is kept so a returning player finds the city as it was.
 const rooms = new Map()
 // Admins are Discord ids listed in ADMIN_DISCORD_IDS. Only the server decides who is one; a player cannot claim it.
+const PET_KINDS = new Set(['cat', 'fox', 'bunny', 'dog', 'hedgehog', 'owl', 'redpanda']), spot = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 600
 const ADMINS = new Set((process.env.ADMIN_DISCORD_IDS || '').split(',').map(s => s.trim()).filter(Boolean))
 const isAdmin = (user) => user ? ADMINS.has(String(user.id)) : !auth.on && process.env.ADMIN_LOCAL === '1'
 const closed = new Set(), CODE = /^[a-z0-9][a-z0-9-]{0,23}$/
@@ -72,14 +73,14 @@ wss.on('connection', (ws, req) => {
   const given = new URL(req.url, 'http://x').searchParams.get('pass'), user = given ? auth.check(given) : auth.user(req), from = req.headers.origin, host = (() => { try { return new URL(from).host } catch { return '' } })()
   if (auth.on && (!user || (!given && from && host !== req.headers.host))) return ws.close(4401, 'sign in')
   let room = rooms.get(code)
-  if (!room) rooms.set(code, room = { peers: new Map(), dirty: new Map(), left: [], memo: null, kept: new Map() })
+  if (!room) rooms.set(code, room = { peers: new Map(), dirty: new Map(), left: [], memo: null, kept: new Map(), pets: [], petSeq: 0 })
   clearTimeout(room.reap)
   if (room.peers.size >= MAX_PLAYERS) return ws.close(4001, 'room full')
   const id = crypto.randomBytes(6).toString('hex'), admin = isAdmin(user), me = { ws, state: { ...(user ? { n: user.n } : {}), ...(admin ? { ad: 1 } : {}) }, tokens: 60, last: Date.now(), alive: true, user, admin }
   const memo = room.peers.size === 0 && room.memo && Date.now() - room.memo.at < 10 * 60e3 ? room.memo : null
   // Builds stay in a city after their builders leave, for as long as the server is awake. Yours come back to you, so you can carry on.
   const who = user ? 'u' + user.id : '', yours = who && room.kept.get(who); if (yours) { room.kept.delete(who); shout(room, { t: 'kept', k: who, bk: null }) }
-  ws.send(JSON.stringify({ t: 'hi', id, peers: Object.fromEntries([...room.peers].map(([k, p]) => [k, p.state])), memo: memo && { sg: memo.sg, t0: memo.t0 }, admin, kept: Object.fromEntries(room.kept), yours: yours ? yours.bk : null }))
+  ws.send(JSON.stringify({ t: 'hi', id, peers: Object.fromEntries([...room.peers].map(([k, p]) => [k, p.state])), memo: memo && { sg: memo.sg, t0: memo.t0 }, admin, kept: Object.fromEntries(room.kept), yours: yours ? yours.bk : null, pets: room.pets }))
   room.peers.set(id, me); room.dirty.set(id, { ...me.state })
   ws.on('pong', () => { me.alive = true })
   ws.on('message', (raw) => {
@@ -105,6 +106,9 @@ wss.on('connection', (ws, req) => {
     // An admin can take away one person's builds here: their game clears its own copy.
     if (m.x === 'unbuildp') { const p = room.peers.get(String(m.who)); if (p && p.ws.readyState === 1) p.ws.send(JSON.stringify({ t: 'admin', clear: 1, from: me.state.n || 'Admin' })) }
     if (m.x === 'kick') { const p = room.peers.get(String(m.who)); if (p && !p.admin) p.ws.close(4003, 'removed') }
+    // An admin can set a pet down anywhere here. Everyone in the city sees it wander round that spot, until the server sleeps.
+    if (m.x === 'pet' && PET_KINDS.has(m.k) && spot(m.px) && spot(m.pz)) { room.pets.push([++room.petSeq, m.k, Math.round(m.px * 10) / 10, Math.round(m.pz * 10) / 10]); if (room.pets.length > 24) room.pets.shift(); shout(room, { t: 'admin', pets: room.pets }) }
+    if (m.x === 'unpet') { room.pets = []; shout(room, { t: 'admin', pets: [] }) }
   }
   ws.on('error', () => {})
   ws.on('close', () => {

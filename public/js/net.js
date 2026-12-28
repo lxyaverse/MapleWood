@@ -1,7 +1,7 @@
 // One interface, three ways to be together: the live room of a claude.ai page, this game's own server, or alone.
 // Each player publishes one small object describing themselves; everyone receives everyone's.
 export class Net {
-  constructor() { this.id = 'me'; this.peers = new Map(); this.mode = 'solo'; this.mine = {}; this.online = false; this.memo = null; this.onjoin = this.onleave = this.onstatus = this.onadmin = this.onkept = () => {}; this.yours = null; this.admin = false }
+  constructor() { this.id = 'me'; this.peers = new Map(); this.mode = 'solo'; this.mine = {}; this.online = false; this.memo = null; this.onjoin = this.onleave = this.onstatus = this.onadmin = this.onkept = this.onpets = () => {}; this.pets = []; this.yours = null; this.admin = false }
   async connect(code) {
     this.code = code; this.mode = 'connecting'; this.onstatus()
     if (window.claude?.use) return this.viaRoom(code)
@@ -33,7 +33,7 @@ export class Net {
       this.ws = ws; const retry = () => { this.online = false; for (const id of [...this.peers.keys()]) this.drop(id); this.onstatus(); if (tries < 40) setTimeout(dial, Math.min(8000, 800 * 1.5 ** tries), tries + 1); else { this.mode = 'solo'; this.onstatus(); done() } }
       ws.onmessage = (e) => {
         const m = JSON.parse(e.data)
-        if (m.t === 'hi') { tries = 0; this.id = m.id; this.admin = !!m.admin; this.mode = 'server'; this.online = true; this.memo = m.memo; this.yours = typeof m.yours === 'string' ? m.yours : null; this.onkept(null); if (m.kept && typeof m.kept === 'object') for (const [k, v] of Object.entries(m.kept)) this.onkept(k, v?.bk, v?.n); for (const [id, s] of Object.entries(m.peers)) this.put(id, s); if (Object.keys(this.mine).length) ws.send(JSON.stringify(this.mine)); this.onstatus(); done() }
+        if (m.t === 'hi') { tries = 0; this.id = m.id; this.admin = !!m.admin; this.mode = 'server'; this.online = true; this.memo = m.memo; this.yours = typeof m.yours === 'string' ? m.yours : null; this.pets = Array.isArray(m.pets) ? m.pets : []; this.onpets(this.pets); this.onkept(null); if (m.kept && typeof m.kept === 'object') for (const [k, v] of Object.entries(m.kept)) this.onkept(k, v?.bk, v?.n); for (const [id, s] of Object.entries(m.peers)) this.put(id, s); if (Object.keys(this.mine).length) ws.send(JSON.stringify(this.mine)); this.onstatus(); done() }
         else if (m.t === 'admin') this.onadmin(m)
         else if (m.t === 'kept') this.onkept(m.k, m.bk, m.n)
         else if (m.t === 'up') { for (const [id, s] of Object.entries(m.up)) if (id !== this.id) this.put(id, s, true); for (const id of m.left) this.drop(id) }
