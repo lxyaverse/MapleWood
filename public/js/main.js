@@ -35,7 +35,7 @@ import { Lofi, SOUNDS, STYLES } from './lofi.js'
 import { Bobber, FISH, NOTES, inside, pickFish, sizeOf } from './fishing.js'
 import { Wild } from './wild.js'
 import { BLOCKS, Builds, CATS, DOOR, GIFT, MAX_BLOCKS, WATER, catOf, chairFor, isFlat, turned, PICKS, SND, SOIL, TOP, doorFor, heightOf, icon, isPlant, kindOf, pack as packBlocks, unpack as unpackBlocks } from './blocks.js'
-import { keepOffline } from './offline.js'
+import { keepOffline, freshen } from './offline.js'
 import { $, Hud, MiniMap, SnowCap } from './hud.js'
 import { cityFor, inDiscord, joinDiscord, outsideLinks, presence } from './discord.js'
 
@@ -116,9 +116,9 @@ $('card').addEventListener('submit', (e) => { e.preventDefault(); if (game && ac
 // Inside Discord, Discord itself signs you in, and everyone in the same voice channel starts in the same city.
 let discordPass = null
 const viaDiscord = () => joinDiscord().then(d => { discordPass = d.pass; if (!new URLSearchParams(location.search).has('city')) { $('code').value = cityFor(d.instance); $('code').dispatchEvent(new Event('input')) } return { on: true, user: d.user } }, (e) => { console.warn('Discord sign-in:', e?.message || e); return { on: true, user: null, failed: true } })
-const account = { on: false, user: null, ok: true }, signedIn = (inDiscord ? viaDiscord() : fetch('/auth/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null)).then(a => {
-  account.on = !!a?.on; account.user = a?.user || null; account.ok = !account.on || !!account.user
-  if (account.on) { $('name').readOnly = true; $('name').value = account.user?.name || ''; $('name').closest('label').style.display = 'none' }
+const account = { on: false, user: null, ok: false, known: false }, signedIn = (inDiscord ? viaDiscord() : whoAmI()).then(a => {
+  account.known = true; account.on = !!a?.on; account.user = a?.user || null; account.ok = !account.on || !!account.user
+  if (account.on) { $('name').readOnly = true; $('name').value = account.user?.name || '' } else $('name').closest('label').style.display = ''
   if (account.user && !inDiscord) $('b-logout').hidden = false
   if (account.user) { $('who').hidden = false; $('who-name').textContent = account.user.name; $('who-via').textContent = account.user.via || 'Discord'; if (account.user.avatar) $('who-pic').src = account.user.avatar; else $('who-pic').hidden = true }
   if (!account.ok) { $('play').hidden = $('study-go').hidden = true; $('signin').hidden = inDiscord || a?.discord === false; $('signin-g').hidden = inDiscord || !a?.google }
@@ -155,7 +155,7 @@ async function boot() {
   props.park.hang?.(save.ornaments); map = new MiniMap(city); map.blocks = build; map.pins = places; jobs = new Jobs(city, places, snow); game = { get nature() { return nature }, get lights() { return lights }, get balloons() { return balloons }, get boats() { return boats }, get autumn() { return autumn }, get stones() { return stones }, get picnics() { return picnics }, get treehouses() { return treehouses }, get owls() { return owls }, get acorns() { return acorns }, get piles() { return parkPiles }, get strays() { return strays }, get camera() { return camera }, get scene() { return scene }, audio, save, net, me, city, snow, jobs, places, goIn, goOut, get people() { return people }, get inn() { return inn }, traffic, props, cam, input, renderer, scene, camera, shots, clock, begin, stats, post, tuner, use, set born(v) { born = v }, sky, frame, get focus() { return F }, get fishing() { return fishing }, get build() { return build }, get wild() { return wild }, get building() { return building }, get myBlocks() { return myBlocks }, get bobber() { return bobber }, get music() { return music }, get way() { return way } }; window.__game = game; hud = new Hud()
   size(); wire(); net.onjoin = join; net.onleave = leave; net.onkept = kept; net.onadmin = (m) => { if (Array.isArray(m.pets)) { strays?.set(m.pets); return } if (m.clear) { const n = myBlocks.length; clearBuilds(); hud.big('Builds cleared', `An admin took away your ${n} ${n === 1 ? 'block' : 'blocks'} in this city.`); return } if (m.move && cityOf(m.move)) { const to = cityOf(m.move); save.code = to; keepCity(to); store.set(save); hud.big('This city has a new name', `It is now ${to}. Taking you there.`); setTimeout(() => { location.href = '/?city=' + encodeURIComponent(to) }, 2500); return } if (m.say) { hud.big('Announcement from ' + str(m.from, 32), str(m.say, 140)); audio.bell() } }
 net.onstatus = () => { playersAt = 0; if (net.closedCity === 4004 && !net.toldClosed) { net.toldClosed = true; hud.big('City closed', 'An admin closed this city. Leave and pick another one.') } if (net.kicked && !net.toldKick) { net.toldKick = true; hud.big('Removed from this city', 'An admin sent you out. Leave and pick another city.') } $('b-admin').hidden = !net.admin; $('map-admin').hidden = !net.admin; document.body.classList.toggle('admin', !!net.admin); if (net.admin && me.actor && !me.actor.name.startsWith('★ ')) me.actor.setLook('★ ' + save.name, save.color, save.deco || 0); if (net.signin && !net.told) { net.told = true; hud.big('Signed out', 'Sign in with Discord again to see your friends') } }
-  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); $('play').disabled = $('study-go').disabled = false; await signedIn; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Maplewood and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? ($('signin-g').hidden ? 'Sign in with Discord to go out.' : 'Sign in with Discord or Google to go out.') : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { const m = 'A new version is ready. Refresh the page to get it.'; playing ? hud.say(m) : location.reload() })
+  status('Compiling the winter'); await breathe(); await post.warm(); frame(performance.now(), true); if (!account.known) status('Waking up the server. It naps when nobody is around, so this can take up to a minute.'); await signedIn; $('play').disabled = $('study-go').disabled = false; status(account.failed ? (inDiscord ? 'Discord sign-in did not go through. Close Maplewood and open it again.' : 'Discord sign-in did not go through. Try again.') : !account.ok ? ($('signin-g').hidden ? 'Sign in with Discord to go out.' : 'Sign in with Discord or Google to go out.') : coarse ? 'Ready when you are.' : 'Ready when you are. Brush the leaves off this panel if you like.'); requestAnimationFrame(loop); post.warm(sampler(), 6); keepOffline(() => { if (!playing) return location.reload(); hud.big('A new version is ready', 'Refresh the page to get it.'); hud.say('A new version of Maplewood is ready. Refresh the page to get it.') })
 }
 function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, [1, 1.1, 1.6][quality]) * tuner.scale; renderer.setPixelRatio(d); renderer.setSize(w, h, false); post.setPixelRatio(d); post.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); const f = h * d / (2 * Math.tan(camera.fov * Math.PI / 360)); if (props) props.glowU.px.value = f; puffs.u.px.value = f; sky.px = f }
 // From the first of December to Twelfth Night, the city says so.
@@ -1343,3 +1343,13 @@ function spawnPet(x, z, k = $('ad-pet').value) {
   net.command({ x: 'pet', k, px: Math.round(x * 10) / 10, pz: Math.round(z * 10) / 10 }); hud.say(`A ${p.n.toLowerCase()} is out at ${city.where(x, z).main || 'that spot'}. Everyone in this city can see it.`)
 }
 function patStray(s) { strays.pat(s); audio.pop(760, 2, .16, .05, 'bandpass'); save.pats = (save.pats || 0) + 1; store.set(save); hud.say([`The ${s.n} leans into your hand.`, `You give the ${s.n} a scratch behind the ears.`, `The ${s.n} looks very pleased with itself.`][save.pats % 3]) }
+// Who is signed in. While the free server wakes up (it naps when nobody is around) it answers 502 for a while, and the page
+// itself came from the copy kept in this browser, so keep asking for a minute and a half before deciding it is not there.
+// Once it answers, look for a newer version too: the check made while it was asleep failed.
+async function whoAmI() {
+  for (let i = 0; i < 30; i++) {
+    try { const r = await fetch('/auth/me', { cache: 'no-store' }); if (r.ok) { freshen(); return await r.json() } if (r.status < 500) return null } catch { if (navigator.onLine === false) return null }
+    await new Promise(ok => setTimeout(ok, 3000))
+  }
+  return null
+}

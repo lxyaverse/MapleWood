@@ -133,6 +133,11 @@ setInterval(() => {
 setInterval(() => { for (const r of rooms.values()) for (const p of r.peers.values()) { if (!p.alive) p.ws.terminate(); else { p.alive = false; p.ws.ping() } } }, 15e3).unref()
 
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try: PORT=8791 npm start` : e); process.exit(1) })
+// The free plan puts the server to sleep after 15 minutes with no visitors, and the first visit after that waits while it
+// wakes up (Render shows a 502 page meanwhile). So from 7 in the morning to 1 at night, India time, it visits itself every
+// 10 minutes and stays awake. The quiet hours let it sleep, which keeps it well inside the free plan's monthly hours.
+const SELF = process.env.RENDER ? (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '') : ''
+if (SELF) setInterval(() => { const d = new Date(), m = (d.getUTCHours() * 60 + d.getUTCMinutes() + 330) % 1440; if (m >= 420 || m < 60) fetch(SELF.replace(/\/$/, '') + '/health', { signal: AbortSignal.timeout(15e3) }).catch(() => {}) }, 10 * 60e3).unref()
 server.listen(PORT, () => {
   console.log(`Maplewood is running\n  This computer:  http://localhost:${PORT}`)
   for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) console.log(`  Same Wi-Fi:     http://${i.address}:${PORT}`)
