@@ -124,6 +124,15 @@ const account = { on: false, user: null, ok: false, known: false }, signedIn = (
   if (!account.ok) { $('play').hidden = $('study-go').hidden = true; $('signin').hidden = inDiscord || a?.discord === false; $('signin-g').hidden = inDiscord || !a?.google }
   if (inDiscord) { $('signout').hidden = true; account.failed = !!a?.failed }
   if (new URLSearchParams(location.search).has('signin')) { const q = new URLSearchParams(location.search), c = cityOf(q.get('city')); history.replaceState(null, '', location.pathname + (c ? '?city=' + c : '')); account.failed = !account.ok; account.why = str(q.get('why'), 12); account.by = q.get('via') === 'google' ? 'Google' : 'Discord' }
+  // Discord turns away some of the free server's shared addresses. If that sank this sign-in, go round once more by
+  // ourselves (Discord sends people who said yes before straight back); a second miss is left for the person to see.
+  try {
+    if (account.user) sessionStorage.removeItem('mw-again')
+    else if (account.failed && account.why === 'busy' && account.by === 'Discord' && !inDiscord) {
+      if (!sessionStorage.getItem('mw-again')) { sessionStorage.setItem('mw-again', '1'); status('Discord was busy. Trying once more...'); location.href = $('signin').href; return }
+      sessionStorage.removeItem('mw-again')
+    }
+  } catch { }
 })
 $('goalform').addEventListener('submit', (e) => { e.preventDefault(); save.goal = str($('goal').value, 40); store.set(save); $('d-goal').close(); playersAt = 0; hud.say(save.goal ? `Working on: ${save.goal}` : 'No goal for now.') })
 $('signout').onclick = logOut; $('b-logout').onclick = logOut

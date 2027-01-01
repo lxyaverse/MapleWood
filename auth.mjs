@@ -66,15 +66,15 @@ export function makeAuth(env = process.env) {
   const user = (req) => check(cookies(req).sd_session || '')
   // Discord, from a free server whose outgoing addresses are shared with other apps. When Discord turns away the address a
   // call left from (its "blocked for a while" answer, or a 429 page that is not its JSON), a fresh connection usually
-  // leaves from another address, so try again a few times within about seven seconds; the code is still good, as it was
+  // leaves from another address, so try again, up to twelve times within about eight seconds; the code is still good, as it was
   // never used. Discord's own rate limits are honoured: a wait of up to two seconds is waited out, a longer one ends it.
   async function toDiscord(url, opts = {}) {
     const start = Date.now(), tries = []; let r
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 12; i++) {
       r = await call(url, { ...opts, headers: { ...opts.headers, 'user-agent': AGENT } }); if (r.status !== 429) break
       const j = parsed(r), after = Number(j?.retry_after), door = !j || /blocked from accessing/i.test(j.message || ''); tries.push(door ? 'door' : after)
       if (!door && !(after <= 2)) break
-      const wait = door ? 250 + 150 * i : after * 1000 + 100; if (Date.now() - start + wait > 7e3) break
+      const wait = door ? 200 : after * 1000 + 100; if (Date.now() - start + wait > 8e3) break
       await new Promise((ok) => setTimeout(ok, wait))
     }
     if (tries.length) { r.tries = tries; console.warn(`Discord answered 429 ${tries.length} time(s) (${tries.join(', ')})${r.status === 429 ? '' : ', then ' + r.status}`) }
