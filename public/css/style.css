@@ -175,3 +175,4 @@ body.admin #bigmap { cursor: crosshair }
 #badge-list li{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);opacity:.6}
 #badge-list li.got{opacity:1;background:rgba(233,145,62,.18);box-shadow:inset 0 0 0 1px rgba(233,145,62,.5)}
 #badge-list b{display:block;font-size:14px}#badge-list small{display:block;font-size:12px;opacity:.8;margin-top:2px}#badge-count{font-weight:600;opacity:.7;font-size:.8em;margin-left:6px}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}#tags b{position:absolute;left:0;top:0;padding:3px 10px 4px;border-radius:999px;background:rgba(27,26,25,.8);color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .3s;box-shadow:0 2px 8px rgba(0,0,0,.25)}#b-fly.on{background:var(--coral);color:#21110a}body.soaring #aim,body.soaring #point{display:none}@media(max-width:620px){#tools #b-fly{display:none}}
