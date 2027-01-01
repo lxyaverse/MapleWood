@@ -9,10 +9,16 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT
 const wait = (ms) => new Promise(r => setTimeout(r, ms))
 
 // The stand-in Discord: hands out a token for the one code it issued, and says who that token belongs to.
-const seen = []
+const seen = []; let blips = 0
 const discord = http.createServer((req, res) => {
   let body = ''; req.on('data', d => { body += d }); req.on('end', () => {
-    seen.push({ url: req.url, body, auth: req.headers.authorization })
+    seen.push({ url: req.url, body, auth: req.headers.authorization, agent: req.headers['user-agent'] })
+    // Codes that go wrong the ways the real Discord can: keys it does not know, a long ban, and one short "wait a second".
+    const tried = req.url === '/api/oauth2/token' ? new URLSearchParams(body).get('code') : ''
+    if (tried === 'keys-code') return res.writeHead(401, { 'content-type': 'application/json' }).end('{"error": "invalid_client"}')
+    if (tried === 'ban-code') return res.writeHead(429, { 'retry-after': '3600', 'content-type': 'text/plain' }).end('error code: 1015')
+    if (tried === 'blip-code' && ++blips === 1) return res.writeHead(429, { 'retry-after': '1', 'content-type': 'application/json' }).end('{"retry_after": 1}')
+    if (tried === 'blip-code') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"access_token": "tok-1"}')
     if (req.method === 'POST' && req.url === '/api/oauth2/token') {
       // A code from the website comes with its return address; one handed out inside Discord (an Activity) comes without.
       const q = new URLSearchParams(body), ok = q.get('client_secret') === 'test-secret' && q.get('client_id') === '1234567' && ((q.get('code') === 'good-code' && q.get('redirect_uri') === base + '/auth/discord/callback') || (q.get('code') === 'activity-code' && !q.has('redirect_uri')))
@@ -46,10 +52,16 @@ try {
     assert.equal(to.searchParams.get('client_id'), '1234567'); assert.equal(to.searchParams.get('scope'), 'identify'); assert.equal(to.searchParams.get('redirect_uri'), base + '/auth/discord/callback')
     state = cookieOf(r, 'sd_state'); assert.ok(state); assert.equal(state.split('=')[1], to.searchParams.get('state')); assert.match(r.h['set-cookie'].join(), /HttpOnly; SameSite=Lax/)
   })
-  await test('coming back with the wrong state, or a code Discord refuses, signs nobody in', async () => {
-    for (const [q, c] of [[`code=good-code&state=other`, state], [`code=good-code&state=${state.split('=')[1]}`, ''], [`code=bad&state=${state.split('=')[1]}`, state]]) {
-      const r = await get('/auth/discord/callback?' + q, c ? { cookie: c } : {}); assert.equal(r.h.location, '/?signin=failed'); assert.ok(!cookieOf(r, 'sd_session'))
+  await test('coming back with the wrong state, or a code Discord refuses, signs nobody in and says why', async () => {
+    const s = state.split('=')[1]
+    for (const [q, c, why] of [[`code=good-code&state=other`, state, 'expired'], [`code=good-code&state=${s}`, '', 'expired'], [`code=bad&state=${s}`, state, 'code'], [`error=access_denied&state=${s}`, state, 'cancel'], [`state=${s}`, state, 'refused'],
+      [`code=keys-code&state=${s}`, state, 'keys'], [`code=ban-code&state=${s}`, state, 'busy']]) {
+      const r = await get('/auth/discord/callback?' + q, c ? { cookie: c } : {}); assert.equal(r.h.location, '/?signin=failed&via=discord&why=' + why, q); assert.ok(!cookieOf(r, 'sd_session'))
     }
+  })
+  await test('when Discord asks for a second, the server waits it out and still signs you in', async () => {
+    const r = await get(`/auth/discord/callback?code=blip-code&state=${state.split('=')[1]}`, { cookie: state }); assert.equal(r.h.location, '/'); assert.ok(cookieOf(r, 'sd_session')); assert.equal(blips, 2)
+    assert.ok(seen.filter(s => s.url.startsWith('/api/')).every(s => /^Maplewood \(/.test(s.agent)), 'the server names itself to Discord')
   })
   await test('coming back from Discord signs you in for 30 days', async () => {
     const r = await get(`/auth/discord/callback?code=good-code&state=${state.split('=')[1]}`, { cookie: state }); assert.equal(r.status, 302); assert.equal(r.h.location, '/')
@@ -58,7 +70,7 @@ try {
   await test("a friend's city code survives the trip to Discord and back", async () => {
     const r = await get('/auth/discord?city=Snow%20Fort!'), st = cookieOf(r, 'sd_state'), c = cookieOf(r, 'sd_city'); assert.equal(c, 'sd_city=snow-fort')
     const ok = await get(`/auth/discord/callback?code=good-code&state=${st.split('=')[1]}`, { cookie: `${st}; ${c}` }); assert.equal(ok.h.location, '/?city=snow-fort'); assert.ok(cookieOf(ok, 'sd_session')); assert.match(ok.h['set-cookie'].join(), /sd_city=; Path=\/; HttpOnly; SameSite=Lax; Max-Age=0/)
-    assert.equal((await get(`/auth/discord/callback?code=good-code&state=other`, { cookie: `${st}; ${c}` })).h.location, '/?signin=failed&city=snow-fort')
+    assert.equal((await get(`/auth/discord/callback?code=good-code&state=other`, { cookie: `${st}; ${c}` })).h.location, '/?signin=failed&via=discord&why=expired&city=snow-fort')
     // A cookie someone tampered with can only ever add a plain city code to the home page, never send you elsewhere.
     for (const bad of ['%2F%2Fevil.example', 'x"><script>', '-', '']) { const to = (await get(`/auth/discord/callback?code=good-code&state=${st.split('=')[1]}`, { cookie: `${st}; sd_city=${bad}` })).h.location; assert.match(to, /^\/(\?city=[a-z0-9][a-z0-9-]*)?$/, to) }
     assert.equal(cookieOf(await get('/auth/discord'), 'sd_city'), 'sd_city=')
@@ -101,7 +113,7 @@ try {
     const r = await get('/auth/google?city=oak-lane'), to = new URL(r.h.location); assert.equal(r.status, 302); assert.equal(to.host, 'accounts.google.com'); assert.equal(to.searchParams.get('scope'), 'openid profile'); assert.equal(to.searchParams.get('redirect_uri'), base + '/auth/google/callback')
     const jar = ['sd_state', 'sd_city'].map(n => cookieOf(r, n)).join('; '), back = await get(`/auth/google/callback?code=g-code&state=${to.searchParams.get('state')}`, { cookie: jar }); assert.equal(back.h.location, '/?city=oak-lane')
     const session = cookieOf(back, 'sd_session'), me = JSON.parse((await get('/auth/me', { cookie: session })).body).user; assert.deepEqual(me, { name: 'Ada', avatar: 'https://lh3.googleusercontent.com/a/abc=s96-c', via: 'Google' })
-    const bad = await get(`/auth/google/callback?code=nope&state=${to.searchParams.get('state')}`, { cookie: jar }); assert.equal(bad.h.location, '/?signin=failed&city=oak-lane')
+    const bad = await get(`/auth/google/callback?code=nope&state=${to.searchParams.get('state')}`, { cookie: jar }); assert.equal(bad.h.location, '/?signin=failed&via=google&why=code&city=oak-lane')
     const { ws, hi } = await dial({ cookie: session, origin: base }); assert.ok(hi.id); ws.close()
   })
   await test('the game itself still loads for everyone, signed in or not', async () => { assert.equal((await get('/')).status, 200); assert.equal((await get('/js/main.js')).status, 200); assert.equal((await get('/auth/nothing')).status, 404) })
