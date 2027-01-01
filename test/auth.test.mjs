@@ -9,7 +9,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT
 const wait = (ms) => new Promise(r => setTimeout(r, ms))
 
 // The stand-in Discord: hands out a token for the one code it issued, and says who that token belongs to.
-const seen = []; let blips = 0
+const seen = []; let blips = 0, slows = 0; const doorPorts = []
 const discord = http.createServer((req, res) => {
   let body = ''; req.on('data', d => { body += d }); req.on('end', () => {
     seen.push({ url: req.url, body, auth: req.headers.authorization, agent: req.headers['user-agent'] })
@@ -19,6 +19,10 @@ const discord = http.createServer((req, res) => {
     if (tried === 'ban-code') return res.writeHead(429, { 'retry-after': '3600', 'content-type': 'text/plain' }).end('error code: 1015')
     if (tried === 'blip-code' && ++blips === 1) return res.writeHead(429, { 'retry-after': '1', 'content-type': 'application/json' }).end('{"retry_after": 1}')
     if (tried === 'blip-code') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"access_token": "tok-1"}')
+    // Its front door turning away the address a call came from (twice), and its own rate limit with a long wait.
+    if (tried === 'door-code') { doorPorts.push(req.socket.remotePort); if (doorPorts.length <= 2) return res.writeHead(429, { 'content-type': 'text/plain' }).end('error code: 1015') }
+    if (tried === 'door-code') return res.writeHead(200, { 'content-type': 'application/json' }).end('{"access_token": "tok-1"}')
+    if (tried === 'slow-code' && ++slows) return res.writeHead(429, { 'content-type': 'application/json' }).end('{"message": "You are being rate limited.", "retry_after": 30, "global": false}')
     if (req.method === 'POST' && req.url === '/api/oauth2/token') {
       // A code from the website comes with its return address; one handed out inside Discord (an Activity) comes without.
       const q = new URLSearchParams(body), ok = q.get('client_secret') === 'test-secret' && q.get('client_id') === '1234567' && ((q.get('code') === 'good-code' && q.get('redirect_uri') === base + '/auth/discord/callback') || (q.get('code') === 'activity-code' && !q.has('redirect_uri')))
@@ -62,6 +66,12 @@ try {
   await test('when Discord asks for a second, the server waits it out and still signs you in', async () => {
     const r = await get(`/auth/discord/callback?code=blip-code&state=${state.split('=')[1]}`, { cookie: state }); assert.equal(r.h.location, '/'); assert.ok(cookieOf(r, 'sd_session')); assert.equal(blips, 2)
     assert.ok(seen.filter(s => s.url.startsWith('/api/')).every(s => /^Maplewood \(/.test(s.agent)), 'the server names itself to Discord')
+  })
+  await test("when Discord turns the server's address away, fresh connections still sign you in; its own long waits are honoured", async () => {
+    const s = state.split('=')[1], r = await get(`/auth/discord/callback?code=door-code&state=${s}`, { cookie: state }); assert.equal(r.h.location, '/'); assert.ok(cookieOf(r, 'sd_session'))
+    assert.equal(doorPorts.length, 3); assert.equal(new Set(doorPorts).size, 3, 'each try on a connection of its own')
+    const slow = await get(`/auth/discord/callback?code=slow-code&state=${s}`, { cookie: state }); assert.equal(slow.h.location, '/?signin=failed&via=discord&why=busy'); assert.equal(slows, 1)
+    const probe = JSON.parse((await post('/auth/activity', '{"code":"ban-code"}')).body); assert.equal(probe.why, 'busy'); assert.ok(probe.turnedAway >= 3, JSON.stringify(probe))
   })
   await test('coming back from Discord signs you in for 30 days', async () => {
     const r = await get(`/auth/discord/callback?code=good-code&state=${state.split('=')[1]}`, { cookie: state }); assert.equal(r.status, 302); assert.equal(r.h.location, '/')

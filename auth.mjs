@@ -5,15 +5,29 @@
 // Inside Discord (Maplewood as an Activity) there is no page to send people to: Discord hands the game a code, the game
 // trades it here for the same signed pass, and carries that pass to the city itself instead of a cookie.
 import crypto from 'node:crypto'
+import http from 'node:http'
+import https from 'node:https'
 
 const DAY = 864e5, AUTHORIZE = 'https://discord.com/oauth2/authorize', G_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth'
 // A city code the way the game writes it, or '' if there is none worth keeping.
 const city = (s) => { const c = String(s || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24); return /^[a-z0-9][a-z0-9-]{0,23}$/.test(c) ? c : '' }
+// One call to Discord or Google on a connection of its own (no keep-alive), so a second try leaves the server afresh.
+// Gives { status, ok, headers, text }, and gives up after ten seconds.
+function call(url, { method = 'GET', headers = {}, body = '' } = {}) {
+  return new Promise((ok, no) => {
+    const u = new URL(url), req = (u.protocol === 'http:' ? http : https).request(u, { method, agent: false, timeout: 10e3, headers: { ...headers, connection: 'close', ...(body ? { 'content-length': Buffer.byteLength(body) } : {}) } }, (res) => {
+      let text = ''; res.setEncoding('utf8'); res.on('data', (d) => { if (text.length < 65536) text += d }); res.on('error', no)
+      res.on('end', () => ok({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300, headers: res.headers, text }))
+    })
+    req.on('timeout', () => req.destroy(new Error('timed out'))); req.on('error', no); req.end(body || undefined)
+  })
+}
+const parsed = (r) => { try { return JSON.parse(r.text) } catch { return null } }
 // A refused answer from Discord or Google: a short reason the first screen can put into words, and the start of the answer for the log.
-async function refused(step, r) {
-  const text = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200), e = new Error(`${step} ${r.status} ${text}`)
+function refused(step, r) {
+  const text = String(r.text || '').replace(/\s+/g, ' ').slice(0, 200), e = new Error(`${step} ${r.status}${r.tries ? ' (turned away ' + r.tries.length + ' times first)' : ''} ${text}`)
   e.why = r.status === 429 ? 'busy' : r.status === 403 ? 'blocked' : step !== 'token' ? 'down' : r.status === 401 || /invalid_client/.test(text) ? 'keys' : /redirect_uri/.test(text) ? 'address' : r.status === 400 ? 'code' : 'down'
-  return e
+  e.turnedAway = r.tries?.length || 0; return e
 }
 const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 16) || 'Snow walker'
 
@@ -50,22 +64,36 @@ export function makeAuth(env = process.env) {
   }
   // Who sent this request, by their cookie.
   const user = (req) => check(cookies(req).sd_session || '')
+  // Discord, from a free server whose outgoing addresses are shared with other apps. When Discord turns away the address a
+  // call left from (its "blocked for a while" answer, or a 429 page that is not its JSON), a fresh connection usually
+  // leaves from another address, so try again a few times within about seven seconds; the code is still good, as it was
+  // never used. Discord's own rate limits are honoured: a wait of up to two seconds is waited out, a longer one ends it.
+  async function toDiscord(url, opts = {}) {
+    const start = Date.now(), tries = []; let r
+    for (let i = 0; i < 7; i++) {
+      r = await call(url, { ...opts, headers: { ...opts.headers, 'user-agent': AGENT } }); if (r.status !== 429) break
+      const j = parsed(r), after = Number(j?.retry_after), door = !j || /blocked from accessing/i.test(j.message || ''); tries.push(door ? 'door' : after)
+      if (!door && !(after <= 2)) break
+      const wait = door ? 250 + 150 * i : after * 1000 + 100; if (Date.now() - start + wait > 7e3) break
+      await new Promise((ok) => setTimeout(ok, wait))
+    }
+    if (tries.length) { r.tries = tries; console.warn(`Discord answered 429 ${tries.length} time(s) (${tries.join(', ')})${r.status === 429 ? '' : ', then ' + r.status}`) }
+    return r
+  }
   // Trades a code from Discord for who that is. Codes handed out inside Discord come without a return address.
-  // When Discord asks for a moment (a short rate limit), wait it out once: the code is still good, as it was never used.
   async function discordUser(code, withBack) {
-    const trade = () => fetch(api + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': AGENT }, body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'authorization_code', code, ...(withBack ? { redirect_uri: back } : {}) }), signal: AbortSignal.timeout(10e3) })
-    let t = await trade(); const pause = Number(t.headers.get('retry-after')); if (t.status === 429 && pause > 0 && pause <= 3) { await new Promise(ok => setTimeout(ok, pause * 1000 + 100)); t = await trade() }
-    if (!t.ok) throw await refused('token', t); const { access_token: token } = await t.json(); if (typeof token !== 'string') throw new Error('no token')
-    const r = await fetch(api + '/users/@me', { headers: { authorization: 'Bearer ' + token, 'user-agent': AGENT }, signal: AbortSignal.timeout(10e3) }); if (!r.ok) throw await refused('me', r)
-    const d = await r.json(); if (!/^\d{5,25}$/.test(String(d.id))) throw new Error('no id')
+    const t = await toDiscord(api + '/oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'authorization_code', code, ...(withBack ? { redirect_uri: back } : {}) }).toString() })
+    if (!t.ok) throw refused('token', t); const token = parsed(t)?.access_token; if (typeof token !== 'string') throw new Error('no token')
+    const r = await toDiscord(api + '/users/@me', { headers: { authorization: 'Bearer ' + token } }); if (!r.ok) throw refused('me', r)
+    const d = parsed(r) || {}; if (!/^\d{5,25}$/.test(String(d.id))) throw new Error('no id')
     return { token, u: { id: String(d.id), n: clean(d.global_name || d.username), a: /^(a_)?[0-9a-f]{32}$/.test(d.avatar || '') ? `https://cdn.discordapp.com/avatars/${d.id}/${d.avatar}.png?size=64` : null, exp: Date.now() + 30 * DAY } }
   }
   // Trades a code from Google for a name and picture. The id is Google's own, marked so it never matches a Discord id.
   async function googleUser(code) {
-    const t = await fetch(gtoken, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: gid, client_secret: gsecret, grant_type: 'authorization_code', code, redirect_uri: gback }), signal: AbortSignal.timeout(10e3) })
-    if (!t.ok) throw await refused('token', t); const { access_token: token } = await t.json(); if (typeof token !== 'string') throw new Error('no token')
-    const r = await fetch(ginfo, { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(10e3) }); if (!r.ok) throw await refused('me', r)
-    const d = await r.json(); if (!/^\d{5,30}$/.test(String(d.sub))) throw new Error('no id')
+    const t = await call(gtoken, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: gid, client_secret: gsecret, grant_type: 'authorization_code', code, redirect_uri: gback }).toString() })
+    if (!t.ok) throw refused('token', t); const token = parsed(t)?.access_token; if (typeof token !== 'string') throw new Error('no token')
+    const r = await call(ginfo, { headers: { authorization: 'Bearer ' + token } }); if (!r.ok) throw refused('me', r)
+    const d = parsed(r) || {}; if (!/^\d{5,30}$/.test(String(d.sub))) throw new Error('no id')
     const pic = typeof d.picture === 'string' && /^https:\/\/lh\d\.googleusercontent\.com\/[\w\-./=]+$/.test(d.picture) ? d.picture : null
     return { id: 'g' + d.sub, n: clean(d.given_name || d.name), a: pic, v: 'g', exp: Date.now() + 30 * DAY }
   }
@@ -105,7 +133,7 @@ export function makeAuth(env = process.env) {
       let raw = ''; for await (const c of req) { raw += c; if (raw.length > 2000) { json(413, { error: 'too big' }); return true } }
       let code; try { code = JSON.parse(raw).code } catch {} if (typeof code !== 'string' || !/^[\w-]{6,100}$/.test(code)) { json(400, { error: 'no code' }); return true }
       try { const { token, u } = await discordUser(code, false); json(200, { pass: pass(u), access_token: token, user: { name: u.n, avatar: u.a } }) }
-      catch (e) { console.error('Discord Activity sign-in failed:', e.why || 'down', e.message); json(401, { error: 'sign-in failed', why: e.why || 'down' }) }
+      catch (e) { console.error('Discord Activity sign-in failed:', e.why || 'down', e.message); json(401, { error: 'sign-in failed', why: e.why || 'down', turnedAway: e.turnedAway || 0 }) }
       return true
     }
     if (p === '/auth/logout') { if (req.method !== 'POST') { res.writeHead(405, { allow: 'POST' }).end(); return true } go(res, '/', cookie('sd_session', '', 0)); return true }
