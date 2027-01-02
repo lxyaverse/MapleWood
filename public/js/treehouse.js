@@ -82,7 +82,8 @@ export class Treehouses {
       this.list.push({ n: NAMES[i], x, z, rot, base, seats, g, glows })
     }
   }
-  near(x, z, r = 1.4) { return this.list.find(t => Math.hypot(t.base.x - x, t.base.z - z) < r) || null }
+  // Anywhere close round the old oak will do, not only the foot of the ladder: under the deck, by the trunk or round the back.
+  near(x, z, r = 1.8) { return this.list.find(t => Math.hypot(t.base.x - x, t.base.z - z) < r || Math.hypot(t.x - x, t.z - z) < 4.6) || null }
   update(night) {
     const on = night > .45 ? Math.min(1, (night - .45) * 3) : 0; if (Math.abs(on - this.night) < .01) return; this.night = on
     this.pane.color.set('#3b4654').lerp(new THREE.Color('#ffc46b'), on); SPRITE.opacity = on * .85
